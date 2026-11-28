@@ -5,7 +5,9 @@ import 'package:grazifit_backend/features/pessoas/professor/professor_controller
 import 'package:grazifit_backend/features/pessoas/professor/professor_service.dart';
 import 'package:grazifit_backend/shared/erros/professor_exception.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
+import 'package:grazifit_backend/shared/middleware/error_handler.dart';
 import 'package:grazifit_backend/shared/middleware/identidade_middleware.dart';
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:shelf/shelf.dart';
 import 'package:test/test.dart';
@@ -13,8 +15,12 @@ import 'package:test/test.dart';
 class _ServicoFalso implements ProfessorService {
   ProfessorData? registro;
   Object? erro;
+  int chamadas = 0;
+  EnderecoDto? enderecoRecebido;
+  EnderecoDto? enderecoAtualizacao;
 
   Future<T> _responder<T>(T Function() acao) async {
+    chamadas++;
     if (erro case final falha?) throw falha;
     return acao();
   }
@@ -27,8 +33,10 @@ class _ServicoFalso implements ProfessorService {
     required String nome,
     required String telefone,
     required String email,
-  }) => _responder(
-    () => registro = ProfessorData(
+    EnderecoDto? endereco,
+  }) => _responder(() {
+    enderecoRecebido = endereco;
+    return registro = ProfessorData(
       idProfessor: 1,
       idAdminCriador: identidade.id,
       cpf: cpf,
@@ -37,8 +45,8 @@ class _ServicoFalso implements ProfessorService {
       telefone: telefone,
       email: email,
       status: true,
-    ),
-  );
+    );
+  });
 
   @override
   Future<ProfessorData> buscarPorId(Identidade identidade, int idProfessor) =>
@@ -58,7 +66,9 @@ class _ServicoFalso implements ProfessorService {
     String? telefone,
     String? senha,
     bool? status,
+    EnderecoDto? endereco,
   }) => _responder(() {
+    enderecoAtualizacao = endereco;
     final anterior = registro;
     if (anterior == null || anterior.idProfessor != idProfessor) {
       throw const ProfessorNotFoundException();
@@ -84,13 +94,21 @@ class _ServicoFalso implements ProfessorService {
       });
 }
 
+/// Roteia pelo errorHandler, como no servidor: exceções de endereço viram 400.
+Future<Response> Function(Request) _comErrorHandler(Handler roteador) {
+  final handler = const Pipeline()
+      .addMiddleware(errorHandler())
+      .addHandler(roteador);
+  return (request) async => handler(request);
+}
+
 Future<Response> _requisitar(
   ProfessorController controller,
   String metodo,
   String caminho, {
   Object? corpo,
   Identidade? identidade = const Identidade(id: 7, papel: Papel.admin),
-}) => controller.router.call(
+}) => _comErrorHandler(controller.router.call)(
   Request(
     metodo,
     Uri.parse('http://localhost$caminho'),
@@ -377,6 +395,218 @@ void main() {
       );
 
       expect(resposta.statusCode, 201);
+    });
+  });
+
+  group('endereco do professor', () {
+    Map<String, Object?> enderecoValido() => {
+      'rua': 'Rua das Flores',
+      'numero': '120',
+      'complemento': 'Apto 3',
+      'bairro': 'Centro',
+      'cidade': 'Cascavel',
+      'uf': 'PR',
+      'cep': '85800000',
+    };
+
+    Map<String, Object?> corpoCriacao({
+      Map<String, Object?> extra = const {},
+    }) => {
+      'cpf': '52998224725',
+      'senha': 'Senha#123',
+      'nome': 'Professor Teste',
+      'telefone': '11999998888',
+      'email': 'professor@exemplo.com',
+      ...extra,
+    };
+
+    Future<Map<String, dynamic>> lerJson(Response resposta) async =>
+        jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+
+    test('endereco completo chega ao service e responde 201', () async {
+      final resposta = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(extra: {'endereco': enderecoValido()}),
+      );
+
+      expect(resposta.statusCode, 201);
+      expect(service.enderecoRecebido?.rua, 'Rua das Flores');
+      expect(service.enderecoRecebido?.complemento, 'Apto 3');
+      expect(service.enderecoRecebido?.cep, '85800000');
+    });
+
+    test('sem endereco, ou com endereco nulo, chega null ao service', () async {
+      final ausente = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(),
+      );
+      expect(ausente.statusCode, 201);
+      expect(service.enderecoRecebido, isNull);
+
+      final nulo = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(extra: {'endereco': null}),
+      );
+      expect(nulo.statusCode, 201);
+      expect(service.enderecoRecebido, isNull);
+    });
+
+    test('cep ou uf invalidos respondem 400 com o campo, sem chegar ao service', () async {
+      final casos = <String, Map<String, Object?>>{
+        'cep': {...enderecoValido(), 'cep': '85800-000'},
+        'uf': {...enderecoValido(), 'uf': 'XX'},
+      };
+
+      for (final caso in casos.entries) {
+        service.chamadas = 0;
+        final resposta = await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCriacao(extra: {'endereco': caso.value}),
+        );
+        final json = await lerJson(resposta);
+
+        expect(resposta.statusCode, 400, reason: caso.key);
+        expect(json['codigo'], 'CAMPO_INVALIDO', reason: caso.key);
+        expect(json['campo'], 'endereco.${caso.key}');
+        expect(service.chamadas, 0);
+      }
+    });
+
+    test('endereco sem rua responde 400 com o campo, sem chegar ao service', () async {
+      final semRua = enderecoValido()..remove('rua');
+      final resposta = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(extra: {'endereco': semRua}),
+      );
+      final json = await lerJson(resposta);
+
+      expect(resposta.statusCode, 400);
+      expect(json['codigo'], 'CAMPO_OBRIGATORIO');
+      expect(json['campo'], 'endereco.rua');
+      expect(service.chamadas, 0);
+    });
+
+    test('id_endereco solto no POST responde 400 CAMPO_INVALIDO sem chegar ao service', () async {
+      for (final valor in <Object?>[3, '3', null]) {
+        service.chamadas = 0;
+        final resposta = await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCriacao(extra: {'id_endereco': valor}),
+        );
+        final json = await lerJson(resposta);
+
+        expect(resposta.statusCode, 400, reason: 'valor: $valor');
+        expect(json['codigo'], 'CAMPO_INVALIDO');
+        expect(json['campo'], 'id_endereco');
+        expect(service.chamadas, 0);
+      }
+    });
+
+    test('PATCH com endereco valido chega ao service e responde 200', () async {
+      await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(),
+      );
+
+      final resposta = await _requisitar(
+        controller,
+        'PATCH',
+        '/professor/1',
+        corpo: {'endereco': enderecoValido()},
+      );
+
+      expect(resposta.statusCode, 200);
+      expect(service.enderecoAtualizacao?.rua, 'Rua das Flores');
+    });
+
+    test('PATCH com endereco invalido responde 400 com o campo e nao muda o endereco', () async {
+      await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(),
+      );
+      service.chamadas = 0;
+
+      final resposta = await _requisitar(
+        controller,
+        'PATCH',
+        '/professor/1',
+        corpo: {
+          'endereco': {...enderecoValido(), 'uf': 'XX'},
+        },
+      );
+      final json = await lerJson(resposta);
+
+      expect(resposta.statusCode, 400);
+      expect(json['codigo'], 'CAMPO_INVALIDO');
+      expect(json['campo'], 'endereco.uf');
+      expect(service.chamadas, 0);
+      expect(service.enderecoAtualizacao, isNull);
+    });
+
+    test('PATCH recusa id_endereco e endereco nulo sem chegar ao service', () async {
+      await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(),
+      );
+
+      for (final corpo in <Map<String, Object?>>[
+        {'id_endereco': 3},
+        {'endereco': null},
+      ]) {
+        service.chamadas = 0;
+        final resposta = await _requisitar(
+          controller,
+          'PATCH',
+          '/professor/1',
+          corpo: corpo,
+        );
+
+        expect(resposta.statusCode, 400, reason: '$corpo');
+        expect(service.chamadas, 0, reason: '$corpo');
+      }
+    });
+
+    test('PATCH de nao admin com endereco responde 403 sem ler o corpo', () async {
+      await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao(),
+      );
+      service.chamadas = 0;
+
+      final resposta = await _requisitar(
+        controller,
+        'PATCH',
+        '/professor/1',
+        corpo: {
+          'endereco': {...enderecoValido(), 'uf': 'XX'},
+        },
+        identidade: const Identidade(id: 3, papel: Papel.aluno),
+      );
+      final json = await lerJson(resposta);
+
+      expect(resposta.statusCode, 403);
+      expect(json['codigo'], 'ACESSO_NEGADO');
+      expect(service.chamadas, 0);
     });
   });
 }

@@ -28,4 +28,23 @@ class EnderecoRepository {
         );
     return linha.idEndereco;
   }
+
+  /// Troca todas as colunas de [idEndereco] por [endereco] ja validado.
+  /// `pais` nulo mantem o valor atual. Nao abre transacao.
+  Future<void> atualizar(int idEndereco, EnderecoDto endereco) async {
+    await (_db.update(_db.endereco)
+          ..where((t) => t.idEndereco.equals(idEndereco)))
+        .write(
+          EnderecoCompanion(
+            rua: Value(endereco.rua),
+            numero: Value(endereco.numero),
+            complemento: Value(endereco.complemento),
+            bairro: Value(endereco.bairro),
+            cidade: Value(endereco.cidade),
+            uf: Value(endereco.uf),
+            cep: Value(endereco.cep),
+            pais: Value.absentIfNull(endereco.pais),
+          ),
+        );
+  }
 }

@@ -1300,6 +1300,17 @@ class $ProfessorTable extends Professor
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _idEnderecoMeta = const VerificationMeta(
+    'idEndereco',
+  );
+  @override
+  late final GeneratedColumn<int> idEndereco = GeneratedColumn<int>(
+    'id_endereco',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _cpfMeta = const VerificationMeta('cpf');
   @override
   late final GeneratedColumn<String> cpf = GeneratedColumn<String>(
@@ -1379,6 +1390,7 @@ class $ProfessorTable extends Professor
   List<GeneratedColumn> get $columns => [
     idProfessor,
     idAdminCriador,
+    idEndereco,
     cpf,
     senhaHash,
     nome,
@@ -1414,6 +1426,12 @@ class $ProfessorTable extends Professor
           data['id_admin_criador']!,
           _idAdminCriadorMeta,
         ),
+      );
+    }
+    if (data.containsKey('id_endereco')) {
+      context.handle(
+        _idEnderecoMeta,
+        idEndereco.isAcceptableOrUnknown(data['id_endereco']!, _idEnderecoMeta),
       );
     }
     if (data.containsKey('cpf')) {
@@ -1479,6 +1497,10 @@ class $ProfessorTable extends Professor
         DriftSqlType.int,
         data['${effectivePrefix}id_admin_criador'],
       ),
+      idEndereco: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id_endereco'],
+      ),
       cpf: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}cpf'],
@@ -1515,6 +1537,7 @@ class $ProfessorTable extends Professor
 class ProfessorData extends DataClass implements Insertable<ProfessorData> {
   final int idProfessor;
   final int? idAdminCriador;
+  final int? idEndereco;
   final String cpf;
   final String senhaHash;
   final String nome;
@@ -1524,6 +1547,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
   const ProfessorData({
     required this.idProfessor,
     this.idAdminCriador,
+    this.idEndereco,
     required this.cpf,
     required this.senhaHash,
     required this.nome,
@@ -1537,6 +1561,9 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     map['id_professor'] = Variable<int>(idProfessor);
     if (!nullToAbsent || idAdminCriador != null) {
       map['id_admin_criador'] = Variable<int>(idAdminCriador);
+    }
+    if (!nullToAbsent || idEndereco != null) {
+      map['id_endereco'] = Variable<int>(idEndereco);
     }
     map['cpf'] = Variable<String>(cpf);
     map['senha_hash'] = Variable<String>(senhaHash);
@@ -1553,6 +1580,9 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
       idAdminCriador: idAdminCriador == null && nullToAbsent
           ? const Value.absent()
           : Value(idAdminCriador),
+      idEndereco: idEndereco == null && nullToAbsent
+          ? const Value.absent()
+          : Value(idEndereco),
       cpf: Value(cpf),
       senhaHash: Value(senhaHash),
       nome: Value(nome),
@@ -1570,6 +1600,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     return ProfessorData(
       idProfessor: serializer.fromJson<int>(json['idProfessor']),
       idAdminCriador: serializer.fromJson<int?>(json['idAdminCriador']),
+      idEndereco: serializer.fromJson<int?>(json['idEndereco']),
       cpf: serializer.fromJson<String>(json['cpf']),
       senhaHash: serializer.fromJson<String>(json['senhaHash']),
       nome: serializer.fromJson<String>(json['nome']),
@@ -1584,6 +1615,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     return <String, dynamic>{
       'idProfessor': serializer.toJson<int>(idProfessor),
       'idAdminCriador': serializer.toJson<int?>(idAdminCriador),
+      'idEndereco': serializer.toJson<int?>(idEndereco),
       'cpf': serializer.toJson<String>(cpf),
       'senhaHash': serializer.toJson<String>(senhaHash),
       'nome': serializer.toJson<String>(nome),
@@ -1596,6 +1628,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
   ProfessorData copyWith({
     int? idProfessor,
     Value<int?> idAdminCriador = const Value.absent(),
+    Value<int?> idEndereco = const Value.absent(),
     String? cpf,
     String? senhaHash,
     String? nome,
@@ -1607,6 +1640,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     idAdminCriador: idAdminCriador.present
         ? idAdminCriador.value
         : this.idAdminCriador,
+    idEndereco: idEndereco.present ? idEndereco.value : this.idEndereco,
     cpf: cpf ?? this.cpf,
     senhaHash: senhaHash ?? this.senhaHash,
     nome: nome ?? this.nome,
@@ -1622,6 +1656,9 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
       idAdminCriador: data.idAdminCriador.present
           ? data.idAdminCriador.value
           : this.idAdminCriador,
+      idEndereco: data.idEndereco.present
+          ? data.idEndereco.value
+          : this.idEndereco,
       cpf: data.cpf.present ? data.cpf.value : this.cpf,
       senhaHash: data.senhaHash.present ? data.senhaHash.value : this.senhaHash,
       nome: data.nome.present ? data.nome.value : this.nome,
@@ -1636,6 +1673,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     return (StringBuffer('ProfessorData(')
           ..write('idProfessor: $idProfessor, ')
           ..write('idAdminCriador: $idAdminCriador, ')
+          ..write('idEndereco: $idEndereco, ')
           ..write('cpf: $cpf, ')
           ..write('senhaHash: $senhaHash, ')
           ..write('nome: $nome, ')
@@ -1650,6 +1688,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
   int get hashCode => Object.hash(
     idProfessor,
     idAdminCriador,
+    idEndereco,
     cpf,
     senhaHash,
     nome,
@@ -1663,6 +1702,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
       (other is ProfessorData &&
           other.idProfessor == this.idProfessor &&
           other.idAdminCriador == this.idAdminCriador &&
+          other.idEndereco == this.idEndereco &&
           other.cpf == this.cpf &&
           other.senhaHash == this.senhaHash &&
           other.nome == this.nome &&
@@ -1674,6 +1714,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
 class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
   final Value<int> idProfessor;
   final Value<int?> idAdminCriador;
+  final Value<int?> idEndereco;
   final Value<String> cpf;
   final Value<String> senhaHash;
   final Value<String> nome;
@@ -1683,6 +1724,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
   const ProfessorCompanion({
     this.idProfessor = const Value.absent(),
     this.idAdminCriador = const Value.absent(),
+    this.idEndereco = const Value.absent(),
     this.cpf = const Value.absent(),
     this.senhaHash = const Value.absent(),
     this.nome = const Value.absent(),
@@ -1693,6 +1735,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
   ProfessorCompanion.insert({
     this.idProfessor = const Value.absent(),
     this.idAdminCriador = const Value.absent(),
+    this.idEndereco = const Value.absent(),
     required String cpf,
     required String senhaHash,
     required String nome,
@@ -1707,6 +1750,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
   static Insertable<ProfessorData> custom({
     Expression<int>? idProfessor,
     Expression<int>? idAdminCriador,
+    Expression<int>? idEndereco,
     Expression<String>? cpf,
     Expression<String>? senhaHash,
     Expression<String>? nome,
@@ -1717,6 +1761,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     return RawValuesInsertable({
       if (idProfessor != null) 'id_professor': idProfessor,
       if (idAdminCriador != null) 'id_admin_criador': idAdminCriador,
+      if (idEndereco != null) 'id_endereco': idEndereco,
       if (cpf != null) 'cpf': cpf,
       if (senhaHash != null) 'senha_hash': senhaHash,
       if (nome != null) 'nome': nome,
@@ -1729,6 +1774,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
   ProfessorCompanion copyWith({
     Value<int>? idProfessor,
     Value<int?>? idAdminCriador,
+    Value<int?>? idEndereco,
     Value<String>? cpf,
     Value<String>? senhaHash,
     Value<String>? nome,
@@ -1739,6 +1785,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     return ProfessorCompanion(
       idProfessor: idProfessor ?? this.idProfessor,
       idAdminCriador: idAdminCriador ?? this.idAdminCriador,
+      idEndereco: idEndereco ?? this.idEndereco,
       cpf: cpf ?? this.cpf,
       senhaHash: senhaHash ?? this.senhaHash,
       nome: nome ?? this.nome,
@@ -1756,6 +1803,9 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     }
     if (idAdminCriador.present) {
       map['id_admin_criador'] = Variable<int>(idAdminCriador.value);
+    }
+    if (idEndereco.present) {
+      map['id_endereco'] = Variable<int>(idEndereco.value);
     }
     if (cpf.present) {
       map['cpf'] = Variable<String>(cpf.value);
@@ -1783,6 +1833,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     return (StringBuffer('ProfessorCompanion(')
           ..write('idProfessor: $idProfessor, ')
           ..write('idAdminCriador: $idAdminCriador, ')
+          ..write('idEndereco: $idEndereco, ')
           ..write('cpf: $cpf, ')
           ..write('senhaHash: $senhaHash, ')
           ..write('nome: $nome, ')
@@ -4766,6 +4817,7 @@ typedef $$AlunoTableProcessedTableManager =
 typedef $$ProfessorTableCreateCompanionBuilder = ProfessorCompanion Function({
   Value<int> idProfessor,
   Value<int?> idAdminCriador,
+  Value<int?> idEndereco,
   required String cpf,
   required String senhaHash,
   required String nome,
@@ -4776,6 +4828,7 @@ typedef $$ProfessorTableCreateCompanionBuilder = ProfessorCompanion Function({
 typedef $$ProfessorTableUpdateCompanionBuilder = ProfessorCompanion Function({
   Value<int> idProfessor,
   Value<int?> idAdminCriador,
+  Value<int?> idEndereco,
   Value<String> cpf,
   Value<String> senhaHash,
   Value<String> nome,
@@ -4800,6 +4853,11 @@ class $$ProfessorTableFilterComposer
 
   ColumnFilters<int> get idAdminCriador => $composableBuilder(
     column: $table.idAdminCriador,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get idEndereco => $composableBuilder(
+    column: $table.idEndereco,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4853,6 +4911,11 @@ class $$ProfessorTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get idEndereco => $composableBuilder(
+    column: $table.idEndereco,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get cpf => $composableBuilder(
     column: $table.cpf,
     builder: (column) => ColumnOrderings(column),
@@ -4900,6 +4963,11 @@ class $$ProfessorTableAnnotationComposer
 
   GeneratedColumn<int> get idAdminCriador => $composableBuilder(
     column: $table.idAdminCriador,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get idEndereco => $composableBuilder(
+    column: $table.idEndereco,
     builder: (column) => column,
   );
 
@@ -4955,6 +5023,7 @@ class $$ProfessorTableTableManager
               ({
                 Value<int> idProfessor = const Value.absent(),
                 Value<int?> idAdminCriador = const Value.absent(),
+                Value<int?> idEndereco = const Value.absent(),
                 Value<String> cpf = const Value.absent(),
                 Value<String> senhaHash = const Value.absent(),
                 Value<String> nome = const Value.absent(),
@@ -4964,6 +5033,7 @@ class $$ProfessorTableTableManager
               }) => ProfessorCompanion(
                 idProfessor: idProfessor,
                 idAdminCriador: idAdminCriador,
+                idEndereco: idEndereco,
                 cpf: cpf,
                 senhaHash: senhaHash,
                 nome: nome,
@@ -4975,6 +5045,7 @@ class $$ProfessorTableTableManager
               ({
                 Value<int> idProfessor = const Value.absent(),
                 Value<int?> idAdminCriador = const Value.absent(),
+                Value<int?> idEndereco = const Value.absent(),
                 required String cpf,
                 required String senhaHash,
                 required String nome,
@@ -4984,6 +5055,7 @@ class $$ProfessorTableTableManager
               }) => ProfessorCompanion.insert(
                 idProfessor: idProfessor,
                 idAdminCriador: idAdminCriador,
+                idEndereco: idEndereco,
                 cpf: cpf,
                 senhaHash: senhaHash,
                 nome: nome,

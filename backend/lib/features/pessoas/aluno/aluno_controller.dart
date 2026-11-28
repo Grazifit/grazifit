@@ -112,12 +112,7 @@ class AlunoController {
       return tamanhoInvalido;
     }
 
-    final EnderecoDto? endereco;
-    try {
-      endereco = EnderecoDto.doCorpo(payload[EnderecoDto.chave]);
-    } on EnderecoInvalido catch (erro) {
-      return _envelope(erro.codigo, campo: erro.campo, mensagem: erro.mensagem);
-    }
+    final endereco = EnderecoDto.doCorpo(payload[EnderecoDto.chave]);
 
     return _executar(() async {
       final aluno = await _service.criar(

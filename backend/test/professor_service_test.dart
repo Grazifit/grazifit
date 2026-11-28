@@ -6,6 +6,7 @@ import 'package:grazifit_backend/features/pessoas/professor/professor_repository
 import 'package:grazifit_backend/features/pessoas/professor/professor_service.dart';
 import 'package:grazifit_backend/shared/erros/professor_exception.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:test/test.dart';
 
@@ -15,6 +16,8 @@ class _RepositorioFalso implements ProfessorRepository {
   bool emailOcupado = false;
   String? emailConsultado;
   int? idIgnorado;
+  EnderecoDto? enderecoCriacao;
+  EnderecoDto? enderecoAtualizacao;
 
   @override
   Future<ProfessorData> create({
@@ -24,16 +27,20 @@ class _RepositorioFalso implements ProfessorRepository {
     required String telefone,
     required String email,
     int? idAdminCriador,
-  }) async => registro = ProfessorData(
-    idProfessor: 1,
-    idAdminCriador: idAdminCriador,
-    cpf: cpf,
-    senhaHash: senhaHash,
-    nome: nome,
-    telefone: telefone,
-    email: email,
-    status: true,
-  );
+    EnderecoDto? endereco,
+  }) async {
+    enderecoCriacao = endereco;
+    return registro = ProfessorData(
+      idProfessor: 1,
+      idAdminCriador: idAdminCriador,
+      cpf: cpf,
+      senhaHash: senhaHash,
+      nome: nome,
+      telefone: telefone,
+      email: email,
+      status: true,
+    );
+  }
 
   @override
   Future<ProfessorData?> buscarPorId(int idProfessor) async =>
@@ -47,7 +54,9 @@ class _RepositorioFalso implements ProfessorRepository {
     String? telefone,
     String? senhaHash,
     bool? status,
+    EnderecoDto? endereco,
   }) async {
+    enderecoAtualizacao = endereco;
     final anterior = await buscarPorId(idProfessor);
     if (anterior == null) return null;
     return registro = ProfessorData(
@@ -221,5 +230,52 @@ void main() {
       () => service.buscarPorId(aluno, 1),
       throwsA(isA<AcessoNegado>()),
     );
+  });
+
+  group('endereco do professor', () {
+    const endereco = EnderecoDto(
+      rua: 'Rua das Flores',
+      numero: '120',
+      bairro: 'Centro',
+      cidade: 'Cascavel',
+      uf: 'PR',
+      cep: '85800000',
+    );
+
+    Future<ProfessorData> criar({EnderecoDto? endereco}) => service.criar(
+      identidade: admin,
+      cpf: '52998224725',
+      senha: 'Senha#123',
+      nome: 'Professor',
+      telefone: '11999998888',
+      email: 'professor@exemplo.com',
+      endereco: endereco,
+    );
+
+    test('criar repassa o endereco ao repository', () async {
+      await criar(endereco: endereco);
+
+      expect(repository.enderecoCriacao?.rua, 'Rua das Flores');
+      expect(repository.enderecoCriacao?.cep, '85800000');
+    });
+
+    test('criar sem endereco repassa null ao repository', () async {
+      final professor = await criar();
+
+      expect(repository.enderecoCriacao, isNull);
+      expect(professor.idProfessor, 1);
+    });
+
+    test('atualizar repassa o endereco ao repository', () async {
+      final criado = await criar();
+
+      await service.atualizar(
+        identidade: admin,
+        idProfessor: criado.idProfessor,
+        endereco: endereco,
+      );
+
+      expect(repository.enderecoAtualizacao?.uf, 'PR');
+    });
   });
 }

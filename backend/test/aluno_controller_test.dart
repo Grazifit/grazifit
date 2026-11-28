@@ -8,6 +8,7 @@ import 'package:grazifit_backend/features/pessoas/aluno/aluno_controller.dart';
 import 'package:grazifit_backend/shared/erros/aluno_exception.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_service.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
+import 'package:grazifit_backend/shared/middleware/error_handler.dart';
 import 'package:grazifit_backend/shared/middleware/identidade_middleware.dart';
 import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
@@ -166,6 +167,14 @@ AlunoData _alunoExistente(int idAluno) => AlunoData(
   dataCadastro: PgDate.fromDateTime(DateTime.now()),
 );
 
+/// Roteia pelo errorHandler, como no servidor: exceções de endereço viram 400.
+Future<Response> Function(Request) _comErrorHandler(Handler roteador) {
+  final handler = const Pipeline()
+      .addMiddleware(errorHandler())
+      .addHandler(roteador);
+  return (request) async => handler(request);
+}
+
 /// Todo erro sai no envelope `{ codigo, mensagem, campo? }`. Casa
 /// pelo codigo e pelo campo, nunca pelo texto da mensagem.
 Future<void> _esperaEnvelope(
@@ -188,7 +197,7 @@ Future<Response> _get(
   String caminho, {
   Identidade identidade = const Identidade(id: 1, papel: Papel.admin),
 }) {
-  return controller.router.call(
+  return _comErrorHandler(controller.router.call)(
     Request(
       'GET',
       Uri.parse('http://localhost$caminho'),
@@ -222,7 +231,7 @@ String _corpo({String? dataNascimento = '1995-03-20'}) {
 }
 
 Future<Response> _post(AlunoController controller, String corpo) {
-  return controller.router.call(
+  return _comErrorHandler(controller.router.call)(
     Request(
       'POST',
       Uri.parse('http://localhost/aluno'),
@@ -244,7 +253,7 @@ Future<Response> _postComo(
   AlunoController controller,
   String corpo,
   Identidade identidade,
-) => controller.router.call(
+) => _comErrorHandler(controller.router.call)(
   Request(
     'POST',
     Uri.parse('http://localhost/aluno'),
@@ -259,7 +268,7 @@ Future<Response> _patchAluno(
   String caminho,
   Object corpo, {
   Identidade identidade = const Identidade(id: 1, papel: Papel.admin),
-}) => controller.router.call(
+}) => _comErrorHandler(controller.router.call)(
   Request(
     'PATCH',
     Uri.parse('http://localhost$caminho'),
@@ -830,7 +839,7 @@ void main() {
 
   group('PATCH /aluno/<id>', () {
     Future<Response> patch(String caminho, Object corpo) =>
-        controller.router.call(
+        _comErrorHandler(controller.router.call)(
           Request(
             'PATCH',
             Uri.parse('http://localhost$caminho'),
@@ -911,7 +920,7 @@ void main() {
 
   group('PATCH /aluno/<id>/status', () {
     Future<Response> patchStatus(String id, Object corpo) =>
-        controller.router.call(
+        _comErrorHandler(controller.router.call)(
           Request(
             'PATCH',
             Uri.parse('http://localhost/aluno/$id/status'),
@@ -965,7 +974,7 @@ void main() {
   });
 
   group('DELETE /aluno/<id>', () {
-    Future<Response> delete(String id) => controller.router.call(
+    Future<Response> delete(String id) => _comErrorHandler(controller.router.call)(
       Request(
         'DELETE',
         Uri.parse('http://localhost/aluno/$id'),
@@ -1049,7 +1058,7 @@ void main() {
         campo: 'email',
       );
 
-      final resposta = await controller.router.call(
+      final resposta = await _comErrorHandler(controller.router.call)(
         Request(
           'PATCH',
           Uri.parse('http://localhost/aluno/1'),
@@ -1096,7 +1105,7 @@ void main() {
     });
 
     test('PATCH: e-mail com mais de 255 caracteres -> 400', () async {
-      final resposta = await controller.router.call(
+      final resposta = await _comErrorHandler(controller.router.call)(
         Request(
           'PATCH',
           Uri.parse('http://localhost/aluno/1'),
@@ -1305,7 +1314,7 @@ void main() {
 
       test('$nome com JSON invalido -> 403', () async {
         servico.existentes[1] = _alunoExistente(1);
-        final resposta = await controller.router.call(
+        final resposta = await _comErrorHandler(controller.router.call)(
           Request(
             'PATCH',
             Uri.parse('http://localhost/aluno/1'),
@@ -1344,7 +1353,7 @@ void main() {
 
     test('dono com JSON invalido -> 400 JSON_INVALIDO', () async {
       servico.existentes[1] = _alunoExistente(1);
-      final resposta = await controller.router.call(
+      final resposta = await _comErrorHandler(controller.router.call)(
         Request(
           'PATCH',
           Uri.parse('http://localhost/aluno/1'),

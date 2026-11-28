@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:postgres/postgres.dart' as pg;
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/dtos/professor_serializer.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:shared/validacoes/senha.dart';
@@ -44,6 +45,10 @@ class ProfessorController {
     final payload = await _lerCorpo(request);
     if (payload == null) return _erroDeForma('JSON inválido.');
 
+    if (payload.containsKey('id_endereco')) {
+      return _campoInvalido('id_endereco', 'Envie o objeto endereco.');
+    }
+
     final cpf = _texto(payload['cpf']);
     final senha = _texto(payload['senha']);
     final nome = _texto(payload['nome']);
@@ -74,6 +79,8 @@ class ProfessorController {
     final motivoSenha = RegraSenha.validar(senha!);
     if (motivoSenha != null) return _erroDeForma(motivoSenha.mensagem);
 
+    final endereco = EnderecoDto.doCorpo(payload[EnderecoDto.chave]);
+
     try {
       final professor = await _service.criar(
         identidade: identidade,
@@ -82,6 +89,7 @@ class ProfessorController {
         nome: nome,
         telefone: telefone,
         email: email!,
+        endereco: endereco,
       );
       return _json(201, _paraJson(professor));
     } on ProfessorException catch (e) {
@@ -129,6 +137,11 @@ class ProfessorController {
     final erroDeForma = _validarFormaAtualizacao(payload);
     if (erroDeForma != null) return _erroDeForma(erroDeForma);
 
+    if (payload.containsKey('id_endereco')) {
+      return _campoInvalido('id_endereco', 'Envie o objeto endereco.');
+    }
+    final endereco = _enderecoDaAtualizacao(payload);
+
     try {
       final professor = await _service.atualizar(
         identidade: identidade,
@@ -138,6 +151,7 @@ class ProfessorController {
         telefone: _texto(payload['telefone']),
         senha: _texto(payload['senha']),
         status: payload['status'] as bool?,
+        endereco: endereco,
       );
       return _json(200, _paraJson(professor));
     } on ProfessorException catch (e) {
@@ -267,14 +281,37 @@ class ProfessorController {
     headers: {'Content-Type': 'application/json'},
   );
 
-  Response _envelope(int status, CodigoErro codigo, {String? campo}) =>
-      _json(status, {
-        'codigo': codigo.valor,
-        'mensagem': _mensagemDeApoio(codigo),
-        'campo': ?campo,
-      });
+  Response _envelope(
+    int status,
+    CodigoErro codigo, {
+    String? campo,
+    String? mensagem,
+  }) => _json(status, {
+    'codigo': codigo.valor,
+    'mensagem': mensagem ?? _mensagemDeApoio(codigo),
+    'campo': ?campo,
+  });
 
   Response _erroDeForma(String mensagem) => _json(400, {'erro': mensagem});
+
+  Response _campoInvalido(String campo, String mensagem) => _envelope(
+    400,
+    CodigoErro.campoInvalido,
+    campo: campo,
+    mensagem: mensagem,
+  );
+
+  /// No PATCH, `endereco: null` e recusado: a rota nao remove endereco.
+  EnderecoDto? _enderecoDaAtualizacao(Map<String, dynamic> p) {
+    if (p.containsKey(EnderecoDto.chave) && p[EnderecoDto.chave] == null) {
+      throw const EnderecoInvalido(
+        CodigoErro.campoInvalido,
+        EnderecoDto.chave,
+        'Deve ser um objeto.',
+      );
+    }
+    return EnderecoDto.doCorpo(p[EnderecoDto.chave]);
+  }
 
   String _mensagemDeApoio(CodigoErro codigo) => switch (codigo) {
     CodigoErro.cpfInvalido => 'CPF em formato inválido.',
