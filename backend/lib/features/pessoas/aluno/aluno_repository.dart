@@ -1,17 +1,21 @@
 import 'package:drift/drift.dart';
 import 'package:drift_postgres/drift_postgres.dart' show PgDate;
+import 'package:shared/dtos/endereco_dto.dart';
 
 import '../../../database/database.dart';
+import '../endereco/endereco_repository.dart';
 
 /// Acesso a tabela `aluno`. Nao valida (isso e do `AlunoService`) e nao
 /// traduz erro do banco: a `ServerException` sobe crua para o tradutor
 /// unico, `lib/shared/erros/tradutor_erro_banco.dart`
-/// (`docs/arquitetura.md` §7, D64).
 class AlunoRepository {
   final GraziDatabase _db;
+  final EnderecoRepository _enderecos;
 
-  AlunoRepository(this._db);
+  AlunoRepository(this._db) : _enderecos = EnderecoRepository(_db);
 
+  /// Grava [endereco] (se houver) e o aluno na mesma transacao: falha no
+  /// aluno desfaz o endereco.
   Future<AlunoData> create({
     required String cpf,
     required String senhaHash,
@@ -20,26 +24,27 @@ class AlunoRepository {
     required String telefone,
     required String email,
     int? idAdminCriador,
-    int? idEndereco,
-    String? restricaoMedica,
-    String? observacaoSaude,
+    EnderecoDto? endereco,
   }) {
-    return _db
-        .into(_db.aluno)
-        .insertReturning(
-          AlunoCompanion.insert(
-            cpf: cpf,
-            senhaHash: senhaHash,
-            nome: nome,
-            dataNascimento: _comoDataCivil(dataNascimento),
-            telefone: telefone,
-            email: email,
-            idAdminCriador: Value(idAdminCriador),
-            idEndereco: Value(idEndereco),
-            restricaoMedica: Value(restricaoMedica),
-            observacaoSaude: Value(observacaoSaude),
-          ),
-        );
+    return _db.transaction(() async {
+      final idEndereco = endereco == null
+          ? null
+          : await _enderecos.inserir(endereco);
+      return _db
+          .into(_db.aluno)
+          .insertReturning(
+            AlunoCompanion.insert(
+              cpf: cpf,
+              senhaHash: senhaHash,
+              nome: nome,
+              dataNascimento: _comoDataCivil(dataNascimento),
+              telefone: telefone,
+              email: email,
+              idAdminCriador: Value(idAdminCriador),
+              idEndereco: Value(idEndereco),
+            ),
+          );
+    });
   }
 
   Future<bool> cpfEmUso(String cpf) async {

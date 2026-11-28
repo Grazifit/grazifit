@@ -1,3 +1,4 @@
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../database/database.dart' show AlunoData;
@@ -15,6 +16,8 @@ class AlunoService {
 
   AlunoService(this._repository, {required this.hash});
 
+  /// [endereco] chega validado pelo controller e e gravado na mesma
+  /// transacao do aluno.
   Future<AlunoData> criar({
     required Identidade identidade,
     required String cpf,
@@ -24,9 +27,7 @@ class AlunoService {
     required String telefone,
     required String email,
     int? idAdminCriador,
-    int? idEndereco,
-    String? restricaoMedica,
-    String? observacaoSaude,
+    EnderecoDto? endereco,
   }) async {
     exigirAdmin(identidade);
 
@@ -70,9 +71,7 @@ class AlunoService {
       telefone: telefone.trim(),
       email: emailNormalizado,
       idAdminCriador: idAdminCriador,
-      idEndereco: idEndereco,
-      restricaoMedica: _textoOuNulo(restricaoMedica),
-      observacaoSaude: _textoOuNulo(observacaoSaude),
+      endereco: endereco,
     );
   }
 
@@ -92,15 +91,6 @@ class AlunoService {
     return nascimento.isBefore(hoje);
   }
 
-  /// Campo clinico opcional em branco e ausencia, nao string vazia.
-  ///
-  /// A tela precisa distinguir "nao informado" de valor
-  /// (`docs/arquitetura.md` §5.1, D21); `''` no banco nao permite isso.
-  String? _textoOuNulo(String? valor) {
-    final limpo = valor?.trim();
-    return (limpo == null || limpo.isEmpty) ? null : limpo;
-  }
-
   /// Id que nunca existe: nao precisa ir ao banco.
   static void _exigirIdPossivel(int idAluno) {
     if (idAluno <= 0) {
@@ -112,7 +102,7 @@ class AlunoService {
     int idAluno, {
     required Identidade identidade,
   }) async {
-    _exigirAdminOuDono(identidade, idAluno);
+    exigirAdminOuDono(identidade, idAluno);
     _exigirIdPossivel(idAluno);
 
     final aluno = await _repository.buscarAlunoPorId(idAluno);
@@ -138,7 +128,7 @@ class AlunoService {
   ///
   /// A forma (tamanho, presenca) ja foi conferida pelo controller; aqui
   /// fica a regra: existencia, formato de e-mail e unicidade entre perfis
-  /// (`docs/arquitetura.md` §6.3, D61). A existencia vem primeiro, para
+  /// A existencia vem primeiro, para
   /// que id inexistente seja sempre 404.
   Future<AlunoData> atualizar(
     int idAluno, {
@@ -147,7 +137,7 @@ class AlunoService {
     String? telefone,
     String? email,
   }) async {
-    _exigirAdminOuDono(identidade, idAluno);
+    exigirAdminOuDono(identidade, idAluno);
     _exigirIdPossivel(idAluno);
     if (await _repository.buscarAlunoPorId(idAluno) == null) {
       throw const AlunoNotFoundException();
@@ -209,7 +199,8 @@ class AlunoService {
     }
   }
 
-  static void _exigirAdminOuDono(Identidade identidade, int idAluno) {
+  /// Admin, ou aluno com o proprio id. Os demais recebem [AcessoNegado].
+  static void exigirAdminOuDono(Identidade identidade, int idAluno) {
     final admin = identidade.papel == Papel.admin;
     final dono = identidade.papel == Papel.aluno && identidade.id == idAluno;
     if (!admin && !dono) throw const AcessoNegado();

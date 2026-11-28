@@ -1794,6 +1794,576 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
   }
 }
 
+class $EnderecoTable extends Endereco
+    with TableInfo<$EnderecoTable, EnderecoData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $EnderecoTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idEnderecoMeta = const VerificationMeta(
+    'idEndereco',
+  );
+  @override
+  late final GeneratedColumn<int> idEndereco = GeneratedColumn<int>(
+    'id_endereco',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _ruaMeta = const VerificationMeta('rua');
+  @override
+  late final GeneratedColumn<String> rua = GeneratedColumn<String>(
+    'rua',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 150,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numeroMeta = const VerificationMeta('numero');
+  @override
+  late final GeneratedColumn<String> numero = GeneratedColumn<String>(
+    'numero',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 10,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _complementoMeta = const VerificationMeta(
+    'complemento',
+  );
+  @override
+  late final GeneratedColumn<String> complemento = GeneratedColumn<String>(
+    'complemento',
+    aliasedName,
+    true,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 60),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bairroMeta = const VerificationMeta('bairro');
+  @override
+  late final GeneratedColumn<String> bairro = GeneratedColumn<String>(
+    'bairro',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 100,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cidadeMeta = const VerificationMeta('cidade');
+  @override
+  late final GeneratedColumn<String> cidade = GeneratedColumn<String>(
+    'cidade',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 100,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ufMeta = const VerificationMeta('uf');
+  @override
+  late final GeneratedColumn<String> uf = GeneratedColumn<String>(
+    'uf',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 2,
+      maxTextLength: 2,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cepMeta = const VerificationMeta('cep');
+  @override
+  late final GeneratedColumn<String> cep = GeneratedColumn<String>(
+    'cep',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 8,
+      maxTextLength: 8,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _paisMeta = const VerificationMeta('pais');
+  @override
+  late final GeneratedColumn<String> pais = GeneratedColumn<String>(
+    'pais',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 60),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Brasil'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    idEndereco,
+    rua,
+    numero,
+    complemento,
+    bairro,
+    cidade,
+    uf,
+    cep,
+    pais,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'endereco';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EnderecoData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id_endereco')) {
+      context.handle(
+        _idEnderecoMeta,
+        idEndereco.isAcceptableOrUnknown(data['id_endereco']!, _idEnderecoMeta),
+      );
+    }
+    if (data.containsKey('rua')) {
+      context.handle(
+        _ruaMeta,
+        rua.isAcceptableOrUnknown(data['rua']!, _ruaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ruaMeta);
+    }
+    if (data.containsKey('numero')) {
+      context.handle(
+        _numeroMeta,
+        numero.isAcceptableOrUnknown(data['numero']!, _numeroMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_numeroMeta);
+    }
+    if (data.containsKey('complemento')) {
+      context.handle(
+        _complementoMeta,
+        complemento.isAcceptableOrUnknown(
+          data['complemento']!,
+          _complementoMeta,
+        ),
+      );
+    }
+    if (data.containsKey('bairro')) {
+      context.handle(
+        _bairroMeta,
+        bairro.isAcceptableOrUnknown(data['bairro']!, _bairroMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bairroMeta);
+    }
+    if (data.containsKey('cidade')) {
+      context.handle(
+        _cidadeMeta,
+        cidade.isAcceptableOrUnknown(data['cidade']!, _cidadeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cidadeMeta);
+    }
+    if (data.containsKey('uf')) {
+      context.handle(_ufMeta, uf.isAcceptableOrUnknown(data['uf']!, _ufMeta));
+    } else if (isInserting) {
+      context.missing(_ufMeta);
+    }
+    if (data.containsKey('cep')) {
+      context.handle(
+        _cepMeta,
+        cep.isAcceptableOrUnknown(data['cep']!, _cepMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cepMeta);
+    }
+    if (data.containsKey('pais')) {
+      context.handle(
+        _paisMeta,
+        pais.isAcceptableOrUnknown(data['pais']!, _paisMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {idEndereco};
+  @override
+  EnderecoData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EnderecoData(
+      idEndereco: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id_endereco'],
+      )!,
+      rua: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rua'],
+      )!,
+      numero: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}numero'],
+      )!,
+      complemento: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}complemento'],
+      ),
+      bairro: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bairro'],
+      )!,
+      cidade: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cidade'],
+      )!,
+      uf: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uf'],
+      )!,
+      cep: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cep'],
+      )!,
+      pais: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pais'],
+      )!,
+    );
+  }
+
+  @override
+  $EnderecoTable createAlias(String alias) {
+    return $EnderecoTable(attachedDatabase, alias);
+  }
+}
+
+class EnderecoData extends DataClass implements Insertable<EnderecoData> {
+  final int idEndereco;
+  final String rua;
+  final String numero;
+  final String? complemento;
+  final String bairro;
+  final String cidade;
+  final String uf;
+  final String cep;
+  final String pais;
+  const EnderecoData({
+    required this.idEndereco,
+    required this.rua,
+    required this.numero,
+    this.complemento,
+    required this.bairro,
+    required this.cidade,
+    required this.uf,
+    required this.cep,
+    required this.pais,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id_endereco'] = Variable<int>(idEndereco);
+    map['rua'] = Variable<String>(rua);
+    map['numero'] = Variable<String>(numero);
+    if (!nullToAbsent || complemento != null) {
+      map['complemento'] = Variable<String>(complemento);
+    }
+    map['bairro'] = Variable<String>(bairro);
+    map['cidade'] = Variable<String>(cidade);
+    map['uf'] = Variable<String>(uf);
+    map['cep'] = Variable<String>(cep);
+    map['pais'] = Variable<String>(pais);
+    return map;
+  }
+
+  EnderecoCompanion toCompanion(bool nullToAbsent) {
+    return EnderecoCompanion(
+      idEndereco: Value(idEndereco),
+      rua: Value(rua),
+      numero: Value(numero),
+      complemento: complemento == null && nullToAbsent
+          ? const Value.absent()
+          : Value(complemento),
+      bairro: Value(bairro),
+      cidade: Value(cidade),
+      uf: Value(uf),
+      cep: Value(cep),
+      pais: Value(pais),
+    );
+  }
+
+  factory EnderecoData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EnderecoData(
+      idEndereco: serializer.fromJson<int>(json['idEndereco']),
+      rua: serializer.fromJson<String>(json['rua']),
+      numero: serializer.fromJson<String>(json['numero']),
+      complemento: serializer.fromJson<String?>(json['complemento']),
+      bairro: serializer.fromJson<String>(json['bairro']),
+      cidade: serializer.fromJson<String>(json['cidade']),
+      uf: serializer.fromJson<String>(json['uf']),
+      cep: serializer.fromJson<String>(json['cep']),
+      pais: serializer.fromJson<String>(json['pais']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'idEndereco': serializer.toJson<int>(idEndereco),
+      'rua': serializer.toJson<String>(rua),
+      'numero': serializer.toJson<String>(numero),
+      'complemento': serializer.toJson<String?>(complemento),
+      'bairro': serializer.toJson<String>(bairro),
+      'cidade': serializer.toJson<String>(cidade),
+      'uf': serializer.toJson<String>(uf),
+      'cep': serializer.toJson<String>(cep),
+      'pais': serializer.toJson<String>(pais),
+    };
+  }
+
+  EnderecoData copyWith({
+    int? idEndereco,
+    String? rua,
+    String? numero,
+    Value<String?> complemento = const Value.absent(),
+    String? bairro,
+    String? cidade,
+    String? uf,
+    String? cep,
+    String? pais,
+  }) => EnderecoData(
+    idEndereco: idEndereco ?? this.idEndereco,
+    rua: rua ?? this.rua,
+    numero: numero ?? this.numero,
+    complemento: complemento.present ? complemento.value : this.complemento,
+    bairro: bairro ?? this.bairro,
+    cidade: cidade ?? this.cidade,
+    uf: uf ?? this.uf,
+    cep: cep ?? this.cep,
+    pais: pais ?? this.pais,
+  );
+  EnderecoData copyWithCompanion(EnderecoCompanion data) {
+    return EnderecoData(
+      idEndereco: data.idEndereco.present
+          ? data.idEndereco.value
+          : this.idEndereco,
+      rua: data.rua.present ? data.rua.value : this.rua,
+      numero: data.numero.present ? data.numero.value : this.numero,
+      complemento: data.complemento.present
+          ? data.complemento.value
+          : this.complemento,
+      bairro: data.bairro.present ? data.bairro.value : this.bairro,
+      cidade: data.cidade.present ? data.cidade.value : this.cidade,
+      uf: data.uf.present ? data.uf.value : this.uf,
+      cep: data.cep.present ? data.cep.value : this.cep,
+      pais: data.pais.present ? data.pais.value : this.pais,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EnderecoData(')
+          ..write('idEndereco: $idEndereco, ')
+          ..write('rua: $rua, ')
+          ..write('numero: $numero, ')
+          ..write('complemento: $complemento, ')
+          ..write('bairro: $bairro, ')
+          ..write('cidade: $cidade, ')
+          ..write('uf: $uf, ')
+          ..write('cep: $cep, ')
+          ..write('pais: $pais')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    idEndereco,
+    rua,
+    numero,
+    complemento,
+    bairro,
+    cidade,
+    uf,
+    cep,
+    pais,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EnderecoData &&
+          other.idEndereco == this.idEndereco &&
+          other.rua == this.rua &&
+          other.numero == this.numero &&
+          other.complemento == this.complemento &&
+          other.bairro == this.bairro &&
+          other.cidade == this.cidade &&
+          other.uf == this.uf &&
+          other.cep == this.cep &&
+          other.pais == this.pais);
+}
+
+class EnderecoCompanion extends UpdateCompanion<EnderecoData> {
+  final Value<int> idEndereco;
+  final Value<String> rua;
+  final Value<String> numero;
+  final Value<String?> complemento;
+  final Value<String> bairro;
+  final Value<String> cidade;
+  final Value<String> uf;
+  final Value<String> cep;
+  final Value<String> pais;
+  const EnderecoCompanion({
+    this.idEndereco = const Value.absent(),
+    this.rua = const Value.absent(),
+    this.numero = const Value.absent(),
+    this.complemento = const Value.absent(),
+    this.bairro = const Value.absent(),
+    this.cidade = const Value.absent(),
+    this.uf = const Value.absent(),
+    this.cep = const Value.absent(),
+    this.pais = const Value.absent(),
+  });
+  EnderecoCompanion.insert({
+    this.idEndereco = const Value.absent(),
+    required String rua,
+    required String numero,
+    this.complemento = const Value.absent(),
+    required String bairro,
+    required String cidade,
+    required String uf,
+    required String cep,
+    this.pais = const Value.absent(),
+  }) : rua = Value(rua),
+       numero = Value(numero),
+       bairro = Value(bairro),
+       cidade = Value(cidade),
+       uf = Value(uf),
+       cep = Value(cep);
+  static Insertable<EnderecoData> custom({
+    Expression<int>? idEndereco,
+    Expression<String>? rua,
+    Expression<String>? numero,
+    Expression<String>? complemento,
+    Expression<String>? bairro,
+    Expression<String>? cidade,
+    Expression<String>? uf,
+    Expression<String>? cep,
+    Expression<String>? pais,
+  }) {
+    return RawValuesInsertable({
+      if (idEndereco != null) 'id_endereco': idEndereco,
+      if (rua != null) 'rua': rua,
+      if (numero != null) 'numero': numero,
+      if (complemento != null) 'complemento': complemento,
+      if (bairro != null) 'bairro': bairro,
+      if (cidade != null) 'cidade': cidade,
+      if (uf != null) 'uf': uf,
+      if (cep != null) 'cep': cep,
+      if (pais != null) 'pais': pais,
+    });
+  }
+
+  EnderecoCompanion copyWith({
+    Value<int>? idEndereco,
+    Value<String>? rua,
+    Value<String>? numero,
+    Value<String?>? complemento,
+    Value<String>? bairro,
+    Value<String>? cidade,
+    Value<String>? uf,
+    Value<String>? cep,
+    Value<String>? pais,
+  }) {
+    return EnderecoCompanion(
+      idEndereco: idEndereco ?? this.idEndereco,
+      rua: rua ?? this.rua,
+      numero: numero ?? this.numero,
+      complemento: complemento ?? this.complemento,
+      bairro: bairro ?? this.bairro,
+      cidade: cidade ?? this.cidade,
+      uf: uf ?? this.uf,
+      cep: cep ?? this.cep,
+      pais: pais ?? this.pais,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (idEndereco.present) {
+      map['id_endereco'] = Variable<int>(idEndereco.value);
+    }
+    if (rua.present) {
+      map['rua'] = Variable<String>(rua.value);
+    }
+    if (numero.present) {
+      map['numero'] = Variable<String>(numero.value);
+    }
+    if (complemento.present) {
+      map['complemento'] = Variable<String>(complemento.value);
+    }
+    if (bairro.present) {
+      map['bairro'] = Variable<String>(bairro.value);
+    }
+    if (cidade.present) {
+      map['cidade'] = Variable<String>(cidade.value);
+    }
+    if (uf.present) {
+      map['uf'] = Variable<String>(uf.value);
+    }
+    if (cep.present) {
+      map['cep'] = Variable<String>(cep.value);
+    }
+    if (pais.present) {
+      map['pais'] = Variable<String>(pais.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EnderecoCompanion(')
+          ..write('idEndereco: $idEndereco, ')
+          ..write('rua: $rua, ')
+          ..write('numero: $numero, ')
+          ..write('complemento: $complemento, ')
+          ..write('bairro: $bairro, ')
+          ..write('cidade: $cidade, ')
+          ..write('uf: $uf, ')
+          ..write('cep: $cep, ')
+          ..write('pais: $pais')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AulaTable extends Aula with TableInfo<$AulaTable, AulaData> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -3580,6 +4150,7 @@ abstract class _$GraziDatabase extends GeneratedDatabase {
   late final $AdminTable admin = $AdminTable(this);
   late final $AlunoTable aluno = $AlunoTable(this);
   late final $ProfessorTable professor = $ProfessorTable(this);
+  late final $EnderecoTable endereco = $EnderecoTable(this);
   late final $AulaTable aula = $AulaTable(this);
   late final $AgendamentoTable agendamento = $AgendamentoTable(this);
   late final $ExercicioTable exercicio = $ExercicioTable(this);
@@ -3591,6 +4162,7 @@ abstract class _$GraziDatabase extends GeneratedDatabase {
     admin,
     aluno,
     professor,
+    endereco,
     aula,
     agendamento,
     exercicio,
@@ -4451,6 +5023,287 @@ typedef $$ProfessorTableProcessedTableManager =
         BaseReferences<_$GraziDatabase, $ProfessorTable, ProfessorData>,
       ),
       ProfessorData,
+      PrefetchHooks Function()
+    >;
+typedef $$EnderecoTableCreateCompanionBuilder = EnderecoCompanion Function({
+  Value<int> idEndereco,
+  required String rua,
+  required String numero,
+  Value<String?> complemento,
+  required String bairro,
+  required String cidade,
+  required String uf,
+  required String cep,
+  Value<String> pais,
+});
+typedef $$EnderecoTableUpdateCompanionBuilder = EnderecoCompanion Function({
+  Value<int> idEndereco,
+  Value<String> rua,
+  Value<String> numero,
+  Value<String?> complemento,
+  Value<String> bairro,
+  Value<String> cidade,
+  Value<String> uf,
+  Value<String> cep,
+  Value<String> pais,
+});
+
+class $$EnderecoTableFilterComposer
+    extends Composer<_$GraziDatabase, $EnderecoTable> {
+  $$EnderecoTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get idEndereco => $composableBuilder(
+    column: $table.idEndereco,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rua => $composableBuilder(
+    column: $table.rua,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get numero => $composableBuilder(
+    column: $table.numero,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get complemento => $composableBuilder(
+    column: $table.complemento,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bairro => $composableBuilder(
+    column: $table.bairro,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cidade => $composableBuilder(
+    column: $table.cidade,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uf => $composableBuilder(
+    column: $table.uf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cep => $composableBuilder(
+    column: $table.cep,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pais => $composableBuilder(
+    column: $table.pais,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$EnderecoTableOrderingComposer
+    extends Composer<_$GraziDatabase, $EnderecoTable> {
+  $$EnderecoTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get idEndereco => $composableBuilder(
+    column: $table.idEndereco,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rua => $composableBuilder(
+    column: $table.rua,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get numero => $composableBuilder(
+    column: $table.numero,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get complemento => $composableBuilder(
+    column: $table.complemento,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bairro => $composableBuilder(
+    column: $table.bairro,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cidade => $composableBuilder(
+    column: $table.cidade,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uf => $composableBuilder(
+    column: $table.uf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cep => $composableBuilder(
+    column: $table.cep,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pais => $composableBuilder(
+    column: $table.pais,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$EnderecoTableAnnotationComposer
+    extends Composer<_$GraziDatabase, $EnderecoTable> {
+  $$EnderecoTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get idEndereco => $composableBuilder(
+    column: $table.idEndereco,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get rua =>
+      $composableBuilder(column: $table.rua, builder: (column) => column);
+
+  GeneratedColumn<String> get numero =>
+      $composableBuilder(column: $table.numero, builder: (column) => column);
+
+  GeneratedColumn<String> get complemento => $composableBuilder(
+    column: $table.complemento,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bairro =>
+      $composableBuilder(column: $table.bairro, builder: (column) => column);
+
+  GeneratedColumn<String> get cidade =>
+      $composableBuilder(column: $table.cidade, builder: (column) => column);
+
+  GeneratedColumn<String> get uf =>
+      $composableBuilder(column: $table.uf, builder: (column) => column);
+
+  GeneratedColumn<String> get cep =>
+      $composableBuilder(column: $table.cep, builder: (column) => column);
+
+  GeneratedColumn<String> get pais =>
+      $composableBuilder(column: $table.pais, builder: (column) => column);
+}
+
+class $$EnderecoTableTableManager
+    extends
+        RootTableManager<
+          _$GraziDatabase,
+          $EnderecoTable,
+          EnderecoData,
+          $$EnderecoTableFilterComposer,
+          $$EnderecoTableOrderingComposer,
+          $$EnderecoTableAnnotationComposer,
+          $$EnderecoTableCreateCompanionBuilder,
+          $$EnderecoTableUpdateCompanionBuilder,
+          (
+            EnderecoData,
+            BaseReferences<_$GraziDatabase, $EnderecoTable, EnderecoData>,
+          ),
+          EnderecoData,
+          PrefetchHooks Function()
+        > {
+  $$EnderecoTableTableManager(_$GraziDatabase db, $EnderecoTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$EnderecoTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$EnderecoTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$EnderecoTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> idEndereco = const Value.absent(),
+                Value<String> rua = const Value.absent(),
+                Value<String> numero = const Value.absent(),
+                Value<String?> complemento = const Value.absent(),
+                Value<String> bairro = const Value.absent(),
+                Value<String> cidade = const Value.absent(),
+                Value<String> uf = const Value.absent(),
+                Value<String> cep = const Value.absent(),
+                Value<String> pais = const Value.absent(),
+              }) => EnderecoCompanion(
+                idEndereco: idEndereco,
+                rua: rua,
+                numero: numero,
+                complemento: complemento,
+                bairro: bairro,
+                cidade: cidade,
+                uf: uf,
+                cep: cep,
+                pais: pais,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> idEndereco = const Value.absent(),
+                required String rua,
+                required String numero,
+                Value<String?> complemento = const Value.absent(),
+                required String bairro,
+                required String cidade,
+                required String uf,
+                required String cep,
+                Value<String> pais = const Value.absent(),
+              }) => EnderecoCompanion.insert(
+                idEndereco: idEndereco,
+                rua: rua,
+                numero: numero,
+                complemento: complemento,
+                bairro: bairro,
+                cidade: cidade,
+                uf: uf,
+                cep: cep,
+                pais: pais,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$EnderecoTable, EnderecoData>(table),
+                  BaseReferences<_$GraziDatabase, $EnderecoTable, EnderecoData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$EnderecoTableProcessedTableManager =
+    ProcessedTableManager<
+      _$GraziDatabase,
+      $EnderecoTable,
+      EnderecoData,
+      $$EnderecoTableFilterComposer,
+      $$EnderecoTableOrderingComposer,
+      $$EnderecoTableAnnotationComposer,
+      $$EnderecoTableCreateCompanionBuilder,
+      $$EnderecoTableUpdateCompanionBuilder,
+      (
+        EnderecoData,
+        BaseReferences<_$GraziDatabase, $EnderecoTable, EnderecoData>,
+      ),
+      EnderecoData,
       PrefetchHooks Function()
     >;
 typedef $$AulaTableCreateCompanionBuilder = AulaCompanion Function({
@@ -5321,6 +6174,8 @@ class $GraziDatabaseManager {
       $$AlunoTableTableManager(_db, _db.aluno);
   $$ProfessorTableTableManager get professor =>
       $$ProfessorTableTableManager(_db, _db.professor);
+  $$EnderecoTableTableManager get endereco =>
+      $$EnderecoTableTableManager(_db, _db.endereco);
   $$AulaTableTableManager get aula => $$AulaTableTableManager(_db, _db.aula);
   $$AgendamentoTableTableManager get agendamento =>
       $$AgendamentoTableTableManager(_db, _db.agendamento);

@@ -1,9 +1,13 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show DriftWrappedException;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/aluno_serializer.dart';
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/dtos/pagina_serializer.dart';
 import 'package:shared/erros/codigo_erro.dart';
+import 'package:shared/validacoes/senha.dart';
+import 'package:shared/validacoes/telefone.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -16,7 +20,7 @@ import '../../../shared/middleware/identidade_middleware.dart';
 import 'aluno_service.dart';
 
 /// Forma da requisicao e montagem do DTO. Sem regra de negocio nem decisao
-/// de permissao (`docs/guia-desenvolvimento.md` §4.3).
+/// de permissao.
 class AlunoController {
   final AlunoService _service;
 
@@ -37,22 +41,37 @@ class AlunoController {
   static const int _nomeMax = 150;
   static const int _telefoneMax = 20;
   static const int _emailMax = 255;
-  static const int _senhaMin = 8;
-  static const int _senhaMax = 12;
 
   static const int _limitPadrao = 20;
   static const int _limitMaximo = 100;
 
   static const List<String> _editaveis = ['nome', 'telefone', 'email'];
 
+  /// Chaves recusadas na criacao, com o motivo: saude e preenchida pelo
+  /// proprio aluno, e o endereco so entra como objeto `endereco`.
+  static const Map<String, String> _recusadosNaCriacao = {
+    'restricao_medica': 'Preenchido pelo proprio aluno.',
+    'observacao_saude': 'Preenchido pelo proprio aluno.',
+    'id_endereco': 'Envie o objeto endereco.',
+  };
+
   Future<Response> _createAluno(Request req) async {
     final identidade = identidadeDaRequisicao(req);
     if (identidade == null) {
       return _envelope(CodigoErro.tokenInvalido);
     }
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final payload = await _lerObjeto(req);
     if (payload == null) {
       return _envelope(CodigoErro.jsonInvalido);
+    }
+
+    final recusado = _recusadosNaCriacao.keys
+        .where(payload.containsKey)
+        .firstOrNull;
+    if (recusado != null) {
+      return _campoInvalido(recusado, _recusadosNaCriacao[recusado]!);
     }
 
     final cpf = _texto(payload['cpf']);
@@ -79,7 +98,7 @@ class AlunoController {
     if (dataNascimento == null) {
       return _campoInvalido(
         'data_nascimento',
-        'Deve ser uma data existente no formato AAAA-MM-DD.',
+        'Deve ser uma data existente no formato AAAA-MM-DD, a partir de 1900.',
       );
     }
 
@@ -93,6 +112,13 @@ class AlunoController {
       return tamanhoInvalido;
     }
 
+    final EnderecoDto? endereco;
+    try {
+      endereco = EnderecoDto.doCorpo(payload[EnderecoDto.chave]);
+    } on EnderecoInvalido catch (erro) {
+      return _envelope(erro.codigo, campo: erro.campo, mensagem: erro.mensagem);
+    }
+
     return _executar(() async {
       final aluno = await _service.criar(
         identidade: identidade,
@@ -103,9 +129,7 @@ class AlunoController {
         telefone: telefone!,
         email: email!,
         idAdminCriador: identidade.id,
-        idEndereco: _inteiro(payload['id_endereco']),
-        restricaoMedica: _texto(payload['restricao_medica']),
-        observacaoSaude: _texto(payload['observacao_saude']),
+        endereco: endereco,
       );
       return _json(201, _alunoJson(aluno));
     });
@@ -169,6 +193,8 @@ class AlunoController {
       return Future.value(_envelope(CodigoErro.tokenInvalido));
     }
     return _comId(id, (idAluno) async {
+      final negado = _negarSeNaoAdminOuDono(identidade, idAluno);
+      if (negado != null) return negado;
       final payload = await _lerObjeto(req);
       if (payload == null) {
         return _envelope(CodigoErro.jsonInvalido);
@@ -196,6 +222,8 @@ class AlunoController {
     if (identidade == null) {
       return Future.value(_envelope(CodigoErro.tokenInvalido));
     }
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return Future.value(negado);
     return _comId(id, (idAluno) async {
       final payload = await _lerObjeto(req);
       if (payload == null) {
@@ -232,6 +260,28 @@ class AlunoController {
   }
 
   // --- Validacao de forma ---
+
+  /// Papel checado antes de ler o corpo, para que quem nao e admin receba 403
+  /// mesmo com corpo invalido. A regra continua em `exigirAdmin`.
+  Response? _negarSeNaoAdmin(Identidade identidade) {
+    try {
+      exigirAdmin(identidade);
+      return null;
+    } on AcessoNegado {
+      return _envelope(CodigoErro.acessoNegado);
+    }
+  }
+
+  /// Dono ou admin, checado antes de ler o corpo. A regra continua em
+  /// `AlunoService.exigirAdminOuDono`.
+  Response? _negarSeNaoAdminOuDono(Identidade identidade, int idAluno) {
+    try {
+      AlunoService.exigirAdminOuDono(identidade, idAluno);
+      return null;
+    } on AcessoNegado {
+      return _envelope(CodigoErro.acessoNegado);
+    }
+  }
 
   /// Chaves fora de [_editaveis], corpo vazio e valor que nao e texto
   /// preenchido sao recusados; depois, os tamanhos.
@@ -286,28 +336,33 @@ class AlunoController {
         'Deve ter ate $_telefoneMax caracteres.',
       );
     }
+    if (telefone != null && !RegraTelefone.valido(telefone)) {
+      return _campoInvalido(
+        'telefone',
+        'Deve ter de 10 a 11 digitos, com DDD.',
+      );
+    }
     if (email != null && email.trim().length > _emailMax) {
       return _campoInvalido('email', 'Deve ter ate $_emailMax caracteres.');
     }
-    if (senha != null &&
-        (senha.length < _senhaMin || senha.length > _senhaMax)) {
-      return _campoInvalido(
-        'senha',
-        'Deve ter de $_senhaMin a $_senhaMax caracteres.',
-      );
+    if (senha != null) {
+      final motivo = RegraSenha.validar(senha);
+      if (motivo != null) return _campoInvalido('senha', motivo.mensagem);
     }
     return null;
   }
 
   static final RegExp _formatoData = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+  static const int _anoMinimoNascimento = 1900;
 
   /// Data `AAAA-MM-DD` estrita e existente no calendario
-  /// (`openspec/changes/formato-data-contrato-rest/proposal.md`, D68).
   DateTime? _dataCivil(String bruto) {
     if (!_formatoData.hasMatch(bruto)) return null;
 
     final data = DateTime.tryParse(bruto);
     if (data == null) return null;
+    // Piso de ano, como o app (validadores de nascimento).
+    if (data.year < _anoMinimoNascimento) return null;
 
     String dois(int n) => n.toString().padLeft(2, '0');
     final normalizada =
@@ -322,12 +377,6 @@ class AlunoController {
     if (valor is! String) return null;
     return valor.trim().isEmpty ? null : valor;
   }
-
-  int? _inteiro(Object? valor) => switch (valor) {
-    final int i => i,
-    final String s => int.tryParse(s),
-    _ => null,
-  };
 
   /// Ausente vira [padrao]; presente e nao inteiro vira `null` (400).
   /// `?limit=` vazio conta como presente: o cliente mandou algo errado.
@@ -385,17 +434,19 @@ class AlunoController {
     return _envelope(codigo, campo: _campoDe(codigo));
   }
 
-  /// A excecao vai so para o log; o cliente recebe apenas o codigo.
+  /// A excecao vai so para o log, e so o sqlstate e a constraint entram nele:
+  /// o `toString` do `ServerException` traz `detail`, que pode conter o valor
+  /// da chave (CPF, e-mail), e o `DriftWrappedException` embrulha o erro com
+  /// o SQL. O cliente recebe apenas o codigo.
   Response _erroInterno(Object erro, StackTrace stackTrace) {
     // ignore: avoid_print
-    print('Erro em /aluno: $erro');
+    print(resumoDaFalhaParaLog(erro));
     // ignore: avoid_print
     print(stackTrace);
     return _envelope(CodigoErro.erroInterno);
   }
 
-  /// Envelope `{ codigo, mensagem, campo? }` (`docs/arquitetura.md` §7,
-  /// D64). [mensagem] substitui a de apoio quando o erro pede detalhe.
+  /// Envelope `{ codigo, mensagem, campo? }`. [mensagem] substitui a de apoio quando o erro pede detalhe.
   Response _envelope(CodigoErro codigo, {String? campo, String? mensagem}) =>
       _json(statusHttp(codigo), {
         'codigo': codigo.valor,
@@ -446,4 +497,20 @@ class AlunoController {
     telefone: aluno.telefone,
     status: aluno.status,
   );
+}
+
+/// Linha de log de uma falha inesperada: so o sqlstate e o nome da
+/// constraint, quando existirem. Publica para teste.
+String resumoDaFalhaParaLog(Object erro) {
+  final causa = erro is DriftWrappedException ? erro.cause : erro;
+  final partes = <String>['Erro em /aluno'];
+  if (causa is pg.ServerException) {
+    if (causa.code != null) {
+      partes.add('sqlstate=${causa.code}');
+    }
+    if (causa.constraintName != null) {
+      partes.add('constraint=${causa.constraintName}');
+    }
+  }
+  return partes.join(' ');
 }

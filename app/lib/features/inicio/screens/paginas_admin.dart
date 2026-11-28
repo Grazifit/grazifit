@@ -6,6 +6,8 @@ import '../../../core/network/api_exception.dart';
 import '../../aulas/data/aulas_admin_data.dart';
 import '../../aulas/screens/tela_aulas_admin.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
+import '../../pessoas/screens/cadastro_professor_screen.dart';
+import '../../pessoas/screens/criar_cadastro_aluno.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
@@ -104,7 +106,26 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
       mostrarNavegacaoInferior: mostrarNavegacaoInferior,
       onNavegar: onNavegar,
       onTentarNovamente: () => ref.invalidate(usuariosAdminProvider),
+      onNovoAluno: () => _abrirCadastro(
+        context,
+        ref,
+        const CriarCadastroAlunoScreen(criacao: true),
+      ),
+      onNovoProfessor: () =>
+          _abrirCadastro(context, ref, const CadastroProfessorScreen()),
     );
+  }
+
+  /// Abre a tela de cadastro e recarrega a lista ao voltar.
+  Future<void> _abrirCadastro(
+    BuildContext context,
+    WidgetRef ref,
+    Widget tela,
+  ) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => tela,
+    ));
+    if (context.mounted) ref.invalidate(usuariosAdminProvider);
   }
 }
 

@@ -1,4 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/dtos/aluno_criacao_dto.dart';
+import 'package:shared/dtos/endereco_dto.dart';
+import 'package:shared/validacoes/senha.dart';
+
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
+import '../../../core/utils/formatadores.dart';
+import '../../../core/utils/validadores.dart';
+import '../state/cadastro_aluno_notifier.dart';
+import '../widgets/endereco_opcional.dart';
 
 /// Callback para salvar o formulário de cadastro do aluno.
 /// A implementação de integração pode lançar uma exceção em caso de falha.
@@ -11,9 +23,14 @@ typedef SalvarCadastroAluno = Future<void> Function({
 });
 
 /// Cadastro administrativo de aluno, incluindo a ação para redefinir senha.
-class CriarCadastroAlunoScreen extends StatefulWidget {
+///
+/// Com [criacao], valida o formulário, envia `POST /aluno` e fecha a tela
+/// devolvendo `true`; os atalhos de redefinir senha e avaliação física
+/// ficam ocultos.
+class CriarCadastroAlunoScreen extends ConsumerStatefulWidget {
   const CriarCadastroAlunoScreen({
     super.key,
+    this.criacao = false,
     this.nomeInicial,
     this.cpfInicial,
     this.emailInicial,
@@ -24,6 +41,7 @@ class CriarCadastroAlunoScreen extends StatefulWidget {
     this.onAbrirAvaliacao,
   });
 
+  final bool criacao;
   final String? nomeInicial;
   final String? cpfInicial;
   final String? emailInicial;
@@ -34,22 +52,25 @@ class CriarCadastroAlunoScreen extends StatefulWidget {
   final VoidCallback? onAbrirAvaliacao;
 
   @override
-  State<CriarCadastroAlunoScreen> createState() =>
+  ConsumerState<CriarCadastroAlunoScreen> createState() =>
       _CriarCadastroAlunoScreenState();
 }
 
-class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
+class _CriarCadastroAlunoScreenState
+    extends ConsumerState<CriarCadastroAlunoScreen> {
   static const Color kGreen = Color(0xFF1B5E3C);
   static const Color kFieldFill = Color(0xFFF5F5F5);
   static const Color kHint = Color(0xFF9AA0A6);
 
+  final _formKey = GlobalKey<FormState>();
   final _nomeCtrl = TextEditingController();
   final _cpfCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _telefoneCtrl = TextEditingController();
   final _nascCtrl = TextEditingController();
   final _senhaCtrl = TextEditingController();
+  final _endereco = EnderecoController();
 
-  bool _enderecoAberto = false;
   bool _senhaRedefinida = false;
   bool _redefinindoSenha = false;
   bool _senhaVisivel = false;
@@ -90,12 +111,84 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
     _nomeCtrl.dispose();
     _cpfCtrl.dispose();
     _emailCtrl.dispose();
+    _telefoneCtrl.dispose();
     _nascCtrl.dispose();
     _senhaCtrl.dispose();
+    _endereco.dispose();
     super.dispose();
   }
 
+  String? _validarSenha(String? valor) =>
+      RegraSenha.validar(valor ?? '')?.mensagem;
+
+  /// `dd/mm/aaaa` -> `aaaa-mm-dd`. Chamado depois da validação do campo.
+  String _nascimentoIso() {
+    final d = _nascCtrl.text.replaceAll(RegExp(r'\D'), '');
+    return '${d.substring(4, 8)}-${d.substring(2, 4)}-${d.substring(0, 2)}';
+  }
+
+  /// Rótulos do endereço em português. Campo sem rótulo não aparece pelo
+  /// nome técnico.
+  static const Map<String, String> _rotulosCampo = {
+    'endereco': 'Endereço',
+    'endereco.rua': 'Rua',
+    'endereco.numero': 'Número',
+    'endereco.complemento': 'Complemento',
+    'endereco.bairro': 'Bairro',
+    'endereco.cidade': 'Cidade',
+    'endereco.uf': 'UF',
+    'endereco.cep': 'CEP',
+    'endereco.pais': 'País',
+  };
+
+  String _mensagemDoCampo(String campo) {
+    final rotulo = _rotulosCampo[campo];
+    return rotulo == null
+        ? 'Confira os dados do endereço.'
+        : 'Confira o campo: $rotulo.';
+  }
+
+  /// Valida o formulário e envia `POST /aluno` pelo notifier.
+  Future<void> _criar() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final EnderecoDto? endereco;
+    try {
+      endereco = EnderecoDto.doCorpo(_endereco.toJson());
+    } on EnderecoInvalido catch (erro) {
+      _mostrarMensagem(_mensagemDoCampo(erro.campo));
+      return;
+    }
+
+    await ref.read(cadastroAlunoProvider.notifier).salvar(
+          AlunoCriacaoDto(
+            cpf: _cpfCtrl.text.replaceAll(RegExp(r'\D'), ''),
+            senha: _senhaCtrl.text,
+            nome: _nomeCtrl.text.trim(),
+            telefone: _telefoneCtrl.text.trim(),
+            email: _emailCtrl.text.trim(),
+            dataNascimento: _nascimentoIso(),
+            endereco: endereco,
+          ),
+        );
+  }
+
+  /// Sucesso fecha a tela com `true`; erro mostra o texto do código.
+  void _aoMudarCadastro(AsyncValue<int?>? anterior, AsyncValue<int?> atual) {
+    if (atual.valueOrNull != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Aluno cadastrado.')),
+      );
+      Navigator.of(context).pop(true);
+      return;
+    }
+    final erro = atual.error;
+    if (erro is ApiException) _mostrarMensagem(mensagemDoErro(erro));
+  }
+
   Future<void> _salvar() async {
+    if (widget.criacao) return _criar();
+
     final onSalvar = widget.onSalvar;
     final messenger = ScaffoldMessenger.of(context);
     if (onSalvar == null) {
@@ -133,6 +226,9 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(cadastroAlunoProvider, _aoMudarCadastro);
+    final enviando = _salvando || ref.watch(cadastroAlunoProvider).isLoading;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 430),
@@ -145,24 +241,33 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_senhaRedefinida) ...[
-                          _buildBannerSenhaRedefinida(),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_senhaRedefinida) ...[
+                            _buildBannerSenhaRedefinida(),
+                            const SizedBox(height: 20),
+                          ],
+                          _buildCamposDestacados(),
                           const SizedBox(height: 20),
+                          EnderecoOpcional(
+                            controller: _endereco,
+                            nota: 'Informações de saúde são preenchidas pelo '
+                                'próprio aluno no primeiro acesso.',
+                          ),
+                          const SizedBox(height: 12),
+                          if (!widget.criacao) ...[
+                            _buildAvaliacaoFisica(),
+                            _buildRedefinirSenha(),
+                          ],
                         ],
-                        _buildCamposDestacados(),
-                        const SizedBox(height: 20),
-                        _buildEnderecoExpansivel(),
-                        const SizedBox(height: 12),
-                        _buildAvaliacaoFisica(),
-                        _buildRedefinirSenha(),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-                _buildBotaoSalvar(context),
+                _buildBotaoSalvar(context, enviando),
               ],
             ),
           ),
@@ -203,6 +308,7 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
             label: 'Nome completo',
             controller: _nomeCtrl,
             hint: 'Como aparece no app',
+            validator: Validadores.nome,
           ),
           const SizedBox(height: 16),
           _buildCampo(
@@ -210,6 +316,8 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
             controller: _cpfCtrl,
             hint: '11 dígitos',
             keyboardType: TextInputType.number,
+            inputFormatters: [CpfInputFormatter()],
+            validator: Validadores.cpf,
           ),
           const SizedBox(height: 16),
           _buildCampo(
@@ -217,13 +325,25 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
             controller: _emailCtrl,
             hint: 'Será a credencial de acesso',
             keyboardType: TextInputType.emailAddress,
+            validator: Validadores.email,
+          ),
+          const SizedBox(height: 16),
+          _buildCampo(
+            label: 'Telefone',
+            controller: _telefoneCtrl,
+            hint: 'Com DDD',
+            keyboardType: TextInputType.phone,
+            inputFormatters: [TelefoneInputFormatter()],
+            validator: Validadores.telefone,
           ),
           const SizedBox(height: 16),
           _buildCampo(
             label: 'Nascimento',
             controller: _nascCtrl,
-            hint: 'Anterior a hoje',
+            hint: 'dd/mm/aaaa, anterior a hoje',
             keyboardType: TextInputType.datetime,
+            inputFormatters: [DataInputFormatter()],
+            validator: Validadores.nascimento,
           ),
           const SizedBox(height: 16),
           _buildCampoSenha(),
@@ -237,6 +357,8 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
     required TextEditingController controller,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
+    List<TextInputFormatter>? inputFormatters,
+    String? Function(String?)? validator,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,9 +372,11 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        TextField(
+        TextFormField(
           controller: controller,
           keyboardType: keyboardType,
+          inputFormatters: inputFormatters,
+          validator: validator,
           style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(
             filled: true,
@@ -287,9 +411,10 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        TextField(
+        TextFormField(
           controller: _senhaCtrl,
           obscureText: !_senhaVisivel,
+          validator: _validarSenha,
           style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(
             hintText: 'Digite uma senha',
@@ -313,81 +438,11 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Mínimo de 6 caracteres',
+        Text(
+          Validadores.textoRegraSenha,
           style: TextStyle(fontSize: 11.5, color: kHint),
         ),
       ],
-    );
-  }
-
-  Widget _buildEnderecoExpansivel() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: () => setState(() => _enderecoAberto = !_enderecoAberto),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Endereço (opcional)',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
-              ),
-              AnimatedRotation(
-                turns: _enderecoAberto ? 0.5 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: const Icon(Icons.keyboard_arrow_down,
-                    color: Colors.black54),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Informações de saúde são preenchidas pelo próprio aluno '
-          'no primeiro acesso.',
-          style: TextStyle(fontSize: 12.5, color: kHint, height: 1.4),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 200),
-          child: _enderecoAberto
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Column(
-                    children: [
-                      _buildCampoSimples('CEP'),
-                      const SizedBox(height: 12),
-                      _buildCampoSimples('Rua'),
-                      const SizedBox(height: 12),
-                      _buildCampoSimples('Cidade'),
-                    ],
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCampoSimples(String label) {
-    return TextField(
-      style: const TextStyle(fontSize: 15),
-      decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: kFieldFill,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
-          borderSide: BorderSide.none,
-        ),
-      ),
     );
   }
 
@@ -618,7 +673,7 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
       ..showSnackBar(SnackBar(content: Text(mensagem)));
   }
 
-  Widget _buildBotaoSalvar(BuildContext context) {
+  Widget _buildBotaoSalvar(BuildContext context, bool enviando) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -635,7 +690,7 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
       child: SizedBox(
         height: 50,
         child: ElevatedButton(
-          onPressed: _salvando ? null : _salvar,
+          onPressed: enviando ? null : _salvar,
           style: ElevatedButton.styleFrom(
             backgroundColor: kGreen,
             foregroundColor: Colors.white,

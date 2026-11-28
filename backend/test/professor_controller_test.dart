@@ -116,7 +116,7 @@ void main() {
       '/professor',
       corpo: {
         'cpf': '52998224725',
-        'senha': 'senha123',
+        'senha': 'Senha#123',
         'nome': 'Professor Teste',
         'telefone': '11999998888',
         'email': 'professor@exemplo.com',
@@ -146,6 +146,76 @@ void main() {
 
     final exclusao = await _requisitar(controller, 'DELETE', '/professor/1');
     expect(exclusao.statusCode, 204);
+  });
+
+  group('regra de senha do professor', () {
+    const recusadas = {
+      'sem letra maiuscula': 'senhaboa1#',
+      'sem caractere especial': 'Senhaboa12',
+      'sete caracteres': 'Senha#1',
+      'treze caracteres': 'Senhaboa123#x',
+    };
+
+    Map<String, Object> corpoCriacao(String senha) => {
+      'cpf': '52998224725',
+      'senha': senha,
+      'nome': 'Professor Teste',
+      'telefone': '11999998888',
+      'email': 'professor@exemplo.com',
+    };
+
+    for (final caso in recusadas.entries) {
+      test('POST recusa senha ${caso.key} antes do service', () async {
+        final resposta = await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCriacao(caso.value),
+        );
+
+        expect(resposta.statusCode, 400);
+        expect(service.registro, isNull);
+      });
+
+      test('PATCH recusa senha ${caso.key} sem trocar o hash', () async {
+        await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCriacao('Senha#123'),
+        );
+        final hashAnterior = service.registro!.senhaHash;
+
+        final resposta = await _requisitar(
+          controller,
+          'PATCH',
+          '/professor/1',
+          corpo: {'senha': caso.value},
+        );
+
+        expect(resposta.statusCode, 400);
+        expect(service.registro!.senhaHash, hashAnterior);
+      });
+    }
+
+    test('POST e PATCH aceitam senha valida', () async {
+      final criacao = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCriacao('Senhaboa1#'),
+      );
+      expect(criacao.statusCode, 201);
+
+      final atualizacao = await _requisitar(
+        controller,
+        'PATCH',
+        '/professor/1',
+        corpo: {'senha': 'Nova#senha12'},
+      );
+      expect(atualizacao.statusCode, 200);
+      expect(service.registro!.senhaHash, 'hash-alterado');
+    });
   });
 
   test('valida forma do POST, PATCH e id antes de chamar o service', () async {
@@ -184,7 +254,7 @@ void main() {
       '/professor',
       corpo: {
         'cpf': '123',
-        'senha': 'senha123',
+        'senha': 'Senha#123',
         'nome': 'Professor',
         'telefone': '11999998888',
         'email': 'professor@exemplo.com',
@@ -217,5 +287,96 @@ void main() {
       identidade: null,
     );
     expect(resposta.statusCode, 401);
+  });
+  group('papel checado antes do corpo', () {
+    const aluno = Identidade(id: 3, papel: Papel.aluno);
+
+    test('POST de aluno com corpo invalido -> 403 ACESSO_NEGADO', () async {
+      final resposta = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: {},
+        identidade: aluno,
+      );
+
+      expect(resposta.statusCode, 403);
+      final json =
+          jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+      expect(json['codigo'], 'ACESSO_NEGADO');
+      expect(service.registro, isNull);
+    });
+
+    test('PATCH de aluno com corpo invalido -> 403 ACESSO_NEGADO', () async {
+      final resposta = await _requisitar(
+        controller,
+        'PATCH',
+        '/professor/1',
+        corpo: {'status': 'sim'},
+        identidade: aluno,
+      );
+
+      expect(resposta.statusCode, 403);
+      final json =
+          jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+      expect(json['codigo'], 'ACESSO_NEGADO');
+    });
+
+    test('admin com corpo invalido segue 400', () async {
+      final resposta = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: {},
+      );
+
+      expect(resposta.statusCode, 400);
+    });
+  });
+
+  group('telefone do professor com 10 a 11 digitos', () {
+    Map<String, Object?> corpoCom(String telefone) => {
+      'cpf': '52998224725',
+      'senha': 'Senha#123',
+      'nome': 'Professor Teste',
+      'telefone': telefone,
+      'email': 'professor@exemplo.com',
+    };
+
+    for (final telefone in const ['abc', '119999988', '119999988887']) {
+      test('POST recusa "$telefone" sem chegar ao service', () async {
+        final resposta = await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCom(telefone),
+        );
+
+        expect(resposta.statusCode, 400);
+        expect(service.registro, isNull);
+      });
+
+      test('PATCH recusa "$telefone"', () async {
+        final resposta = await _requisitar(
+          controller,
+          'PATCH',
+          '/professor/1',
+          corpo: {'telefone': telefone},
+        );
+
+        expect(resposta.statusCode, 400);
+      });
+    }
+
+    test('POST aceita "(11) 99999-8888"', () async {
+      final resposta = await _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: corpoCom('(11) 99999-8888'),
+      );
+
+      expect(resposta.statusCode, 201);
+    });
   });
 }

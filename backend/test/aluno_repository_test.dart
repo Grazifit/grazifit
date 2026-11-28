@@ -1,18 +1,52 @@
 @Timeout(Duration(minutes: 2))
 library;
 
+import 'dart:io';
+
+import 'package:drift/drift.dart' show DriftWrappedException;
 import 'package:grazifit_backend/database/database.dart';
+import 'package:grazifit_backend/features/pessoas/aluno/aluno_controller.dart'
+    show resumoDaFalhaParaLog;
 import 'package:grazifit_backend/shared/erros/tradutor_erro_banco.dart';
 import 'package:postgres/postgres.dart' as pg;
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_repository.dart';
 import 'package:test/test.dart';
+
+/// Variavel do `.env` com a URL do banco de teste. Nunca a DATABASE_URL.
+const _variavelBancoDeTeste = 'TEST_DATABASE_URL';
+
+/// Abre o banco de teste. Aborta antes de qualquer conexao ou escrita se o
+/// nome do banco nao terminar em `_test`. Nenhuma mensagem traz a URL.
+GraziDatabase _abrirBancoDeTeste() {
+  final url = Platform.environment[_variavelBancoDeTeste];
+  if (url == null || url.isEmpty) {
+    throw StateError(
+      'TEST_DATABASE_URL nao esta definida no ambiente deste processo.',
+    );
+  }
+
+  final banco = traduzirDatabaseUrl(url).endpoint.database;
+  if (!banco.endsWith('_test')) {
+    throw StateError(
+      'TEST_DATABASE_URL nao aponta para banco de teste: o nome deve '
+      'terminar em _test. Nenhuma escrita foi feita.',
+    );
+  }
+
+  return GraziDatabase.fromUrl(url);
+}
 
 void main() {
   late GraziDatabase db;
   late AlunoRepository repositorio;
 
   var contador = 0;
+
+  /// Vira true so depois que o banco de teste passou na guarda. Os
+  /// tearDownAll so apagam com ele ligado.
+  var bancoValidado = false;
 
   /// Insere um aluno descartavel com a data pedida e devolve o que o banco
   /// gravou, no formato `AAAA-MM-DD`.
@@ -34,22 +68,24 @@ void main() {
   }
 
   setUpAll(() async {
-    db = GraziDatabase.doAmbiente();
+    db = _abrirBancoDeTeste();
+    bancoValidado = true;
     repositorio = AlunoRepository(db);
 
     try {
       await db.customSelect('SELECT 1').getSingle();
     } catch (e) {
       fail(
-        'nao foi possivel conectar ao Postgres.\n'
+        'nao foi possivel conectar ao banco de teste.\n'
         'rode antes:  docker compose up -d\n'
-        'e confira a DATABASE_URL no ambiente deste processo.\n'
-        'erro: $e',
+        'e confira a TEST_DATABASE_URL no .env (a URL nao e impressa).\n'
+        'tipo do erro: ${e.runtimeType}',
       );
     }
   });
 
   tearDownAll(() async {
+    if (!bancoValidado) return;
     await db.customStatement(
       "DELETE FROM aluno WHERE email LIKE '%@exemplo.test'",
     );
@@ -89,6 +125,32 @@ void main() {
     });
   });
 
+  group('log de falha do banco nao traz dado pessoal', () {
+    test('NOT NULL com detail: o resumo traz so o sqlstate', () async {
+      const cpf = '90000000777';
+      Object? falha;
+      try {
+        await db.customStatement(
+          'INSERT INTO aluno (cpf, senha_hash, data_nascimento, telefone, email) '
+          "VALUES ('$cpf', 'hash', '2000-01-01', '11999991111', "
+          "'log.b4@exemplo.test')",
+        );
+      } catch (e) {
+        falha = e;
+      }
+
+      final causa = falha is DriftWrappedException ? falha.cause : falha;
+      expect(causa, isA<pg.ServerException>());
+      final detail = (causa as pg.ServerException).detail;
+      expect(detail, contains(cpf), reason: 'premissa: o detail traz o CPF');
+
+      final resumo = resumoDaFalhaParaLog(falha!);
+      expect(resumo, contains('sqlstate=23502'));
+      expect(resumo, isNot(contains(cpf)));
+      expect(resumo, isNot(contains(detail!)));
+    });
+  });
+
   group('constraints respondem', () {
     test('CPF duplicado levanta 23505 em uq_aluno_cpf', () async {
       const cpf = '90000000999';
@@ -103,7 +165,7 @@ void main() {
 
       await inserir('dup1@exemplo.test');
 
-      // O repository NAO traduz (D64): a excecao sobe crua, e quem lhe da
+      // O repository NAO traduz: a excecao sobe crua, e quem lhe da
       // nome e o tradutor unico, no ponto que conhece HTTP.
       await expectLater(
         () => inserir('dup2@exemplo.test'),
@@ -150,7 +212,7 @@ void main() {
     });
   });
 
-  group('paginacao — docs/guia-desenvolvimento.md §6, "Listas"', () {
+  group('paginacao', () {
     /// Roda [consultas] numa foto fixa do banco.
     ///
     /// O `dart test` roda os arquivos em paralelo, e outros testes (ex.:
@@ -205,6 +267,102 @@ void main() {
       });
 
       expect(pagina, isEmpty);
+    });
+  });
+
+  group('endereco na mesma transacao do aluno', () {
+    final marca = 'Rua Integracao ${DateTime.now().microsecondsSinceEpoch}';
+
+    EnderecoDto endereco(String rua) => EnderecoDto(
+      rua: rua,
+      numero: '100',
+      complemento: 'Casa 2',
+      bairro: 'Centro',
+      cidade: 'Cascavel',
+      uf: 'PR',
+      cep: '85800000',
+    );
+
+    Future<List<EnderecoData>> enderecosCom(String rua) =>
+        (db.select(db.endereco)..where((t) => t.rua.equals(rua))).get();
+
+    tearDownAll(() async {
+      if (!bancoValidado) return;
+      await db.customStatement('DELETE FROM endereco WHERE rua LIKE \$1', [
+        '$marca%',
+      ]);
+    });
+
+    test('grava endereco e aluno ligados por id_endereco', () async {
+      contador++;
+      final rua = '$marca A';
+      final aluno = await repositorio.create(
+        cpf: (90000000000 + contador).toString(),
+        senhaHash: 'hash-de-teste',
+        nome: 'Aluno Endereco',
+        dataNascimento: DateTime(1995, 3, 20),
+        telefone: '11900000000',
+        email: 'integracao$contador@exemplo.test',
+        endereco: endereco(rua),
+      );
+
+      final gravados = await enderecosCom(rua);
+      expect(gravados, hasLength(1));
+      expect(aluno.idEndereco, gravados.single.idEndereco);
+      expect(gravados.single.cep, '85800000');
+      expect(gravados.single.uf, 'PR');
+      expect(gravados.single.complemento, 'Casa 2');
+      expect(gravados.single.pais, 'Brasil', reason: 'padrao da coluna');
+    });
+
+    test('sem endereco, id_endereco fica nulo', () async {
+      contador++;
+      final aluno = await repositorio.create(
+        cpf: (90000000000 + contador).toString(),
+        senhaHash: 'hash-de-teste',
+        nome: 'Aluno Sem Endereco',
+        dataNascimento: DateTime(1995, 3, 20),
+        telefone: '11900000000',
+        email: 'integracao$contador@exemplo.test',
+      );
+
+      expect(aluno.idEndereco, isNull);
+    });
+
+    test('CPF recusado pelo banco desfaz o endereco', () async {
+      contador++;
+      final cpf = (90000000000 + contador).toString();
+      await repositorio.create(
+        cpf: cpf,
+        senhaHash: 'hash-de-teste',
+        nome: 'Dono do CPF',
+        dataNascimento: DateTime(1995, 3, 20),
+        telefone: '11900000000',
+        email: 'integracao$contador@exemplo.test',
+      );
+
+      final rua = '$marca Orfa';
+      contador++;
+      await expectLater(
+        () => repositorio.create(
+          cpf: cpf,
+          senhaHash: 'hash-de-teste',
+          nome: 'CPF Repetido',
+          dataNascimento: DateTime(1995, 3, 20),
+          telefone: '11900000000',
+          email: 'integracao$contador@exemplo.test',
+          endereco: endereco(rua),
+        ),
+        throwsA(
+          isA<pg.ServerException>().having(
+            (e) => e.constraintName,
+            'constraintName',
+            'uq_aluno_cpf',
+          ),
+        ),
+      );
+
+      expect(await enderecosCom(rua), isEmpty, reason: 'endereco orfao');
     });
   });
 

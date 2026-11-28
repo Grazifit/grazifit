@@ -4,6 +4,7 @@ import 'package:grazifit_backend/shared/erros/aluno_exception.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_repository.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_service.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:test/test.dart';
 
@@ -34,9 +35,7 @@ class _RepositorioFalso implements AlunoRepository {
     required String telefone,
     required String email,
     int? idAdminCriador,
-    int? idEndereco,
-    String? restricaoMedica,
-    String? observacaoSaude,
+    EnderecoDto? endereco,
   }) async {
     recebido = {
       'cpf': cpf,
@@ -45,8 +44,7 @@ class _RepositorioFalso implements AlunoRepository {
       'telefone': telefone,
       'email': email,
       'idAdminCriador': idAdminCriador,
-      'restricaoMedica': restricaoMedica,
-      'observacaoSaude': observacaoSaude,
+      'endereco': endereco,
     };
 
     return AlunoData(
@@ -57,8 +55,6 @@ class _RepositorioFalso implements AlunoRepository {
       dataNascimento: PgDate.fromDateTime(dataNascimento),
       telefone: telefone,
       email: email,
-      restricaoMedica: restricaoMedica,
-      observacaoSaude: observacaoSaude,
       status: true,
       dataCadastro: PgDate.fromDateTime(DateTime.now()),
     );
@@ -165,8 +161,6 @@ Future<AlunoData> _criar(
   DateTime? dataNascimento,
   String telefone = '11999998888',
   String email = 'fulano@exemplo.com',
-  String? restricaoMedica,
-  String? observacaoSaude,
 }) {
   return service.criar(
     identidade: identidadeAdmin,
@@ -176,8 +170,6 @@ Future<AlunoData> _criar(
     dataNascimento: dataNascimento ?? DateTime(1995, 3, 20),
     telefone: telefone,
     email: email,
-    restricaoMedica: restricaoMedica,
-    observacaoSaude: observacaoSaude,
   );
 }
 
@@ -189,7 +181,7 @@ Future<AlunoData> _criar(
 String _hashFalso(String senha) => '3:16:1:c2FsdA==:${senha.hashCode}';
 
 /// Casa a excecao pelo **codigo e campo** — nunca pela mensagem, que e
-/// justamente o que D64 tira do caminho.
+/// justamente o que o tradutor de erros tira do caminho.
 Matcher _recusa<T extends AlunoException>(CodigoErro codigo, String campo) {
   return throwsA(
     isA<T>()
@@ -429,20 +421,6 @@ void main() {
       expect(repo.recebido!['telefone'], '11999998888');
     });
 
-    test('campo clinico em branco vira ausencia, nao string vazia', () async {
-      final repo = _RepositorioFalso();
-
-      await _criar(
-        AlunoService(repo, hash: _hashFalso),
-        cpf: outroCpfValido,
-        restricaoMedica: '   ',
-        observacaoSaude: '',
-      );
-
-      expect(repo.recebido!['restricaoMedica'], isNull);
-      expect(repo.recebido!['observacaoSaude'], isNull);
-    });
-
     test('a senha nunca chega ao repository em claro', () async {
       final repo = _RepositorioFalso();
 
@@ -452,6 +430,39 @@ void main() {
       expect(hash, isNot(contains('senhaboa1')));
       // Formato de `hashPassword`: iteracoes:memoria:lanes:salt:hash
       expect(hash.split(':'), hasLength(5));
+    });
+
+    test('endereco chega intacto ao repository', () async {
+      final repo = _RepositorioFalso();
+      const endereco = EnderecoDto(
+        rua: 'Rua das Flores',
+        numero: '100',
+        bairro: 'Centro',
+        cidade: 'Cascavel',
+        uf: 'PR',
+        cep: '85800000',
+      );
+
+      await AlunoService(repo, hash: _hashFalso).criar(
+        identidade: identidadeAdmin,
+        cpf: cpfValido,
+        senha: 'senhaboa1',
+        nome: 'Fulano de Tal',
+        dataNascimento: DateTime(1995, 3, 20),
+        telefone: '11999998888',
+        email: 'fulano@exemplo.com',
+        endereco: endereco,
+      );
+
+      expect(repo.recebido!['endereco'], same(endereco));
+    });
+
+    test('sem endereco o repository recebe null', () async {
+      final repo = _RepositorioFalso();
+
+      await _criar(AlunoService(repo, hash: _hashFalso));
+
+      expect(repo.recebido!['endereco'], isNull);
     });
   });
 

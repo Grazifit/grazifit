@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/professor_serializer.dart';
 import 'package:shared/erros/codigo_erro.dart';
+import 'package:shared/validacoes/senha.dart';
+import 'package:shared/validacoes/telefone.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -37,6 +39,8 @@ class ProfessorController {
   Future<Response> _criar(Request request) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final payload = await _lerCorpo(request);
     if (payload == null) return _erroDeForma('JSON inválido.');
 
@@ -64,9 +68,11 @@ class ProfessorController {
     if (telefone!.trim().length > 20) {
       return _erroDeForma('Campo "telefone" deve ter até 20 caracteres.');
     }
-    if (senha!.length < 8 || senha.length > 12) {
-      return _erroDeForma('Campo "senha" deve ter de 8 a 12 caracteres.');
+    if (!RegraTelefone.valido(telefone)) {
+      return _erroDeForma('Campo "telefone" deve ter de 10 a 11 dígitos, com DDD.');
     }
+    final motivoSenha = RegraSenha.validar(senha!);
+    if (motivoSenha != null) return _erroDeForma(motivoSenha.mensagem);
 
     try {
       final professor = await _service.criar(
@@ -112,6 +118,8 @@ class ProfessorController {
   Future<Response> _atualizar(Request request, String id) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final idProfessor = int.tryParse(id);
     if (idProfessor == null) return _erroDeForma('Id inválido.');
 
@@ -165,6 +173,17 @@ class ProfessorController {
 
   // ------------------------------------------------------------------ forma
 
+  /// Papel checado antes de ler o corpo, para que quem nao e admin receba 403
+  /// mesmo com corpo invalido. A regra continua em `exigirAdmin`.
+  Response? _negarSeNaoAdmin(Identidade identidade) {
+    try {
+      exigirAdmin(identidade);
+      return null;
+    } on AcessoNegado {
+      return _envelope(403, CodigoErro.acessoNegado);
+    }
+  }
+
   Future<Map<String, dynamic>?> _lerCorpo(Request request) async {
     try {
       final corpo = jsonDecode(await request.readAsString());
@@ -187,15 +206,18 @@ class ProfessorController {
       if (telefone == null || telefone.trim().length > 20) {
         return 'Campo "telefone" deve ter de 1 a 20 caracteres.';
       }
+      if (!RegraTelefone.valido(telefone)) {
+        return 'Campo "telefone" deve ter de 10 a 11 dígitos, com DDD.';
+      }
     }
     if (p.containsKey('email') && _texto(p['email']) == null) {
       return 'Campo "email" deve ser um texto não vazio.';
     }
     if (p.containsKey('senha')) {
       final senha = _texto(p['senha']);
-      if (senha == null || senha.length < 8 || senha.length > 12) {
-        return 'Campo "senha" deve ter de 8 a 12 caracteres.';
-      }
+      if (senha == null) return 'Campo "senha" deve ser um texto não vazio.';
+      final motivo = RegraSenha.validar(senha);
+      if (motivo != null) return motivo.mensagem;
     }
     if (p.containsKey('status') && p['status'] is! bool) {
       return 'Campo "status" deve ser verdadeiro ou falso.';

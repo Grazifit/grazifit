@@ -23,6 +23,8 @@ class TelaUsuariosAdmin extends StatefulWidget {
     this.onSelecionarUsuario,
     this.onAbrirVinculos,
     this.onNavegar,
+    this.onNovoAluno,
+    this.onNovoProfessor,
     this.mostrarNavegacaoInferior = true,
   });
 
@@ -32,6 +34,10 @@ class TelaUsuariosAdmin extends StatefulWidget {
   final ValueChanged<UsuarioAdminData>? onSelecionarUsuario;
   final VoidCallback? onAbrirVinculos;
   final ValueChanged<DestinoUsuariosAdmin>? onNavegar;
+
+  /// Atalhos do card de cadastro, no topo da tela.
+  final VoidCallback? onNovoAluno;
+  final VoidCallback? onNovoProfessor;
   final bool mostrarNavegacaoInferior;
 
   static const _verde = Color(0xFF005B50);
@@ -65,6 +71,15 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
             children: [
               const _TituloUsuarios(),
               const SizedBox(height: 17),
+              // Sem os dois atalhos, a tela nao oferece cadastro.
+              if (widget.onNovoAluno != null &&
+                  widget.onNovoProfessor != null) ...[
+                _AtalhosCadastro(
+                  onNovoAluno: widget.onNovoAluno,
+                  onNovoProfessor: widget.onNovoProfessor,
+                ),
+                const SizedBox(height: 16),
+              ],
               _abasCategoria(),
               const SizedBox(height: 16),
               _campoBusca(),
@@ -389,6 +404,126 @@ class _TituloUsuarios extends StatelessWidget {
   }
 }
 
+/// Card com os atalhos de cadastro. O chevron expande e recolhe; começa
+/// expandido.
+class _AtalhosCadastro extends StatefulWidget {
+  const _AtalhosCadastro({this.onNovoAluno, this.onNovoProfessor});
+
+  final VoidCallback? onNovoAluno;
+  final VoidCallback? onNovoProfessor;
+
+  @override
+  State<_AtalhosCadastro> createState() => _AtalhosCadastroState();
+}
+
+class _AtalhosCadastroState extends State<_AtalhosCadastro> {
+  bool _aberto = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () => setState(() => _aberto = !_aberto),
+            child: SizedBox(
+              height: 52,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Cadastrar',
+                        style: TextStyle(
+                          color: TelaUsuariosAdmin._texto,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: _aberto ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      child: Icon(
+                        Icons.keyboard_arrow_down,
+                        color: TelaUsuariosAdmin._verde,
+                        semanticLabel:
+                            _aberto ? 'Recolher atalhos' : 'Expandir atalhos',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (_aberto) ...[
+            const Divider(height: 1, color: Color(0xFFD4DEDB)),
+            _AtalhoCadastro(
+              icone: Icons.person_add_alt,
+              rotulo: 'Novo aluno',
+              onTap: widget.onNovoAluno,
+            ),
+            const Divider(height: 1, color: Color(0xFFD4DEDB)),
+            _AtalhoCadastro(
+              icone: Icons.badge_outlined,
+              rotulo: 'Novo professor',
+              onTap: widget.onNovoProfessor,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AtalhoCadastro extends StatelessWidget {
+  const _AtalhoCadastro({
+    required this.icone,
+    required this.rotulo,
+    required this.onTap,
+  });
+
+  final IconData icone;
+  final String rotulo;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 56,
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Icon(icone, size: 20, color: TelaUsuariosAdmin._verde),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  rotulo,
+                  style: const TextStyle(
+                    color: TelaUsuariosAdmin._texto,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right,
+                size: 20,
+                color: TelaUsuariosAdmin._apoio,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AbaCategoria extends StatelessWidget {
   const _AbaCategoria({
     required this.rotulo,
@@ -491,6 +626,7 @@ class _LinhaUsuario extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: 67,
+          width: double.infinity,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Column(
