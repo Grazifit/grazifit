@@ -1,9 +1,14 @@
 import 'package:shared/dtos/aula_rotulos.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/utils/datas.dart';
 import '../../aulas/data/aulas_admin_data.dart';
+import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
+import '../../exercicios/state/exercicio_detalhe_admin_state.dart';
+import '../../exercicios/state/novo_exercicio_admin_form_state.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
+import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
 import 'inicio_admin_data.dart';
 
@@ -19,13 +24,26 @@ abstract class AdminRepository {
 
   /// Treinos livres (do sistema), para a aba "Treinos".
   Future<List<TreinoLivreAdminItem>> buscarTreinosLivres();
+
+  /// Um treino livre com seus exercícios, para o detalhe do treino.
+  Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id);
+
+  /// Biblioteca de exercícios, para a lista "Exercícios".
+  Future<List<ExercicioBibliotecaAdminItem>> buscarExercicios();
+
+  /// Um exercício, para o detalhe do exercício.
+  Future<ExercicioDetalheAdminItem> buscarExercicio(int id);
+
+  /// Cadastra um exercício (`POST /exercicio`). Lança [ApiException] em erro.
+  Future<void> criarExercicio(NovoExercicioAdminInput dados);
 }
 
 /// Implementação real de [AdminRepository].
 ///
 /// - Início: `GET /inicio` (aulas de hoje, ocupação e pessoas inativas).
 /// - Aulas: `GET /aulas?data=AAAA-MM-DD`.
-/// - Treinos livres: `GET /treinos/livres`.
+/// - Treinos livres: `GET /treinos/livres`; o detalhe (`/:id`) ainda é pendente.
+/// - Exercícios: `GET /exercicio`, `GET /exercicio/:id` e `POST /exercicio`.
 /// - Usuários: alunos por `GET /aluno` (primeira página de 100). Professores
 ///   ficam vazios: não existe `GET /professor` de listagem. O "complemento"
 ///   (professor do aluno) depende de vínculos e também não vem.
@@ -103,6 +121,54 @@ class AdminRepositoryHttp implements AdminRepository {
               tipo: t['tipo'] as String,
             ))
         .toList();
+  }
+
+  @override
+  Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id) async {
+    // TODO(backend): GET /treinos/livres/:id ainda não existe. Resposta
+    // esperada: { id_treino, nome, tipo, exercicios: [{ id_exercicio, nome,
+    // dificuldade, ordem, series, repeticoes, carga }] } (carga é texto).
+    // Quando existir, trocar o throw por _api.get('/treinos/livres/$id') e
+    // montar TreinoLivreDetalheAdminData com esses campos.
+    throw const ApiException.pendente();
+  }
+
+  @override
+  Future<List<ExercicioBibliotecaAdminItem>> buscarExercicios() async {
+    final json = await _api.get(
+      '/exercicio',
+      query: const {'limit': '100', 'offset': '0'},
+    );
+    return ((json['itens'] as List<dynamic>?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map((e) => ExercicioBibliotecaAdminItem(
+              id: e['id_exercicio'] as int,
+              nome: e['nome'] as String,
+              dificuldade: e['dificuldade'] as String,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<ExercicioDetalheAdminItem> buscarExercicio(int id) async {
+    final e = await _api.get('/exercicio/$id');
+    return ExercicioDetalheAdminItem(
+      id: e['id_exercicio'] as int,
+      nome: e['nome'] as String,
+      instrucoes: e['instrucoes'] as String,
+      descricao: e['descricao'] as String?,
+      dificuldade: e['dificuldade'] as String,
+    );
+  }
+
+  @override
+  Future<void> criarExercicio(NovoExercicioAdminInput dados) async {
+    await _api.post('/exercicio', {
+      'nome': dados.nome,
+      'instrucoes': dados.instrucoes,
+      if (dados.descricao != null) 'descricao': dados.descricao,
+      'dificuldade': dados.dificuldade,
+    });
   }
 
   @override

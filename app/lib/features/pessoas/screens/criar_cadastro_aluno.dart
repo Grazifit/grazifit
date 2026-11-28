@@ -137,7 +137,7 @@ class _CriarCadastroAlunoScreenState extends State<CriarCadastroAlunoScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 430),
         child: Scaffold(
-          backgroundColor: const Color(0xFFF3F4F6),
+          backgroundColor: const Color(0xD3D3D3D3),
           body: SafeArea(
             child: Column(
               children: [

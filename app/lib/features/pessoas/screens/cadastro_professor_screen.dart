@@ -138,6 +138,7 @@ class _CadastroProfessorScreenState
     final enviando = ref.watch(cadastroProfessorProvider).isLoading;
 
     return Scaffold(
+      backgroundColor: const Color(0xD3D3D3D3),
         appBar: appBarInterna(context, 'Cadastro de professor'),
         body: SafeArea(
           child: Form(
