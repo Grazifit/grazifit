@@ -18,6 +18,21 @@ F-06, F-07, F-14, F-22
 
 Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tabela. `historico_treino` fica aqui porque **D29** amarra a confirmação de execução à geração do histórico. Treino personalizado exige vínculo **ativo** (**D16**) — nenhuma constraint garante isso.
 
+## Rotas
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /treinos/livres` | todos os perfis autenticados | Lista os treinos livres (id, nome, tipo). |
+| `POST /treinos` | admin, professor | Cria o treino com a lista de exercícios, numa transação. |
+| `GET /treinos` | todos | Lista o que o perfil pode ler; filtro opcional `id_aluno`; `limit`/`offset`. |
+| `GET /treinos/{id}` | todos, dentro do escopo | Treino com `exercicios`. |
+| `PATCH /treinos/{id}` | admin, professor | Altera `nome`, `tipo` e/ou substitui `exercicios`. A origem nunca muda. |
+| `DELETE /treinos/{id}` | admin, professor | Exclusão real. Com execução em `historico_treino`: 409 `REGISTRO_EM_USO`. |
+
+**Escopo (D16).** Admin cria e gerencia livres e personalizados; no personalizado informa `id_aluno` **e** `id_professor`, e o par precisa de vínculo ativo. Professor só cria e gerencia personalizados **dele**, de aluno com vínculo ativo; livre é só leitura. Aluno só lê os próprios e os livres.
+
+**Exercícios.** Cada item traz `id_exercicio`, `series`, `repeticoes` e `carga`. A `ordem` é a posição na lista (1, 2, 3…) e vem do servidor. `exercicios` no `PATCH` substitui a lista inteira.
+
 ## Arquivos
 
 A partir da Fase 4, direto nesta pasta e sem subpastas: `*_table.dart` · `*_repository.dart` · `*_service.dart` · `*_controller.dart`, com o nome de domínio em pt-BR e o papel em inglês (**D67**).

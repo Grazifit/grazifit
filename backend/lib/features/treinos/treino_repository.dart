@@ -1,6 +1,7 @@
-import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart' show QueryRow, Variable;
 
 import '../../database/database.dart';
+import '../../shared/autorizacao/identidade.dart';
 
 /// Treino livre (do sistema): `treino.id_admin` preenchido, sem aluno nem
 /// professor.
@@ -16,10 +17,63 @@ class TreinoLivre {
   final String tipo;
 }
 
+/// Uma linha de `treino_exercicio`.
+class TreinoItem {
+  const TreinoItem({
+    required this.idExercicio,
+    required this.ordem,
+    required this.series,
+    required this.repeticoes,
+    required this.carga,
+  });
+
+  final int idExercicio;
+  final int ordem;
+  final int series;
+  final int repeticoes;
+  final String carga;
+}
+
+/// Treino com os exercicios, na ordem de execucao.
+///
+/// Origem (`ck_treino_origem`): livre quando [idAdmin] esta preenchido;
+/// personalizado quando [idAluno] e [idProfessor] estao.
+class Treino {
+  const Treino({
+    required this.idTreino,
+    this.idAdmin,
+    this.idAluno,
+    this.idProfessor,
+    required this.nome,
+    required this.tipo,
+    required this.exercicios,
+  });
+
+  final int idTreino;
+  final int? idAdmin;
+  final int? idAluno;
+  final int? idProfessor;
+  final String nome;
+  final String tipo;
+  final List<TreinoItem> exercicios;
+
+  bool get livre => idAdmin != null;
+}
+
+/// Acesso a `treino` e `treino_exercicio`. Nao valida nem decide permissao
+/// (isso e do `TreinoService`) e nao traduz erro do banco: a
+/// `ServerException` sobe crua para o tradutor unico,
+/// `lib/shared/erros/tradutor_erro_banco.dart`.
 class TreinoRepository {
   TreinoRepository(this._db);
 
   final GraziDatabase _db;
+
+  static const String _colunas =
+      'id_treino, id_admin, id_aluno, id_professor, '
+      'nome, tipo';
+
+  Future<T> transacao<T>(Future<T> Function() acao) => _db.transaction(acao);
 
   Future<List<TreinoLivre>> listarLivres({
     required int limit,
@@ -56,4 +110,242 @@ class TreinoRepository {
         .getSingle();
     return linha.read<int>('total');
   }
+
+  /// `null` quando o treino nao existe. Com [bloquear], trava a linha ate o
+  /// fim da transacao (edicao e exclusao nao se atropelam).
+  Future<Treino?> buscarPorId(int idTreino, {bool bloquear = false}) async {
+    final linha = await _db
+        .customSelect(
+          'SELECT $_colunas FROM treino WHERE id_treino = \$1'
+          '${bloquear ? ' FOR UPDATE' : ''}',
+          variables: [Variable.withInt(idTreino)],
+        )
+        .getSingleOrNull();
+    if (linha == null) return null;
+    final itens = await _carregarItens([idTreino]);
+    return _treino(linha, itens[idTreino] ?? const []);
+  }
+
+  /// Uma pagina dos treinos que [identidade] pode ler, em ordem alfabetica.
+  /// O desempate por `id_treino` mantem a paginacao estavel.
+  Future<List<Treino>> listar(
+    Identidade identidade, {
+    int? idAluno,
+    required int limit,
+    required int offset,
+  }) async {
+    final variaveis = <Variable>[];
+    final filtro = _filtro(identidade, idAluno, variaveis);
+    variaveis
+      ..add(Variable.withInt(limit))
+      ..add(Variable.withInt(offset));
+    final linhas = await _db
+        .customSelect(
+          'SELECT $_colunas FROM treino t WHERE $filtro '
+          'ORDER BY t.nome, t.id_treino '
+          'LIMIT \$${variaveis.length - 1} OFFSET \$${variaveis.length}',
+          variables: variaveis,
+        )
+        .get();
+    final ids = [for (final l in linhas) l.read<int>('id_treino')];
+    final itens = await _carregarItens(ids);
+    return [
+      for (final l in linhas) _treino(l, itens[l.read<int>('id_treino')] ?? []),
+    ];
+  }
+
+  Future<int> contar(Identidade identidade, {int? idAluno}) async {
+    final variaveis = <Variable>[];
+    final filtro = _filtro(identidade, idAluno, variaveis);
+    final linha = await _db
+        .customSelect(
+          'SELECT COUNT(*)::int AS total FROM treino t WHERE $filtro',
+          variables: variaveis,
+        )
+        .getSingle();
+    return linha.read<int>('total');
+  }
+
+  /// Escopo de leitura (D16): admin le tudo; professor le os livres e os
+  /// personalizados dele cujo aluno ainda tem vinculo ativo; aluno le os
+  /// livres e os proprios. Acrescenta em [variaveis] na ordem dos `$n`.
+  String _filtro(
+    Identidade identidade,
+    int? idAluno,
+    List<Variable> variaveis,
+  ) {
+    final partes = <String>[];
+    switch (identidade.papel) {
+      case Papel.admin:
+        break;
+      case Papel.professor:
+        variaveis.add(Variable.withInt(identidade.id));
+        partes.add(
+          '(t.id_admin IS NOT NULL OR (t.id_professor = \$${variaveis.length} '
+          'AND EXISTS (SELECT 1 FROM vinculo_professor_aluno v '
+          'WHERE v.id_professor = t.id_professor '
+          'AND v.id_aluno = t.id_aluno AND v.status)))',
+        );
+      case Papel.aluno:
+        variaveis.add(Variable.withInt(identidade.id));
+        partes.add(
+          '(t.id_admin IS NOT NULL OR t.id_aluno = \$${variaveis.length})',
+        );
+    }
+    if (idAluno != null) {
+      variaveis.add(Variable.withInt(idAluno));
+      partes.add('t.id_aluno = \$${variaveis.length}');
+    }
+    return partes.isEmpty ? 'TRUE' : partes.join(' AND ');
+  }
+
+  /// Vinculo `ativo` entre professor e aluno (D16). Nenhuma constraint
+  /// garante isso para `treino`; a regra mora no service.
+  Future<bool> vinculoAtivo(int idProfessor, int idAluno) async {
+    final linha = await _db
+        .customSelect(
+          'SELECT 1 FROM vinculo_professor_aluno '
+          'WHERE id_professor = \$1 AND id_aluno = \$2 AND status LIMIT 1',
+          variables: [Variable.withInt(idProfessor), Variable.withInt(idAluno)],
+        )
+        .getSingleOrNull();
+    return linha != null;
+  }
+
+  /// Dos [ids] pedidos, os que existem em `exercicio`.
+  Future<Set<int>> exerciciosExistentes(Set<int> ids) async {
+    if (ids.isEmpty) return {};
+    final lista = ids.toList();
+    final marcas = [for (var i = 1; i <= lista.length; i++) '\$$i'].join(', ');
+    final linhas = await _db
+        .customSelect(
+          'SELECT id_exercicio FROM exercicio WHERE id_exercicio IN ($marcas)',
+          variables: [for (final id in lista) Variable.withInt(id)],
+        )
+        .get();
+    return {for (final l in linhas) l.read<int>('id_exercicio')};
+  }
+
+  /// Insere o treino e seus exercicios. Chame dentro de [transacao].
+  Future<Treino> criar({
+    int? idAdmin,
+    int? idAluno,
+    int? idProfessor,
+    required String nome,
+    required String tipo,
+    required List<TreinoItem> exercicios,
+  }) async {
+    final linha = await _db
+        .customSelect(
+          'INSERT INTO treino (id_admin, id_aluno, id_professor, nome, tipo) '
+          'VALUES (\$1, \$2, \$3, \$4, \$5) RETURNING id_treino',
+          variables: [
+            Variable<int>(idAdmin),
+            Variable<int>(idAluno),
+            Variable<int>(idProfessor),
+            Variable.withString(nome),
+            Variable.withString(tipo),
+          ],
+        )
+        .getSingle();
+    final idTreino = linha.read<int>('id_treino');
+    await _inserirItens(idTreino, exercicios);
+    return (await buscarPorId(idTreino))!;
+  }
+
+  /// Altera so o que vier preenchido. [exercicios] nao nulo substitui a
+  /// lista inteira. Devolve `null` quando o treino nao existe. Chame dentro
+  /// de [transacao].
+  Future<Treino?> atualizar(
+    int idTreino, {
+    String? nome,
+    String? tipo,
+    List<TreinoItem>? exercicios,
+  }) async {
+    if (nome != null || tipo != null) {
+      await _db.customStatement(
+        'UPDATE treino SET nome = COALESCE(\$1, nome), '
+        'tipo = COALESCE(\$2, tipo) WHERE id_treino = \$3',
+        [nome, tipo, idTreino],
+      );
+    }
+    if (exercicios != null) {
+      await _db.customStatement(
+        'DELETE FROM treino_exercicio WHERE id_treino = \$1',
+        [idTreino],
+      );
+      await _inserirItens(idTreino, exercicios);
+    }
+    return buscarPorId(idTreino);
+  }
+
+  /// Exclusao real. Devolve `false` quando o treino nao existe.
+  ///
+  /// Treino com execucao registrada em `historico_treino` faz o banco
+  /// recusar com `23001` (FK `RESTRICT`). A excecao sobe crua para o
+  /// tradutor unico. Os `treino_exercicio` saem em cascata.
+  Future<bool> excluir(int idTreino) async {
+    final afetadas = await _db.customUpdate(
+      'DELETE FROM treino WHERE id_treino = \$1',
+      variables: [Variable.withInt(idTreino)],
+      updates: {},
+    );
+    return afetadas > 0;
+  }
+
+  Future<void> _inserirItens(int idTreino, List<TreinoItem> itens) async {
+    for (final item in itens) {
+      await _db.customStatement(
+        'INSERT INTO treino_exercicio '
+        '(id_treino, id_exercicio, ordem, series, repeticoes, carga) '
+        'VALUES (\$1, \$2, \$3, \$4, \$5, \$6)',
+        [
+          idTreino,
+          item.idExercicio,
+          item.ordem,
+          item.series,
+          item.repeticoes,
+          item.carga,
+        ],
+      );
+    }
+  }
+
+  Future<Map<int, List<TreinoItem>>> _carregarItens(List<int> ids) async {
+    if (ids.isEmpty) return {};
+    final marcas = [for (var i = 1; i <= ids.length; i++) '\$$i'].join(', ');
+    final linhas = await _db
+        .customSelect(
+          'SELECT id_treino, id_exercicio, ordem, series, repeticoes, carga '
+          'FROM treino_exercicio WHERE id_treino IN ($marcas) '
+          'ORDER BY id_treino, ordem',
+          variables: [for (final id in ids) Variable.withInt(id)],
+        )
+        .get();
+    final porTreino = <int, List<TreinoItem>>{};
+    for (final l in linhas) {
+      porTreino
+          .putIfAbsent(l.read<int>('id_treino'), () => [])
+          .add(
+            TreinoItem(
+              idExercicio: l.read<int>('id_exercicio'),
+              ordem: l.read<int>('ordem'),
+              series: l.read<int>('series'),
+              repeticoes: l.read<int>('repeticoes'),
+              carga: l.read<String>('carga'),
+            ),
+          );
+    }
+    return porTreino;
+  }
+
+  Treino _treino(QueryRow linha, List<TreinoItem> itens) => Treino(
+    idTreino: linha.read<int>('id_treino'),
+    idAdmin: linha.readNullable<int>('id_admin'),
+    idAluno: linha.readNullable<int>('id_aluno'),
+    idProfessor: linha.readNullable<int>('id_professor'),
+    nome: linha.read<String>('nome'),
+    tipo: linha.read<String>('tipo'),
+    exercicios: itens,
+  );
 }
