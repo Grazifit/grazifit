@@ -1,11 +1,10 @@
 // app/lib/features/pessoas/widgets/endereco_opcional.dart
 //
-// Sub-form "Endereço (opcional)", compartilhado por professor e aluno (D18:
-// endereço é sub-form opcional, não feature própria).
+// Sub-form de endereço opcional, compartilhado por professor e aluno.
 //
 // Os campos e limites seguem a tabela `endereco` de
 // database/schema/grazi_db_init_schema.sql (rua, numero, complemento, bairro,
-// cidade, uf, cep, pais). O schema é a autoridade (D58).
+// cidade, uf, cep, pais). O schema é a autoridade.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -72,6 +71,25 @@ class EnderecoController {
     };
   }
 
+  /// Preenche o sub-form com um endereço salvo, no formato de [toJson].
+  /// Chave ausente ou `null` deixa o campo vazio.
+  void preencherCom(Map<String, dynamic>? dados) {
+    if (dados == null) return;
+    String valor(String chave) => (dados[chave] as String?) ?? '';
+
+    final digitos = valor('cep').replaceAll(RegExp(r'\D'), '');
+    cep.text = digitos.length == 8
+        ? '${digitos.substring(0, 5)}-${digitos.substring(5)}'
+        : digitos;
+    rua.text = valor('rua');
+    numero.text = valor('numero');
+    complemento.text = valor('complemento');
+    bairro.text = valor('bairro');
+    cidade.text = valor('cidade');
+    uf.text = valor('uf');
+    if (valor('pais').isNotEmpty) pais.text = valor('pais');
+  }
+
   void dispose() {
     for (final c in [..._obrigatorios, complemento, pais]) {
       c.dispose();
@@ -80,15 +98,11 @@ class EnderecoController {
 }
 
 class EnderecoOpcional extends StatefulWidget {
-  const EnderecoOpcional({super.key, this.controller, this.nota});
+  const EnderecoOpcional({super.key, this.controller});
 
   /// Quem precisa ler os valores (a tela de cadastro) passa o seu. Sem ele,
   /// o sub-form cuida do próprio estado.
   final EnderecoController? controller;
-
-  /// Nota de escopo exibida sob o título (texto real da tela, vindo do
-  /// mockup — não é comentário de dev).
-  final String? nota;
 
   @override
   State<EnderecoOpcional> createState() => _EnderecoOpcionalState();
@@ -124,7 +138,7 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Endereço (opcional)',
+                'Endereço',
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
               ),
               AnimatedRotation(
@@ -138,14 +152,6 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
             ],
           ),
         ),
-        if (widget.nota != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              widget.nota!,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-          ),
         // Mantém os campos montados (Offstage) para que o Form os valide e
         // o texto digitado não se perca ao recolher o bloco.
         Offstage(

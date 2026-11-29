@@ -10,6 +10,7 @@ import 'package:shelf_router/shelf_router.dart';
 import '../../shared/middleware/identidade_middleware.dart';
 import 'auth_service.dart';
 import 'protecao_login.dart';
+import 'validacoes.dart';
 
 class AuthController {
   final AuthService _service;
@@ -64,6 +65,14 @@ class AuthController {
     }
 
     try {
+      // Formato invalido nao chega ao banco.
+      if (!Validacoes.emailValido(entrada.email.trim().toLowerCase())) {
+        return _erro(
+          400,
+          CodigoErro.emailInvalido,
+          'E-mail em formato invalido.',
+        );
+      }
       final resposta = await _service.login(entrada);
       _protecao.registrarSucesso(entrada.email);
       return Response.ok(

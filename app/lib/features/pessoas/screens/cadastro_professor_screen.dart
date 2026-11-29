@@ -2,12 +2,11 @@
 //
 // Integrada ao backend: POST /professor (data/professor_repository.dart,
 // state/cadastro_professor_notifier.dart). Só valida a forma; regra de
-// negócio e unicidade são do backend, e o texto do erro vem do código (D64).
+// negócio e unicidade são do backend, e o texto do erro vem do código.
 //
 // Decisões aplicadas (confirmadas pelo usuário):
-// - Sem campos profissionais (CREF/especialidade) — nota do mockup (D17)
-//   prevalece sobre o texto de RF-05, que ficou desatualizado.
-// - Endereço é sub-form opcional de professor, não feature própria (D18).
+// - Sem campos profissionais (CREF/especialidade).
+// - Endereço é sub-form opcional de professor, não feature própria.
 //
 // O que NÃO foi inventado, de propósito:
 // - Tokens exatos de cor/tipografia: usa core/design_system/tokens/
@@ -41,7 +40,7 @@ class CadastroProfessorScreen extends ConsumerStatefulWidget {
 class _CadastroProfessorScreenState
     extends ConsumerState<CadastroProfessorScreen> {
   // Erros devolvidos pelo backend, exibidos no campo correspondente.
-  // O texto vem do código (D64), nunca da mensagem do servidor.
+  // O texto vem do código, nunca da mensagem do servidor.
   String? _erroCpf;
   String? _erroEmail;
 
@@ -191,10 +190,6 @@ class _CadastroProfessorScreenState
                 const SizedBox(height: 20),
                 EnderecoOpcional(
                   controller: _endereco,
-                  // Nota de escopo do mockup (D17): professor não tem campos
-                  // profissionais (CREF/especialidade).
-                  nota: "Sem campos profissionais: 'professor' não tem CREF "
-                      'nem especialidade (D17).',
                 ),
               ],
             ),
