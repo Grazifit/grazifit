@@ -469,4 +469,130 @@ void main() {
       }
     });
   });
+
+  group('atualizacao do proprio aluno com endereco', () {
+    final marca = 'Rua Perfil ${DateTime.now().microsecondsSinceEpoch}';
+
+    EnderecoDto endereco(String rua) => EnderecoDto(
+      rua: rua,
+      numero: '200',
+      bairro: 'Centro',
+      cidade: 'Cascavel',
+      uf: 'PR',
+      cep: '85800000',
+    );
+
+    Future<List<EnderecoData>> enderecosCom(String rua) =>
+        (db.select(db.endereco)..where((t) => t.rua.equals(rua))).get();
+
+    Future<AlunoData> novoAluno({EnderecoDto? comEndereco}) {
+      contador++;
+      return repositorio.create(
+        cpf: (90000000000 + contador).toString(),
+        senhaHash: 'hash-de-teste',
+        nome: 'Aluno Perfil',
+        dataNascimento: DateTime(1995, 3, 20),
+        telefone: '11900000000',
+        email: 'integracao$contador@exemplo.test',
+        endereco: comEndereco,
+      );
+    }
+
+    tearDownAll(() async {
+      if (!bancoValidado) return;
+      await db.customStatement(
+        'DELETE FROM aluno WHERE id_endereco IN '
+        '(SELECT id_endereco FROM endereco WHERE rua LIKE \$1)',
+        ['$marca%'],
+      );
+      await db.customStatement('DELETE FROM endereco WHERE rua LIKE \$1', [
+        '$marca%',
+      ]);
+    });
+
+    test('sem endereco anterior, cria o endereco e liga ao aluno', () async {
+      final aluno = await novoAluno();
+      final rua = '$marca criado';
+
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        telefone: '11911112222',
+        endereco: endereco(rua),
+      );
+
+      final gravados = await enderecosCom(rua);
+      expect(gravados, hasLength(1));
+      expect(editado!.idEndereco, gravados.single.idEndereco);
+      expect(editado.telefone, '11911112222');
+    });
+
+    test('com endereco anterior, troca as colunas e mantem o id', () async {
+      final ruaAntiga = '$marca antiga';
+      final ruaNova = '$marca nova';
+      final aluno = await novoAluno(comEndereco: endereco(ruaAntiga));
+      final idAntigo = aluno.idEndereco;
+
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        endereco: endereco(ruaNova),
+      );
+
+      expect(editado!.idEndereco, idAntigo);
+      expect(await enderecosCom(ruaAntiga), isEmpty);
+      final gravados = await enderecosCom(ruaNova);
+      expect(gravados.single.idEndereco, idAntigo);
+    });
+
+    test('falha ao gravar o aluno desfaz a troca do endereco', () async {
+      final ruaAntiga = '$marca original';
+      final ruaNova = '$marca rejeitada';
+      final aluno = await novoAluno(comEndereco: endereco(ruaAntiga));
+      final outro = await novoAluno();
+
+      // E-mail de outro aluno: o banco recusa (23505) depois do endereco.
+      await expectLater(
+        () => repositorio.atualizar(
+          aluno.idAluno,
+          email: outro.email,
+          endereco: endereco(ruaNova),
+        ),
+        throwsA(
+          isA<pg.ServerException>().having((e) => e.code, 'code', '23505'),
+        ),
+      );
+
+      expect(await enderecosCom(ruaNova), isEmpty, reason: 'endereco nao trocado');
+      expect(await enderecosCom(ruaAntiga), hasLength(1));
+    });
+
+    test('leitura do endereco pelo id_endereco do aluno', () async {
+      final rua = '$marca lido';
+      final aluno = await novoAluno(comEndereco: endereco(rua));
+
+      final lido = await repositorio.buscarEndereco(aluno.idEndereco!);
+
+      expect(lido!.rua, rua);
+      expect(lido.idEndereco, aluno.idEndereco);
+    });
+
+    test('aluno sem endereco fica com id_endereco nulo', () async {
+      final aluno = await novoAluno();
+
+      expect(aluno.idEndereco, isNull);
+    });
+
+    test('id de endereco inexistente devolve null', () async {
+      expect(await repositorio.buscarEndereco(-1), isNull);
+    });
+
+    test('aluno inexistente com endereco devolve null sem gravar', () async {
+      final rua = '$marca fantasma';
+
+      expect(
+        await repositorio.atualizar(-1, endereco: endereco(rua)),
+        isNull,
+      );
+      expect(await enderecosCom(rua), isEmpty);
+    });
+  });
 }

@@ -1,6 +1,9 @@
 class Validacoes {
   static bool emailValido(String email) {
-    final regex = RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$');
+    // Sem rotulo vazio: nada de '..', ponto nas pontas ou '@.'.
+    final regex = RegExp(
+      r'^[\w+-]+(\.[\w+-]+)*@[\w-]+(\.[\w-]+)*\.[a-zA-Z]{2,}$',
+    );
     return regex.hasMatch(email.trim());
   }
 

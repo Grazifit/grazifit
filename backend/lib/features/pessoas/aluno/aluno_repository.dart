@@ -98,6 +98,11 @@ class AlunoRepository {
     )..where((t) => t.idAluno.equals(idAluno))).getSingleOrNull();
   }
 
+  /// Endereco ligado ao aluno pelo `id_endereco`, ou `null`. Leitura feita
+  /// pelo [EnderecoRepository].
+  Future<EnderecoData?> buscarEndereco(int idEndereco) =>
+      _enderecos.buscarPorId(idEndereco);
+
   /// Uma pagina de alunos, em ordem alfabetica.
   ///
   /// O desempate por `idAluno` nao e enfeite: dois alunos com o mesmo nome
@@ -122,26 +127,52 @@ class AlunoRepository {
     return (await consulta.getSingle()).read(total)!;
   }
 
-  /// Altera so os campos nao nulos. Devolve `null` quando o aluno nao
-  /// existe.
+  /// Altera so os campos nao nulos e, com [endereco], cria ou troca o
+  /// endereco do aluno na mesma transacao: falha no aluno desfaz o endereco.
+  /// Devolve `null` quando o aluno nao existe, sem gravar nada.
   Future<AlunoData?> atualizar(
     int idAluno, {
     String? nome,
     String? telefone,
     String? email,
-  }) async {
-    final linhas =
-        await (_db.update(
-          _db.aluno,
-        )..where((t) => t.idAluno.equals(idAluno))).writeReturning(
-          AlunoCompanion(
-            nome: Value.absentIfNull(nome),
-            telefone: Value.absentIfNull(telefone),
-            email: Value.absentIfNull(email),
-          ),
-        );
+    EnderecoDto? endereco,
+  }) {
+    return _db.transaction(() async {
+      int? idEnderecoNovo;
+      if (endereco != null) {
+        final atual = await buscarAlunoPorId(idAluno);
+        if (atual == null) return null;
+        final idAtual = atual.idEndereco;
+        if (idAtual == null) {
+          idEnderecoNovo = await _enderecos.inserir(endereco);
+        } else {
+          await _enderecos.atualizar(idAtual, endereco);
+        }
+      }
 
-    return linhas.isEmpty ? null : linhas.single;
+      final alterarAluno =
+          nome != null ||
+          telefone != null ||
+          email != null ||
+          idEnderecoNovo != null;
+      if (!alterarAluno) return buscarAlunoPorId(idAluno);
+
+      final linhas =
+          await (_db.update(
+            _db.aluno,
+          )..where((t) => t.idAluno.equals(idAluno))).writeReturning(
+            AlunoCompanion(
+              nome: Value.absentIfNull(nome),
+              telefone: Value.absentIfNull(telefone),
+              email: Value.absentIfNull(email),
+              idEndereco: idEnderecoNovo == null
+                  ? const Value.absent()
+                  : Value(idEnderecoNovo),
+            ),
+          );
+
+      return linhas.isEmpty ? null : linhas.single;
+    });
   }
 
   /// Inativa (`false`) ou reativa (`true`). Devolve `false` quando o aluno

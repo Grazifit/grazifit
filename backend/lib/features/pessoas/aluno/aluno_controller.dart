@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show DriftWrappedException;
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/aluno_serializer.dart';
 import 'package:shared/dtos/endereco_dto.dart';
@@ -11,7 +12,7 @@ import 'package:shared/validacoes/telefone.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
-import '../../../database/database.dart' show AlunoData;
+import '../../../database/database.dart' show AlunoData, EnderecoData;
 import '../../../shared/autorizacao/identidade.dart';
 import '../../../shared/erros/status_http.dart';
 import '../../../shared/erros/tradutor_erro_banco.dart';
@@ -45,7 +46,23 @@ class AlunoController {
   static const int _limitPadrao = 20;
   static const int _limitMaximo = 100;
 
+  /// Admin: nome, telefone e e-mail.
   static const List<String> _editaveis = ['nome', 'telefone', 'email'];
+
+  /// Proprio aluno: telefone e endereco.
+  static const List<String> _editaveisDoAluno = ['telefone', EnderecoDto.chave];
+
+  /// Campos que o proprio aluno nao edita (academia e saude). Recebem 403
+  /// sem gravar.
+  static const List<String> _travadosDoAluno = [
+    'nome',
+    'email',
+    'cpf',
+    'data_nascimento',
+    'senha',
+    'restricao_medica',
+    'observacao_saude',
+  ];
 
   /// Chaves recusadas na criacao, com o motivo: saude e preenchida pelo
   /// proprio aluno, e o endereco so entra como objeto `endereco`.
@@ -136,6 +153,14 @@ class AlunoController {
       return Future.value(_envelope(CodigoErro.tokenInvalido));
     }
     return _comId(id, (idAluno) async {
+      // Papel aluno so chega aqui como dono: o service recusa os demais.
+      if (identidade.papel == Papel.aluno) {
+        final perfil = await _service.buscarPerfilProprio(
+          idAluno,
+          identidade: identidade,
+        );
+        return _json(200, _perfilJson(perfil.aluno, perfil.endereco));
+      }
       final aluno = await _service.buscarAlunoPorId(
         idAluno,
         identidade: identidade,
@@ -180,8 +205,9 @@ class AlunoController {
     });
   }
 
-  /// Edita nome, telefone e e-mail — so os que vierem no corpo. Qualquer
-  /// outra chave e recusada: ignorar faria o cliente achar que mudou.
+  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone e
+  /// endereco; campo travado recebe 403 sem gravar. Qualquer outra
+  /// chave e recusada: ignorar faria o cliente achar que mudou.
   Future<Response> _atualizarAluno(Request req, String id) {
     final identidade = identidadeDaRequisicao(req);
     if (identidade == null) {
@@ -195,17 +221,27 @@ class AlunoController {
         return _envelope(CodigoErro.jsonInvalido);
       }
 
-      final formaInvalida = _validarEdicao(payload);
+      final ehAdmin = identidade.papel == Papel.admin;
+      if (!ehAdmin &&
+          _travadosDoAluno.any((chave) => payload.containsKey(chave))) {
+        return _envelope(CodigoErro.acessoNegado);
+      }
+
+      final formaInvalida = ehAdmin
+          ? _validarEdicao(payload)
+          : _validarEdicaoDoAluno(payload);
       if (formaInvalida != null) {
         return formaInvalida;
       }
 
+      // Endereco invalido sobe ate o errorHandler, antes de qualquer gravacao.
       final aluno = await _service.atualizar(
         idAluno,
         identidade: identidade,
         nome: _texto(payload['nome']),
         telefone: _texto(payload['telefone']),
         email: _texto(payload['email']),
+        endereco: EnderecoDto.doCorpo(payload[EnderecoDto.chave]),
       );
       return _json(200, _alunoJson(aluno));
     });
@@ -278,8 +314,41 @@ class AlunoController {
     }
   }
 
-  /// Chaves fora de [_editaveis], corpo vazio e valor que nao e texto
-  /// preenchido sao recusados; depois, os tamanhos.
+  /// Proprio aluno: so telefone e endereco. Chave fora disso, corpo vazio,
+  /// telefone em branco ou endereco nulo sao recusados; depois, os tamanhos.
+  Response? _validarEdicaoDoAluno(Map<String, dynamic> payload) {
+    final naoEditavel = payload.keys
+        .where((chave) => !_editaveisDoAluno.contains(chave))
+        .firstOrNull;
+    if (naoEditavel != null) {
+      return _campoInvalido(
+        naoEditavel,
+        'Nao pode ser alterado por esta rota. '
+        'Editaveis: ${_editaveisDoAluno.join(', ')}.',
+      );
+    }
+
+    if (payload.isEmpty) {
+      return _envelope(
+        CodigoErro.campoObrigatorio,
+        mensagem: 'Informe ao menos um campo: ${_editaveisDoAluno.join(', ')}.',
+      );
+    }
+
+    if (payload.containsKey('telefone') &&
+        _texto(payload['telefone']) == null) {
+      return _campoInvalido('telefone', 'Deve ser um texto nao vazio.');
+    }
+    if (payload.containsKey(EnderecoDto.chave) &&
+        payload[EnderecoDto.chave] == null) {
+      return _campoInvalido(EnderecoDto.chave, 'Deve ser um objeto.');
+    }
+
+    return _validarTamanhos(telefone: _texto(payload['telefone']));
+  }
+
+  /// Usada pelo admin. Chaves fora de [_editaveis], corpo vazio e valor que
+  /// nao e texto preenchido sao recusados; depois, os tamanhos.
   Response? _validarEdicao(Map<String, dynamic> payload) {
     final naoEditavel = payload.keys
         .where((chave) => !_editaveis.contains(chave))
@@ -408,6 +477,8 @@ class AlunoController {
     try {
       return await acao();
     } catch (erro, stackTrace) {
+      // Erro de endereco sobe ate o errorHandler.
+      if (erro is EnderecoInvalido) rethrow;
       return switch (erro) {
         AcessoNegado() => _envelope(CodigoErro.acessoNegado),
         AlunoException(:final codigo, :final campo) => _envelope(
@@ -483,6 +554,40 @@ class AlunoController {
     CodigoErro.dataNascimentoInvalida => 'data_nascimento',
     _ => null,
   };
+
+  /// Perfil do proprio aluno: CPF, nascimento, saude e endereco. So o GET do
+  /// dono usa.
+  Map<String, dynamic> _perfilJson(AlunoData aluno, EnderecoData? endereco) =>
+      alunoPerfilToJson(
+        idAluno: aluno.idAluno,
+        nome: aluno.nome,
+        email: aluno.email,
+        telefone: aluno.telefone,
+        status: aluno.status,
+        cpf: aluno.cpf,
+        dataNascimento: _dataIso(aluno.dataNascimento),
+        restricaoMedica: aluno.restricaoMedica,
+        observacaoSaude: aluno.observacaoSaude,
+        endereco: endereco == null ? null : _enderecoDto(endereco),
+      );
+
+  /// Colunas de `endereco` na forma do `EnderecoDto` do cadastro.
+  static EnderecoDto _enderecoDto(EnderecoData endereco) => EnderecoDto(
+    rua: endereco.rua,
+    numero: endereco.numero,
+    complemento: endereco.complemento,
+    bairro: endereco.bairro,
+    cidade: endereco.cidade,
+    uf: endereco.uf,
+    cep: endereco.cep,
+    pais: endereco.pais,
+  );
+
+  /// `AAAA-MM-DD`, o formato do corpo de criacao.
+  static String _dataIso(PgDate data) =>
+      '${data.year.toString().padLeft(4, '0')}-'
+      '${data.month.toString().padLeft(2, '0')}-'
+      '${data.day.toString().padLeft(2, '0')}';
 
   /// Toda resposta com aluno passa por aqui: o DTO e um so.
   Map<String, dynamic> _alunoJson(AlunoData aluno) => alunoToPublicJson(

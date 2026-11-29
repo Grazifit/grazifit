@@ -67,33 +67,32 @@ Finder _campo(String rotulo) => find.descendant(
 );
 
 void main() {
-  group('atalhos no topo da aba Usuários', () {
-    testWidgets('card começa expandido, acima das abas', (tester) async {
+  group('botão de cadastro flutuante', () {
+    testWidgets('aba Alunos mostra Novo aluno e não Novo professor', (
+      tester,
+    ) async {
       await _abrirTela(tester);
 
       expect(find.text('Novo aluno'), findsOneWidget);
-      expect(find.text('Novo professor'), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text('Cadastrar')).dy,
-        lessThan(tester.getTopLeft(find.text('Alunos')).dy),
-      );
-    });
-
-    testWidgets('chevron recolhe e expande o card', (tester) async {
-      await _abrirTela(tester);
-
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
-      await tester.pumpAndSettle();
-      expect(find.text('Novo aluno'), findsNothing);
       expect(find.text('Novo professor'), findsNothing);
-
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
-      await tester.pumpAndSettle();
-      expect(find.text('Novo aluno'), findsOneWidget);
-      expect(find.text('Novo professor'), findsOneWidget);
+      expect(find.byIcon(Icons.person_add), findsOneWidget);
     });
 
-    testWidgets('cada atalho chama o seu callback', (tester) async {
+    testWidgets('aba Professores mostra Novo professor e não Novo aluno', (
+      tester,
+    ) async {
+      await _abrirTela(tester);
+
+      await tester.tap(find.text('Professores'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Novo professor'), findsOneWidget);
+      expect(find.text('Novo aluno'), findsNothing);
+    });
+
+    testWidgets('toque chama o callback da categoria selecionada', (
+      tester,
+    ) async {
       final tocados = <String>[];
       await _abrirTela(
         tester,
@@ -102,37 +101,46 @@ void main() {
       );
 
       await tester.tap(find.text('Novo aluno'));
+      await tester.tap(find.text('Professores'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Novo professor'));
 
       expect(tocados, ['aluno', 'professor']);
     });
 
-    testWidgets('Novo aluno abre o formulário em modo criação', (tester) async {
-      await _abrirPagina(tester, () async => _dados);
+    testWidgets('card de cadastro e chevron não aparecem mais', (tester) async {
+      await _abrirTela(tester);
 
-      await tester.tap(find.text('Novo aluno'));
-      await tester.pumpAndSettle();
-
-      final tela = tester.widget<CriarCadastroAlunoScreen>(
-        find.byType(CriarCadastroAlunoScreen),
-      );
-      expect(tela.criacao, isTrue);
-    });
-
-    testWidgets('Novo professor abre CadastroProfessorScreen', (tester) async {
-      await _abrirPagina(tester, () async => _dados);
-
-      await tester.tap(find.text('Novo professor'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(CadastroProfessorScreen), findsOneWidget);
+      expect(find.text('Cadastrar'), findsNothing);
+      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
     });
   });
 
-  group('atalhos de cadastro so com os dois callbacks', () {
-    testWidgets('sem callbacks, nao mostra Novo aluno nem Novo professor', (
-      tester,
-    ) async {
+  testWidgets('Novo aluno abre o formulário em modo criação', (tester) async {
+    await _abrirPagina(tester, () async => _dados);
+
+    await tester.tap(find.text('Novo aluno'));
+    await tester.pumpAndSettle();
+
+    final tela = tester.widget<CriarCadastroAlunoScreen>(
+      find.byType(CriarCadastroAlunoScreen),
+    );
+    expect(tela.criacao, isTrue);
+  });
+
+  testWidgets('Novo professor abre CadastroProfessorScreen', (tester) async {
+    await _abrirPagina(tester, () async => _dados);
+
+    await tester.tap(find.text('Professores'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Novo professor'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CadastroProfessorScreen), findsOneWidget);
+  });
+
+  group('botão de cadastro só com os dois callbacks', () {
+    testWidgets('sem callbacks, não mostra botão de cadastro', (tester) async {
       _telaAlta(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -143,12 +151,12 @@ void main() {
         ),
       );
 
-      expect(find.text('Cadastrar'), findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.text('Novo aluno'), findsNothing);
       expect(find.text('Novo professor'), findsNothing);
     });
 
-    testWidgets('com so um callback, o card nao aparece', (tester) async {
+    testWidgets('com só um callback, o botão não aparece', (tester) async {
       _telaAlta(tester);
       await tester.pumpWidget(
         MaterialApp(
@@ -160,6 +168,7 @@ void main() {
         ),
       );
 
+      expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.text('Novo aluno'), findsNothing);
       expect(find.text('Novo professor'), findsNothing);
     });

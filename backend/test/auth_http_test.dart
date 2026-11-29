@@ -210,6 +210,19 @@ void main() {
     expect(erroToken['codigo'], 'TOKEN_INVALIDO');
   });
 
+  test('e-mail fora do formato no login -> 400 EMAIL_INVALIDO', () async {
+    final login = await handler(
+      Request(
+        'POST',
+        Uri.parse('http://localhost/auth/login'),
+        body: jsonEncode({'email': '..@a.com', 'senha': 'correta'}),
+      ),
+    );
+    expect(login.statusCode, 400);
+    final json = jsonDecode(await login.readAsString()) as Map<String, dynamic>;
+    expect(json['codigo'], 'EMAIL_INVALIDO');
+  });
+
   test(
     'login retorna 429 e Retry-After sem confiar em X-Forwarded-For',
     () async {

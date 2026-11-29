@@ -6,12 +6,9 @@ import 'perfil_repository.dart';
 /// Implementação real de [PerfilRepository]: `GET`/`PATCH /aluno/<id>` e
 /// `POST /auth/logout`.
 ///
-/// Lacunas do backend (ver docs/integracao-frontend.md):
-/// - o DTO público do aluno não traz CPF, nascimento nem data de cadastro, e
-///   o aluno não tem restrição médica/observações no DTO: esses campos chegam
-///   vazios;
-/// - o `PATCH` só aceita nome, e-mail e telefone: CPF, nascimento e senha
-///   digitados na edição **não são enviados**.
+/// O `GET` traz CPF, nascimento (`AAAA-MM-DD`, convertido para `dd/MM/aaaa`)
+/// e o endereço atual. O `PATCH` envia só telefone e endereço; o backend
+/// recusa os demais campos com 403.
 class PerfilRepositoryHttp implements PerfilRepository {
   const PerfilRepositoryHttp(this._api, this._idAluno, this._aoSair);
 
@@ -35,20 +32,21 @@ class PerfilRepositoryHttp implements PerfilRepository {
       desde: '',
       email: json['email'] as String,
       telefone: json['telefone'] as String,
-      cpf: '',
-      nascimento: '',
+      cpf: (json['cpf'] as String?) ?? '',
+      nascimento: _dataBr(json['data_nascimento'] as String?),
+      endereco: json['endereco'] as Map<String, dynamic>?,
     );
   }
 
   @override
   Future<void> atualizarPerfil({
-    required String nome,
-    required String cpf,
-    required String email,
-    required String nascimento,
-    String? novaSenha,
+    required String telefone,
+    Map<String, dynamic>? endereco,
   }) async {
-    await _api.patch('/aluno/$_id', {'nome': nome.trim(), 'email': email.trim()});
+    await _api.patch('/aluno/$_id', {
+      'telefone': telefone.trim(),
+      'endereco': ?endereco,
+    });
   }
 
   @override
@@ -59,5 +57,12 @@ class PerfilRepositoryHttp implements PerfilRepository {
       // Token já expirado ou sem rede: a sessão local sai do mesmo jeito.
     }
     _aoSair();
+  }
+
+  /// `AAAA-MM-DD` para `dd/MM/aaaa`. Vazio se ausente ou fora do formato.
+  static String _dataBr(String? iso) {
+    final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(iso ?? '');
+    if (m == null) return '';
+    return '${m[3]}/${m[2]}/${m[1]}';
   }
 }

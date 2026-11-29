@@ -72,6 +72,18 @@ class _RepositorioFalso implements AlunoRepository {
     return existentes[idAluno];
   }
 
+  /// Enderecos que o banco falso "possui", por id.
+  final Map<int, EnderecoData> enderecos = {};
+
+  /// Quantas vezes a busca de endereco chegou ao repositorio.
+  int buscasDeEndereco = 0;
+
+  @override
+  Future<EnderecoData?> buscarEndereco(int idEndereco) async {
+    buscasDeEndereco++;
+    return enderecos[idEndereco];
+  }
+
   @override
   Future<List<AlunoData>> buscarAlunos({
     required int limit,
@@ -87,14 +99,19 @@ class _RepositorioFalso implements AlunoRepository {
   /// O que o service passou para `atualizar`, para inspecao depois.
   Map<String, Object?>? atualizacaoRecebida;
 
+  /// O endereco que o service passou para `atualizar`.
+  EnderecoDto? enderecoRecebido;
+
   @override
   Future<AlunoData?> atualizar(
     int idAluno, {
     String? nome,
     String? telefone,
     String? email,
+    EnderecoDto? endereco,
   }) async {
     atualizacaoRecebida = {'nome': nome, 'telefone': telefone, 'email': email};
+    enderecoRecebido = endereco;
     final atual = existentes[idAluno];
     if (atual == null) return null;
     return existentes[idAluno] = atual.copyWith(
@@ -178,6 +195,31 @@ Future<AlunoData> _criar(
 /// o service **nao entrega a senha em claro** ao repository, nao a forca do
 /// algoritmo — essa e responsabilidade de `criptografia.dart` e do seu
 /// proprio teste.
+EnderecoData _enderecoFalso() => EnderecoData(
+  idEndereco: 3,
+  rua: 'Rua das Flores',
+  numero: '10',
+  complemento: null,
+  bairro: 'Centro',
+  cidade: 'Cascavel',
+  uf: 'PR',
+  cep: '85800000',
+  pais: 'Brasil',
+);
+
+AlunoData _alunoComIdEndereco(int idAluno, int? idEndereco) => AlunoData(
+  idAluno: idAluno,
+  idEndereco: idEndereco,
+  cpf: cpfValido,
+  senhaHash: 'hash',
+  nome: 'Aluno $idAluno',
+  dataNascimento: PgDate.fromDateTime(DateTime(1995, 3, 20)),
+  telefone: '11999998888',
+  email: 'aluno$idAluno@exemplo.com',
+  status: true,
+  dataCadastro: PgDate.fromDateTime(DateTime.now()),
+);
+
 String _hashFalso(String senha) => '3:16:1:c2FsdA==:${senha.hashCode}';
 
 /// Casa a excecao pelo **codigo e campo** — nunca pela mensagem, que e
@@ -209,9 +251,9 @@ void main() {
         (await service.atualizar(
           7,
           identidade: alunoDono,
-          nome: 'Proprio',
-        )).nome,
-        'Proprio',
+          telefone: '11911112222',
+        )).telefone,
+        '11911112222',
       );
     });
 
@@ -699,5 +741,168 @@ void main() {
         );
       });
     }
+  });
+
+  group('AlunoService.atualizar — proprio aluno', () {
+    const dono = Identidade(id: 7, papel: Papel.aluno);
+    final endereco = EnderecoDto(
+      rua: 'Rua das Flores',
+      numero: '10',
+      bairro: 'Centro',
+      cidade: 'Cascavel',
+      uf: 'PR',
+      cep: '85800000',
+    );
+
+    for (final (nome, troca) in const [
+      ('nome', {'nome': 'Novo'}),
+      ('e-mail', {'email': 'novo@exemplo.com'}),
+    ]) {
+      test('dono com $nome -> AcessoNegado, nada gravado', () async {
+        final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+        final service = AlunoService(repo, hash: _hashFalso);
+
+        await expectLater(
+          () => service.atualizar(
+            7,
+            identidade: dono,
+            nome: troca['nome'],
+            email: troca['email'],
+            telefone: '11911112222',
+          ),
+          throwsA(isA<AcessoNegado>()),
+        );
+        expect(repo.atualizacaoRecebida, isNull);
+      });
+    }
+
+    test('dono com telefone e endereco chega ao repository', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      final aluno = await AlunoService(repo, hash: _hashFalso).atualizar(
+        7,
+        identidade: dono,
+        telefone: '11911112222',
+        endereco: endereco,
+      );
+
+      expect(aluno.telefone, '11911112222');
+      expect(repo.enderecoRecebido!.rua, 'Rua das Flores');
+    });
+
+    test('admin nao recebe endereco pelo service', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      await AlunoService(repo, hash: _hashFalso).atualizar(
+        7,
+        identidade: const Identidade(id: 10, papel: Papel.admin),
+        nome: 'Admin Mudou',
+      );
+
+      expect(repo.enderecoRecebido, isNull);
+    });
+
+    test('dono de outro id -> AcessoNegado antes da busca', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      await expectLater(
+        () => AlunoService(repo, hash: _hashFalso).atualizar(
+          7,
+          identidade: const Identidade(id: 8, papel: Papel.aluno),
+          telefone: '11911112222',
+          endereco: endereco,
+        ),
+        throwsA(isA<AcessoNegado>()),
+      );
+      expect(repo.buscasPorId, 0);
+      expect(repo.atualizacaoRecebida, isNull);
+    });
+
+    test('admin aceita e-mail com dominio composto', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      final aluno = await AlunoService(repo, hash: _hashFalso).atualizar(
+        7,
+        identidade: const Identidade(id: 10, papel: Papel.admin),
+        email: 'usuario@dominio.com.br',
+      );
+
+      expect(aluno.email, 'usuario@dominio.com.br');
+    });
+
+    for (final email in const ['..@a.com', 'a..b@a.com']) {
+      test('admin recusa "$email" -> EMAIL_INVALIDO, sem gravar', () async {
+        final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+        await expectLater(
+          () => AlunoService(repo, hash: _hashFalso).atualizar(
+            7,
+            identidade: const Identidade(id: 10, papel: Papel.admin),
+            email: email,
+          ),
+          _recusa<AlunoValidationException>(CodigoErro.emailInvalido, 'email'),
+        );
+        expect(repo.atualizacaoRecebida, isNull);
+      });
+    }
+  });
+
+  group('AlunoService.buscarPerfilProprio', () {
+    const dono = Identidade(id: 7, papel: Papel.aluno);
+
+    test('dono com id_endereco devolve o endereco ligado ao aluno', () async {
+      final repo = _RepositorioFalso()
+        ..existentes[7] = _alunoComIdEndereco(7, 3)
+        ..enderecos[3] = _enderecoFalso();
+
+      final perfil = await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).buscarPerfilProprio(7, identidade: dono);
+
+      expect(perfil.aluno.idAluno, 7);
+      expect(perfil.endereco!.rua, 'Rua das Flores');
+      expect(repo.buscasDeEndereco, 1);
+    });
+
+    test('aluno sem id_endereco: endereco null, sem consultar', () async {
+      final repo = _RepositorioFalso()
+        ..existentes[7] = _alunoComIdEndereco(7, null);
+
+      final perfil = await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).buscarPerfilProprio(7, identidade: dono);
+
+      expect(perfil.endereco, isNull);
+      expect(repo.buscasDeEndereco, 0);
+    });
+
+    test('dono de outro id -> AcessoNegado, sem buscar endereco', () async {
+      final repo = _RepositorioFalso()
+        ..existentes[7] = _alunoComIdEndereco(7, 3)
+        ..enderecos[3] = _enderecoFalso();
+
+      await expectLater(
+        () => AlunoService(repo, hash: _hashFalso).buscarPerfilProprio(
+          7,
+          identidade: const Identidade(id: 8, papel: Papel.aluno),
+        ),
+        throwsA(isA<AcessoNegado>()),
+      );
+      expect(repo.buscasDeEndereco, 0);
+    });
+
+    test('aluno inexistente -> AlunoNotFoundException', () async {
+      final repo = _RepositorioFalso();
+
+      await expectLater(
+        () => AlunoService(
+          repo,
+          hash: _hashFalso,
+        ).buscarPerfilProprio(7, identidade: dono),
+        throwsA(isA<AlunoNotFoundException>()),
+      );
+    });
   });
 }

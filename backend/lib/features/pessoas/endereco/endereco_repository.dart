@@ -29,6 +29,13 @@ class EnderecoRepository {
     return linha.idEndereco;
   }
 
+  /// Devolve o endereco com [idEndereco], ou `null` se nao existe.
+  Future<EnderecoData?> buscarPorId(int idEndereco) {
+    return (_db.select(
+      _db.endereco,
+    )..where((t) => t.idEndereco.equals(idEndereco))).getSingleOrNull();
+  }
+
   /// Troca todas as colunas de [idEndereco] por [endereco] ja validado.
   /// `pais` nulo mantem o valor atual. Nao abre transacao.
   Future<void> atualizar(int idEndereco, EnderecoDto endereco) async {

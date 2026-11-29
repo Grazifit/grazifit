@@ -1,7 +1,7 @@
 import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 
-import '../../../database/database.dart' show AlunoData;
+import '../../../database/database.dart' show AlunoData, EnderecoData;
 import '../../../shared/autorizacao/identidade.dart';
 import '../../auth/validacoes.dart';
 import '../../../shared/erros/aluno_exception.dart';
@@ -112,6 +112,20 @@ class AlunoService {
     return aluno;
   }
 
+  /// Aluno e endereco ligado a ele, para o perfil do proprio aluno. Sem
+  /// `id_endereco`, o endereco e `null` e o banco nao e consultado.
+  Future<({AlunoData aluno, EnderecoData? endereco})> buscarPerfilProprio(
+    int idAluno, {
+    required Identidade identidade,
+  }) async {
+    final aluno = await buscarAlunoPorId(idAluno, identidade: identidade);
+    final idEndereco = aluno.idEndereco;
+    final endereco = idEndereco == null
+        ? null
+        : await _repository.buscarEndereco(idEndereco);
+    return (aluno: aluno, endereco: endereco);
+  }
+
   /// `limit` e `offset` chegam ja validados pelo controller.
   Future<({List<AlunoData> itens, int total})> buscarAlunos({
     required Identidade identidade,
@@ -124,21 +138,26 @@ class AlunoService {
     return (itens: itens, total: total);
   }
 
-  /// Edita nome, telefone e e-mail. Campo nulo fica como esta.
+  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone e
+  /// endereco; nome e e-mail chegam so do admin (o controller recusa os
+  /// demais campos travados antes). Campo nulo fica como esta.
   ///
   /// A forma (tamanho, presenca) ja foi conferida pelo controller; aqui
-  /// fica a regra: existencia, formato de e-mail e unicidade entre perfis
-  /// A existencia vem primeiro, para
-  /// que id inexistente seja sempre 404.
+  /// fica a regra: existencia, formato de e-mail e unicidade entre perfis.
+  /// A existencia vem primeiro, para que id inexistente seja sempre 404.
   Future<AlunoData> atualizar(
     int idAluno, {
     required Identidade identidade,
     String? nome,
     String? telefone,
     String? email,
+    EnderecoDto? endereco,
   }) async {
     exigirAdminOuDono(identidade, idAluno);
     _exigirIdPossivel(idAluno);
+    if (identidade.papel != Papel.admin && (nome != null || email != null)) {
+      throw const AcessoNegado();
+    }
     if (await _repository.buscarAlunoPorId(idAluno) == null) {
       throw const AlunoNotFoundException();
     }
@@ -169,6 +188,7 @@ class AlunoService {
       nome: nome?.trim(),
       telefone: telefone?.trim(),
       email: emailNormalizado,
+      endereco: endereco,
     );
     if (aluno == null) {
       throw const AlunoNotFoundException();

@@ -122,7 +122,7 @@ void main() {
       final repositorio = _RepositorioFalso();
       await _abrir(tester, repositorio);
       await _preencher(tester);
-      await tester.tap(find.text('Endereço (opcional)'));
+      await tester.tap(find.text('Endereço'));
       await tester.pumpAndSettle();
       await tester.enterText(_campo('CEP'), '85800000');
 
@@ -159,7 +159,7 @@ void main() {
       final repositorio = _RepositorioFalso();
       await _abrir(tester, repositorio);
       await _preencher(tester);
-      await tester.tap(find.text('Endereço (opcional)'));
+      await tester.tap(find.text('Endereço'));
       await tester.pumpAndSettle();
       await tester.enterText(_campo('CEP'), '85800000');
       await tester.enterText(_campo('Rua'), 'Rua das Flores');
@@ -228,7 +228,7 @@ void main() {
       final repositorio = _RepositorioFalso();
       await _abrir(tester, repositorio);
       await _preencher(tester);
-      await tester.tap(find.text('Endereço (opcional)'));
+      await tester.tap(find.text('Endereço'));
       await tester.pumpAndSettle();
       await tester.enterText(_campo('CEP'), '85800000');
       await tester.enterText(_campo('Rua'), 'Rua das Flores');

@@ -254,8 +254,6 @@ class _CriarCadastroAlunoScreenState
                           const SizedBox(height: 20),
                           EnderecoOpcional(
                             controller: _endereco,
-                            nota: 'Informações de saúde são preenchidas pelo '
-                                'próprio aluno no primeiro acesso.',
                           ),
                           const SizedBox(height: 12),
                           if (!widget.criacao) ...[
