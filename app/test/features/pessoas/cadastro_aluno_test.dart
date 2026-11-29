@@ -19,6 +19,10 @@ class _RepositorioFalso implements AlunoRepository {
     if (erro != null) throw erro!;
     return 99;
   }
+
+  // Métodos da edição não são usados nestes testes.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Campo de texto logo abaixo do rótulo [rotulo].
@@ -286,6 +290,9 @@ void main() {
 
       expect(find.text('Redefinir senha'), findsNothing);
       expect(find.text('Avaliação física'), findsNothing);
+      expect(find.text('Inativar'), findsNothing);
+      expect(find.text('Reativar'), findsNothing);
+      expect(find.text('Excluir'), findsNothing);
     });
 
     testWidgets('edição mantém Redefinir senha e Avaliação física', (

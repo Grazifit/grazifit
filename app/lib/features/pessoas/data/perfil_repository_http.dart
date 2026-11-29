@@ -44,12 +44,16 @@ class PerfilRepositoryHttp implements PerfilRepository {
   Future<void> atualizarPerfil({
     required String telefone,
     Map<String, dynamic>? endereco,
+    bool removerEndereco = false,
     String? restricaoMedica,
     String? observacaoSaude,
   }) async {
     await _api.patch('/aluno/$_id', {
       'telefone': telefone.trim(),
-      'endereco': ?endereco,
+      if (removerEndereco)
+        'endereco': null
+      else if (endereco != null)
+        'endereco': endereco,
       'restricao_medica': ?restricaoMedica,
       'observacao_saude': ?observacaoSaude,
     });

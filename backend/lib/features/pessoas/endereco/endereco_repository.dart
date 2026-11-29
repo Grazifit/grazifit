@@ -36,6 +36,13 @@ class EnderecoRepository {
     )..where((t) => t.idEndereco.equals(idEndereco))).getSingleOrNull();
   }
 
+  /// Apaga o endereco com [idEndereco]. Nao abre transacao.
+  Future<void> excluir(int idEndereco) async {
+    await (_db.delete(
+      _db.endereco,
+    )..where((t) => t.idEndereco.equals(idEndereco))).go();
+  }
+
   /// Troca todas as colunas de [idEndereco] por [endereco] ja validado.
   /// `pais` nulo mantem o valor atual. Nao abre transacao.
   Future<void> atualizar(int idEndereco, EnderecoDto endereco) async {

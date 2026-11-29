@@ -134,6 +134,33 @@ void main() {
     });
   });
 
+  test('atualizarPerfil com removerEndereco envia endereco null', () async {
+    http.Request? enviada;
+    await repositorio(
+      http.Response('{}', 200),
+      (request) => enviada = request,
+    ).atualizarPerfil(telefone: '45988887777', removerEndereco: true);
+
+    expect(jsonDecode(enviada!.body), {
+      'telefone': '45988887777',
+      'endereco': null,
+    });
+  });
+
+  test('atualizarPerfil com endereco e removerEndereco envia so o objeto', () async {
+    http.Request? enviada;
+    const endereco = {'rua': 'Rua XV de Novembro', 'cep': '80000000'};
+    await repositorio(
+      http.Response('{}', 200),
+      (request) => enviada = request,
+    ).atualizarPerfil(
+      telefone: '45988887777',
+      endereco: endereco,
+    );
+
+    expect(jsonDecode(enviada!.body)['endereco'], endereco);
+  });
+
   test('403 do backend sobe como ApiException com o código', () async {
     await expectLater(
       repositorio(

@@ -17,8 +17,14 @@ class _RepositorioFalso implements AlunoRepository {
 
   _RepositorioFalso({this.cpfJaExiste = false, this.emailJaExiste = false});
 
+  /// O `excetoIdAluno` que o service passou na ultima checagem de CPF.
+  int? cpfChecadoExceto;
+
   @override
-  Future<bool> cpfEmUso(String cpf) async => cpfJaExiste;
+  Future<bool> cpfEmUso(String cpf, {int? excetoIdAluno}) async {
+    cpfChecadoExceto = excetoIdAluno;
+    return cpfJaExiste;
+  }
 
   @override
   Future<bool> emailEmUso(String email, {int? excetoIdAluno}) async {
@@ -88,10 +94,15 @@ class _RepositorioFalso implements AlunoRepository {
   Future<List<AlunoData>> buscarAlunos({
     required int limit,
     required int offset,
-  }) async => existentes.values.skip(offset).take(limit).toList();
+    bool? ativo,
+  }) async => _filtrados(ativo).skip(offset).take(limit).toList();
 
   @override
-  Future<int> countAlunos() async => existentes.length;
+  Future<int> countAlunos({bool? ativo}) async => _filtrados(ativo).length;
+
+  List<AlunoData> _filtrados(bool? ativo) => existentes.values
+      .where((a) => ativo == null || a.status == ativo)
+      .toList();
 
   /// O `excetoIdAluno` que o service passou na ultima checagem de e-mail.
   int? emailChecadoExceto;
@@ -102,9 +113,16 @@ class _RepositorioFalso implements AlunoRepository {
   /// O endereco que o service passou para `atualizar`.
   EnderecoDto? enderecoRecebido;
 
+  /// Pedido de remocao do endereco que o service passou para `atualizar`.
+  bool? removerEnderecoRecebido;
+
   /// Saude que o service passou para `atualizar`; nulo = nao veio.
   String? restricaoRecebida;
   String? observacaoRecebida;
+
+  /// CPF e nascimento que o service passou para `atualizar`.
+  String? cpfRecebido;
+  DateTime? nascimentoRecebido;
 
   @override
   Future<AlunoData?> atualizar(
@@ -112,12 +130,18 @@ class _RepositorioFalso implements AlunoRepository {
     String? nome,
     String? telefone,
     String? email,
+    String? cpf,
+    DateTime? dataNascimento,
     EnderecoDto? endereco,
+    bool removerEndereco = false,
     String? restricaoMedica,
     String? observacaoSaude,
   }) async {
     atualizacaoRecebida = {'nome': nome, 'telefone': telefone, 'email': email};
+    cpfRecebido = cpf;
+    nascimentoRecebido = dataNascimento;
     enderecoRecebido = endereco;
+    removerEnderecoRecebido = removerEndereco;
     restricaoRecebida = restricaoMedica;
     observacaoRecebida = observacaoSaude;
     final atual = existentes[idAluno];
@@ -139,6 +163,18 @@ class _RepositorioFalso implements AlunoRepository {
 
   @override
   Future<bool> excluir(int idAluno) async => existentes.remove(idAluno) != null;
+
+  /// O hash que o service passou para `atualizarSenha`, ou nulo.
+  String? senhaHashRecebida;
+
+  @override
+  Future<bool> atualizarSenha(int idAluno, {required String senhaHash}) async {
+    senhaHashRecebida = senhaHash;
+    final atual = existentes[idAluno];
+    if (atual == null) return false;
+    existentes[idAluno] = atual.copyWith(senhaHash: senhaHash);
+    return true;
+  }
 }
 
 AlunoData _alunoExistente(int idAluno) => AlunoData(
@@ -160,7 +196,7 @@ class _ContaConsultas extends _RepositorioFalso {
   _ContaConsultas(this.aoConsultar);
 
   @override
-  Future<bool> cpfEmUso(String cpf) async {
+  Future<bool> cpfEmUso(String cpf, {int? excetoIdAluno}) async {
     aoConsultar();
     return false;
   }
@@ -543,6 +579,25 @@ void main() {
       expect(pagina.itens, isEmpty);
       expect(pagina.total, 1);
     });
+
+    test('filtro de situacao vale para itens e total', () async {
+      final repo = _RepositorioFalso();
+      for (var id = 1; id <= 4; id++) {
+        repo.existentes[id] = id.isEven
+            ? _alunoExistente(id).copyWith(status: false)
+            : _alunoExistente(id);
+      }
+
+      final pagina = await AlunoService(repo, hash: _hashFalso).buscarAlunos(
+        identidade: identidadeAdmin,
+        limit: 1,
+        offset: 1,
+        ativo: true,
+      );
+
+      expect(pagina.itens.map((a) => a.idAluno), [3]);
+      expect(pagina.total, 2);
+    });
   });
 
   group('AlunoService.buscarAlunoPorId', () {
@@ -751,6 +806,56 @@ void main() {
     }
   });
 
+  group('AlunoService.atualizar — remocao do endereco', () {
+    const dono = Identidade(id: 7, papel: Papel.aluno);
+
+    test('admin com removerEndereco chega ao repository', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).atualizar(7, identidade: identidadeAdmin, removerEndereco: true);
+
+      expect(repo.removerEnderecoRecebido, isTrue);
+      expect(repo.enderecoRecebido, isNull);
+    });
+
+    test('dono com removerEndereco chega ao repository', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).atualizar(7, identidade: dono, removerEndereco: true);
+
+      expect(repo.removerEnderecoRecebido, isTrue);
+    });
+
+    test('sem removerEndereco o repository recebe false', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).atualizar(7, identidade: dono, telefone: '11911112222');
+
+      expect(repo.removerEnderecoRecebido, isFalse);
+    });
+
+    test('aluno inexistente com removerEndereco -> nao encontrado', () async {
+      final repo = _RepositorioFalso();
+
+      await expectLater(
+        () => AlunoService(
+          repo,
+          hash: _hashFalso,
+        ).atualizar(99, identidade: identidadeAdmin, removerEndereco: true),
+        throwsA(isA<AlunoNotFoundException>()),
+      );
+    });
+  });
+
   group('AlunoService.atualizar — proprio aluno', () {
     const dono = Identidade(id: 7, papel: Papel.aluno);
     final endereco = EnderecoDto(
@@ -798,19 +903,22 @@ void main() {
       expect(repo.enderecoRecebido!.rua, 'Rua das Flores');
     });
 
-    test('dono com saude chega ao repository; vazio segue como vazio', () async {
-      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+    test(
+      'dono com saude chega ao repository; vazio segue como vazio',
+      () async {
+        final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
 
-      await AlunoService(repo, hash: _hashFalso).atualizar(
-        7,
-        identidade: dono,
-        restricaoMedica: 'Hernia de disco',
-        observacaoSaude: '',
-      );
+        await AlunoService(repo, hash: _hashFalso).atualizar(
+          7,
+          identidade: dono,
+          restricaoMedica: 'Hernia de disco',
+          observacaoSaude: '',
+        );
 
-      expect(repo.restricaoRecebida, 'Hernia de disco');
-      expect(repo.observacaoRecebida, '');
-    });
+        expect(repo.restricaoRecebida, 'Hernia de disco');
+        expect(repo.observacaoRecebida, '');
+      },
+    );
 
     test('admin com saude -> AcessoNegado, nada gravado', () async {
       final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
@@ -939,6 +1047,256 @@ void main() {
         ).buscarPerfilProprio(7, identidade: dono),
         throwsA(isA<AlunoNotFoundException>()),
       );
+    });
+  });
+
+  group('AlunoService.atualizar — CPF e nascimento pelo admin', () {
+    test(
+      'CPF mascarado chega so com digitos; unicidade exclui o proprio',
+      () async {
+        final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+        await AlunoService(
+          repo,
+          hash: _hashFalso,
+        ).atualizar(1, identidade: identidadeAdmin, cpf: '111.444.777-35');
+
+        expect(repo.cpfRecebido, outroCpfValido);
+        expect(repo.cpfChecadoExceto, 1);
+      },
+    );
+
+    test('manter o proprio CPF nao e conflito', () async {
+      final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+      await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).atualizar(1, identidade: identidadeAdmin, cpf: cpfValido);
+
+      expect(repo.cpfRecebido, cpfValido);
+    });
+
+    test('CPF com digito errado -> CPF_INVALIDO, sem gravar', () async {
+      final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+      await expectLater(
+        () => AlunoService(
+          repo,
+          hash: _hashFalso,
+        ).atualizar(1, identidade: identidadeAdmin, cpf: '52998224724'),
+        _recusa<AlunoValidationException>(CodigoErro.cpfInvalido, 'cpf'),
+      );
+      expect(repo.atualizacaoRecebida, isNull);
+    });
+
+    test('CPF de outro aluno -> CPF_EM_USO, sem gravar', () async {
+      final repo = _RepositorioFalso(cpfJaExiste: true)
+        ..existentes[1] = _alunoExistente(1);
+
+      await expectLater(
+        () => AlunoService(
+          repo,
+          hash: _hashFalso,
+        ).atualizar(1, identidade: identidadeAdmin, cpf: outroCpfValido),
+        _recusa<AlunoConflictException>(CodigoErro.cpfEmUso, 'cpf'),
+      );
+      expect(repo.atualizacaoRecebida, isNull);
+    });
+
+    test(
+      'formato antes da unicidade: CPF invalido nao consulta o banco',
+      () async {
+        var consultas = 0;
+        final repo = _ContaConsultas(() => consultas++)
+          ..existentes[1] = _alunoExistente(1);
+
+        await expectLater(
+          () => AlunoService(repo, hash: _hashFalso).atualizar(
+            1,
+            identidade: identidadeAdmin,
+            cpf: '00000000000',
+            email: 'novo@exemplo.com',
+          ),
+          _recusa<AlunoValidationException>(CodigoErro.cpfInvalido, 'cpf'),
+        );
+        expect(consultas, 0);
+      },
+    );
+
+    test('nascimento no passado chega ao repository', () async {
+      final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+      await AlunoService(repo, hash: _hashFalso).atualizar(
+        1,
+        identidade: identidadeAdmin,
+        dataNascimento: DateTime(1990, 1, 15),
+      );
+
+      expect(repo.nascimentoRecebido, DateTime(1990, 1, 15));
+    });
+
+    for (final (rotulo, deslocamento) in const [('hoje', 0), ('amanha', 1)]) {
+      test(
+        'nascimento $rotulo -> DATA_NASCIMENTO_INVALIDA, sem gravar',
+        () async {
+          final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+          final agora = DateTime.now();
+          final data = DateTime(
+            agora.year,
+            agora.month,
+            agora.day + deslocamento,
+          );
+
+          await expectLater(
+            () => AlunoService(
+              repo,
+              hash: _hashFalso,
+            ).atualizar(1, identidade: identidadeAdmin, dataNascimento: data),
+            _recusa<AlunoValidationException>(
+              CodigoErro.dataNascimentoInvalida,
+              'data_nascimento',
+            ),
+          );
+          expect(repo.atualizacaoRecebida, isNull);
+        },
+      );
+    }
+
+    test('endereco do admin chega ao repository', () async {
+      final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+      await AlunoService(repo, hash: _hashFalso).atualizar(
+        1,
+        identidade: identidadeAdmin,
+        endereco: const EnderecoDto(
+          rua: 'Rua Nova',
+          numero: '5',
+          bairro: 'Centro',
+          cidade: 'Cascavel',
+          uf: 'PR',
+          cep: '85800000',
+        ),
+      );
+
+      expect(repo.enderecoRecebido?.rua, 'Rua Nova');
+    });
+
+    for (final (rotulo, cpf, nascimento) in [
+      ('CPF', outroCpfValido, null),
+      ('nascimento', null, DateTime(1990, 1, 15)),
+    ]) {
+      test('proprio aluno com $rotulo -> AcessoNegado, nada gravado', () async {
+        final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+        await expectLater(
+          () => AlunoService(repo, hash: _hashFalso).atualizar(
+            7,
+            identidade: const Identidade(id: 7, papel: Papel.aluno),
+            cpf: cpf,
+            dataNascimento: nascimento,
+          ),
+          throwsA(isA<AcessoNegado>()),
+        );
+        expect(repo.atualizacaoRecebida, isNull);
+      });
+    }
+  });
+
+  group('AlunoService.redefinirSenha', () {
+    test('admin grava o hash, nunca a senha em claro', () async {
+      final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+      await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).redefinirSenha(1, identidade: identidadeAdmin, senha: 'Novasenha1#');
+
+      expect(repo.senhaHashRecebida, _hashFalso('Novasenha1#'));
+      expect(repo.senhaHashRecebida, isNot(contains('Novasenha1#')));
+    });
+
+    for (final identidade in const [
+      Identidade(id: 1, papel: Papel.aluno),
+      Identidade(id: 2, papel: Papel.professor),
+    ]) {
+      test('${identidade.papel.name} -> AcessoNegado, nada gravado', () async {
+        final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+        await expectLater(
+          () => AlunoService(
+            repo,
+            hash: _hashFalso,
+          ).redefinirSenha(1, identidade: identidade, senha: 'Novasenha1#'),
+          throwsA(isA<AcessoNegado>()),
+        );
+        expect(repo.senhaHashRecebida, isNull);
+      });
+    }
+
+    test('aluno inexistente -> REGISTRO_NAO_ENCONTRADO', () async {
+      await expectLater(
+        () => AlunoService(
+          _RepositorioFalso(),
+          hash: _hashFalso,
+        ).redefinirSenha(99, identidade: identidadeAdmin, senha: 'Novasenha1#'),
+        throwsA(isA<AlunoNotFoundException>()),
+      );
+    });
+
+    test('id 0 nem chega ao repositorio', () async {
+      final repo = _RepositorioFalso();
+
+      await expectLater(
+        () => AlunoService(
+          repo,
+          hash: _hashFalso,
+        ).redefinirSenha(0, identidade: identidadeAdmin, senha: 'Novasenha1#'),
+        throwsA(isA<AlunoNotFoundException>()),
+      );
+      expect(repo.senhaHashRecebida, isNull);
+    });
+  });
+
+  group('AlunoService.buscarCadastro', () {
+    test('admin recebe o aluno e o endereco ligado a ele', () async {
+      final repo = _RepositorioFalso()
+        ..existentes[7] = _alunoComIdEndereco(7, 3)
+        ..enderecos[3] = _enderecoFalso();
+
+      final cadastro = await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).buscarCadastro(7, identidade: identidadeAdmin);
+
+      expect(cadastro.aluno.idAluno, 7);
+      expect(cadastro.endereco?.idEndereco, 3);
+    });
+
+    test('aluno sem id_endereco: endereco null, sem consultar', () async {
+      final repo = _RepositorioFalso()
+        ..existentes[7] = _alunoComIdEndereco(7, null);
+
+      final cadastro = await AlunoService(
+        repo,
+        hash: _hashFalso,
+      ).buscarCadastro(7, identidade: identidadeAdmin);
+
+      expect(cadastro.endereco, isNull);
+      expect(repo.buscasDeEndereco, 0);
+    });
+
+    test('proprio aluno -> AcessoNegado', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      await expectLater(
+        () => AlunoService(repo, hash: _hashFalso).buscarCadastro(
+          7,
+          identidade: const Identidade(id: 7, papel: Papel.aluno),
+        ),
+        throwsA(isA<AcessoNegado>()),
+      );
+      expect(repo.buscasPorId, 0);
     });
   });
 }

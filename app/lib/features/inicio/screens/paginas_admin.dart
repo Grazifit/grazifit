@@ -18,9 +18,19 @@ final inicioAdminProvider = FutureProvider.autoDispose<InicioAdminData>(
   (ref) => Repositorios.admin.buscarInicio(),
 );
 
-final usuariosAdminProvider = FutureProvider.autoDispose<UsuariosAdminData>(
-  (ref) => Repositorios.admin.buscarUsuarios(),
+/// Filtro e página da aba Pessoas. Mudar qualquer um recarrega a lista.
+final filtroUsuariosAdminProvider = StateProvider.autoDispose<FiltroUsuariosAdmin>(
+  (ref) => FiltroUsuariosAdmin.ativos,
 );
+final paginaUsuariosAdminProvider = StateProvider.autoDispose<int>((ref) => 1);
+
+final usuariosAdminProvider =
+    FutureProvider.autoDispose<UsuariosAdminData>((ref) {
+  final ativos =
+      ref.watch(filtroUsuariosAdminProvider) == FiltroUsuariosAdmin.ativos;
+  final pagina = ref.watch(paginaUsuariosAdminProvider);
+  return Repositorios.admin.buscarUsuarios(pagina: pagina, ativo: ativos);
+});
 
 /// Dia exibido na aba "Aulas" (começa em hoje).
 final diaAulasAdminProvider = StateProvider<DateTime>((ref) {
@@ -89,20 +99,29 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = ref.watch(usuariosAdminProvider);
-    final estado = v.isLoading && !v.hasValue
+    final filtro = ref.watch(filtroUsuariosAdminProvider);
+    final pagina = ref.watch(paginaUsuariosAdminProvider);
+    final estado = v.isLoading
         ? EstadoUsuariosAdmin.carregando
         : v.hasError
             ? (_semRede(v.error)
                 ? EstadoUsuariosAdmin.semConexao
                 : EstadoUsuariosAdmin.erro)
-            : ((v.value?.alunos.isEmpty ?? true) &&
-                    (v.value?.professores.isEmpty ?? true))
-                ? EstadoUsuariosAdmin.vazio
-                : EstadoUsuariosAdmin.dados;
+            // Lista vazia cai em "dados": a tela escolhe a mensagem pelo filtro.
+            : EstadoUsuariosAdmin.dados;
 
     return TelaUsuariosAdmin(
       dados: v.valueOrNull ?? UsuariosAdminData.vazio,
       estado: estado,
+      filtro: filtro,
+      pagina: pagina,
+      // Trocar o filtro volta à página 1.
+      onMudarFiltro: (novo) {
+        ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
+        ref.read(filtroUsuariosAdminProvider.notifier).state = novo;
+      },
+      onMudarPagina: (nova) =>
+          ref.read(paginaUsuariosAdminProvider.notifier).state = nova,
       mostrarNavegacaoInferior: mostrarNavegacaoInferior,
       onNavegar: onNavegar,
       onTentarNovamente: () => ref.invalidate(usuariosAdminProvider),
@@ -113,10 +132,16 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
       ),
       onNovoProfessor: () =>
           _abrirCadastro(context, ref, const CadastroProfessorScreen()),
+      onAbrirAluno: (id) => _abrirCadastro(
+        context,
+        ref,
+        CriarCadastroAlunoScreen(idAluno: id),
+      ),
     );
   }
 
-  /// Abre a tela de cadastro e recarrega a lista ao voltar.
+  /// Abre a tela de cadastro ou edição. Ao voltar, a lista volta à página 1
+  /// e recarrega com o filtro atual.
   Future<void> _abrirCadastro(
     BuildContext context,
     WidgetRef ref,
@@ -125,7 +150,9 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => tela,
     ));
-    if (context.mounted) ref.invalidate(usuariosAdminProvider);
+    if (!context.mounted) return;
+    ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
+    ref.invalidate(usuariosAdminProvider);
   }
 }
 

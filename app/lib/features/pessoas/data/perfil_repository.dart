@@ -14,10 +14,12 @@ abstract class PerfilRepository {
   /// [endereco] (corpo no formato da tabela `endereco`), [restricaoMedica] e
   /// [observacaoSaude]. Campo de saúde vazio limpa o valor salvo. Nome,
   /// e-mail, CPF, nascimento e senha não são enviados. Deve lançar uma
-  /// exceção se não for possível salvar.
+  /// exceção se não for possível salvar. [removerEndereco] manda
+  /// `endereco: null` e apaga o endereço salvo.
   Future<void> atualizarPerfil({
     required String telefone,
     Map<String, dynamic>? endereco,
+    bool removerEndereco = false,
     String? restricaoMedica,
     String? observacaoSaude,
   });

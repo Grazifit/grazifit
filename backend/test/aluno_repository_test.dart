@@ -3,7 +3,7 @@ library;
 
 import 'dart:io';
 
-import 'package:drift/drift.dart' show DriftWrappedException;
+import 'package:drift/drift.dart' show DriftWrappedException, Variable;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_controller.dart'
     show resumoDaFalhaParaLog;
@@ -12,6 +12,7 @@ import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_repository.dart';
+import 'package:grazifit_backend/features/pessoas/endereco/endereco_repository.dart';
 import 'package:test/test.dart';
 
 /// Variavel do `.env` com a URL do banco de teste. Nunca a DATABASE_URL.
@@ -268,6 +269,90 @@ void main() {
 
       expect(pagina, isEmpty);
     });
+
+    test('filtro de situacao: total e paginas so trazem o filtro', () async {
+      Future<int> novoAluno({required bool ativo}) async {
+        contador++;
+        final linha = await repositorio.create(
+          cpf: (90000000000 + contador).toString(),
+          senhaHash: 'hash-de-teste',
+          nome: 'Filtro Situacao',
+          dataNascimento: DateTime(1995, 3, 20),
+          telefone: '11900000000',
+          email: 'situacao$contador@exemplo.test',
+        );
+        if (!ativo) {
+          await repositorio.alterarStatus(linha.idAluno, status: false);
+        }
+        return linha.idAluno;
+      }
+
+      final idsAtivos = <int>{
+        for (var i = 0; i < 3; i++) await novoAluno(ativo: true),
+      };
+      final idsInativos = <int>{
+        for (var i = 0; i < 2; i++) await novoAluno(ativo: false),
+      };
+
+      final (
+        :totalAtivos,
+        :totalInativos,
+        :totalGeral,
+        :ativosPaginados,
+        :inativosPaginados,
+      ) = await numaFotoDoBanco(() async {
+        final totalAtivos = await repositorio.countAlunos(ativo: true);
+        final totalInativos = await repositorio.countAlunos(ativo: false);
+        final totalGeral = await repositorio.countAlunos();
+
+        Future<List<AlunoData>> paginar({
+          required bool ativo,
+          required int total,
+        }) async {
+          final todos = <AlunoData>[];
+          for (var offset = 0; offset < total; offset += 2) {
+            todos.addAll(
+              await repositorio.buscarAlunos(
+                limit: 2,
+                offset: offset,
+                ativo: ativo,
+              ),
+            );
+          }
+          return todos;
+        }
+
+        return (
+          totalAtivos: totalAtivos,
+          totalInativos: totalInativos,
+          totalGeral: totalGeral,
+          ativosPaginados: await paginar(ativo: true, total: totalAtivos),
+          inativosPaginados: await paginar(ativo: false, total: totalInativos),
+        );
+      });
+
+      expect(totalAtivos + totalInativos, totalGeral);
+      expect(ativosPaginados.every((a) => a.status), isTrue);
+      expect(inativosPaginados.every((a) => !a.status), isTrue);
+      expect(
+        ativosPaginados.map((a) => a.idAluno).toSet(),
+        hasLength(totalAtivos),
+        reason: 'repetido ou faltou registro',
+      );
+      expect(
+        inativosPaginados.map((a) => a.idAluno).toSet(),
+        hasLength(totalInativos),
+        reason: 'repetido ou faltou registro',
+      );
+      expect(
+        ativosPaginados.map((a) => a.idAluno).toSet(),
+        containsAll(idsAtivos),
+      );
+      expect(
+        inativosPaginados.map((a) => a.idAluno).toSet(),
+        containsAll(idsInativos),
+      );
+    });
   });
 
   group('endereco na mesma transacao do aluno', () {
@@ -392,47 +477,47 @@ void main() {
       expect(editado.email, aluno.email);
     });
 
-      test('grava restricao_medica e observacao_saude', () async {
-        final aluno = await novoAluno();
+    test('grava restricao_medica e observacao_saude', () async {
+      final aluno = await novoAluno();
 
-        final editado = await repositorio.atualizar(
-          aluno.idAluno,
-          restricaoMedica: 'Asma',
-          observacaoSaude: 'Usar bombinha',
-        );
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        restricaoMedica: 'Asma',
+        observacaoSaude: 'Usar bombinha',
+      );
 
-        expect(editado!.restricaoMedica, 'Asma');
-        expect(editado.observacaoSaude, 'Usar bombinha');
-      });
+      expect(editado!.restricaoMedica, 'Asma');
+      expect(editado.observacaoSaude, 'Usar bombinha');
+    });
 
-      test('campo nulo nao muda o valor ja gravado', () async {
-        final aluno = await novoAluno();
-        await repositorio.atualizar(
-          aluno.idAluno,
-          restricaoMedica: 'Asma',
-          observacaoSaude: 'Bombinha',
-        );
+    test('campo nulo nao muda o valor ja gravado', () async {
+      final aluno = await novoAluno();
+      await repositorio.atualizar(
+        aluno.idAluno,
+        restricaoMedica: 'Asma',
+        observacaoSaude: 'Bombinha',
+      );
 
-        final editado = await repositorio.atualizar(
-          aluno.idAluno,
-          observacaoSaude: 'Nova observacao',
-        );
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        observacaoSaude: 'Nova observacao',
+      );
 
-        expect(editado!.restricaoMedica, 'Asma');
-        expect(editado.observacaoSaude, 'Nova observacao');
-      });
+      expect(editado!.restricaoMedica, 'Asma');
+      expect(editado.observacaoSaude, 'Nova observacao');
+    });
 
-      test('vazio grava NULL', () async {
-        final aluno = await novoAluno();
-        await repositorio.atualizar(aluno.idAluno, restricaoMedica: 'Asma');
+    test('vazio grava NULL', () async {
+      final aluno = await novoAluno();
+      await repositorio.atualizar(aluno.idAluno, restricaoMedica: 'Asma');
 
-        final editado = await repositorio.atualizar(
-          aluno.idAluno,
-          restricaoMedica: '',
-        );
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        restricaoMedica: '',
+      );
 
-        expect(editado!.restricaoMedica, isNull);
-      });
+      expect(editado!.restricaoMedica, isNull);
+    });
     test('atualizar aluno inexistente devolve null', () async {
       expect(await repositorio.atualizar(-1, nome: 'X'), isNull);
     });
@@ -508,6 +593,112 @@ void main() {
           aluno.idAluno,
         ]);
       }
+    });
+  });
+
+  group('remocao do endereco pelo PATCH', () {
+    final marca = 'Rua Remocao ${DateTime.now().microsecondsSinceEpoch}';
+
+    EnderecoDto endereco(String rua) => EnderecoDto(
+      rua: rua,
+      numero: '400',
+      bairro: 'Centro',
+      cidade: 'Cascavel',
+      uf: 'PR',
+      cep: '85800000',
+    );
+
+    Future<List<EnderecoData>> enderecosCom(String rua) =>
+        (db.select(db.endereco)..where((t) => t.rua.equals(rua))).get();
+
+    Future<AlunoData> novoAluno({EnderecoDto? comEndereco}) {
+      contador++;
+      return repositorio.create(
+        cpf: (90000000000 + contador).toString(),
+        senhaHash: 'hash-de-teste',
+        nome: 'Aluno Remocao',
+        dataNascimento: DateTime(1995, 3, 20),
+        telefone: '11900000000',
+        email: 'integracao$contador@exemplo.test',
+        endereco: comEndereco,
+      );
+    }
+
+    tearDownAll(() async {
+      if (!bancoValidado) return;
+      await db.customStatement('DELETE FROM endereco WHERE rua LIKE \$1', [
+        '$marca%',
+      ]);
+    });
+
+    test('remove o vinculo e apaga a linha de endereco; aluno fica', () async {
+      final rua = '$marca admin';
+      final aluno = await novoAluno(comEndereco: endereco(rua));
+
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        removerEndereco: true,
+      );
+
+      expect(editado!.idEndereco, isNull);
+      expect(await enderecosCom(rua), isEmpty);
+      final lido = await repositorio.buscarAlunoPorId(aluno.idAluno);
+      expect(lido, isNotNull, reason: 'o aluno continua gravado');
+      expect(lido!.idEndereco, isNull);
+    });
+
+    test('remocao junto de telefone grava os dois na mesma chamada', () async {
+      final rua = '$marca com telefone';
+      final aluno = await novoAluno(comEndereco: endereco(rua));
+
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        telefone: '11922223333',
+        removerEndereco: true,
+      );
+
+      expect(editado!.telefone, '11922223333');
+      expect(editado.idEndereco, isNull);
+      expect(await enderecosCom(rua), isEmpty);
+    });
+
+    test('sem endereco ligado: remocao devolve o aluno sem erro', () async {
+      final aluno = await novoAluno();
+
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        removerEndereco: true,
+      );
+
+      expect(editado!.idAluno, aluno.idAluno);
+      expect(editado.idEndereco, isNull);
+    });
+
+    test('aluno inexistente com remocao devolve null', () async {
+      expect(await repositorio.atualizar(-1, removerEndereco: true), isNull);
+    });
+
+    test('falha ao apagar o endereco desfaz o vinculo e o telefone', () async {
+      final rua = '$marca falha';
+      final aluno = await novoAluno(comEndereco: endereco(rua));
+      final falhando = AlunoRepository(
+        db,
+        enderecos: _EnderecoQueFalhaAoApagar(db),
+      );
+
+      await expectLater(
+        () => falhando.atualizar(
+          aluno.idAluno,
+          telefone: '11933334444',
+          removerEndereco: true,
+        ),
+        throwsA(predicate((e) => e.toString().contains('falha simulada'))),
+      );
+
+      final lido = await repositorio.buscarAlunoPorId(aluno.idAluno);
+      expect(lido!.idEndereco, aluno.idEndereco, reason: 'vinculo mantido');
+      expect(lido.telefone, aluno.telefone, reason: 'telefone nao trocado');
+      expect(await enderecosCom(rua), hasLength(1));
     });
   });
 
@@ -602,7 +793,11 @@ void main() {
         ),
       );
 
-      expect(await enderecosCom(ruaNova), isEmpty, reason: 'endereco nao trocado');
+      expect(
+        await enderecosCom(ruaNova),
+        isEmpty,
+        reason: 'endereco nao trocado',
+      );
       expect(await enderecosCom(ruaAntiga), hasLength(1));
     });
 
@@ -629,11 +824,227 @@ void main() {
     test('aluno inexistente com endereco devolve null sem gravar', () async {
       final rua = '$marca fantasma';
 
-      expect(
-        await repositorio.atualizar(-1, endereco: endereco(rua)),
-        isNull,
-      );
+      expect(await repositorio.atualizar(-1, endereco: endereco(rua)), isNull);
       expect(await enderecosCom(rua), isEmpty);
     });
   });
+
+  group('edicao pelo admin, senha e exclusao com endereco', () {
+    final marca = 'Rua Admin ${DateTime.now().microsecondsSinceEpoch}';
+
+    EnderecoDto endereco(String rua, {String cep = '85800000'}) => EnderecoDto(
+      rua: rua,
+      numero: '300',
+      bairro: 'Centro',
+      cidade: 'Cascavel',
+      uf: 'PR',
+      cep: cep,
+    );
+
+    Future<List<EnderecoData>> enderecosCom(String rua) =>
+        (db.select(db.endereco)..where((t) => t.rua.equals(rua))).get();
+
+    Future<AlunoData> novoAluno({EnderecoDto? comEndereco}) {
+      contador++;
+      return repositorio.create(
+        cpf: (90000000000 + contador).toString(),
+        senhaHash: 'hash-de-teste',
+        nome: 'Aluno Admin',
+        dataNascimento: DateTime(1995, 3, 20),
+        telefone: '11900000000',
+        email: 'integracao$contador@exemplo.test',
+        endereco: comEndereco,
+      );
+    }
+
+    tearDownAll(() async {
+      if (!bancoValidado) return;
+      await db.customStatement(
+        'DELETE FROM aluno WHERE id_endereco IN '
+        '(SELECT id_endereco FROM endereco WHERE rua LIKE \$1)',
+        ['$marca%'],
+      );
+      await db.customStatement('DELETE FROM endereco WHERE rua LIKE \$1', [
+        '$marca%',
+      ]);
+    });
+
+    test('atualizar grava CPF e data de nascimento', () async {
+      final aluno = await novoAluno();
+      contador++;
+      final cpfNovo = (90000000000 + contador).toString();
+
+      final editado = await repositorio.atualizar(
+        aluno.idAluno,
+        cpf: cpfNovo,
+        dataNascimento: DateTime(1988, 7, 9),
+      );
+
+      final lido = await repositorio.buscarAlunoPorId(aluno.idAluno);
+      expect(editado!.cpf, cpfNovo);
+      expect(lido!.cpf, cpfNovo);
+      final d = lido.dataNascimento;
+      expect([d.year, d.month, d.day], [1988, 7, 9]);
+    });
+
+    test('cpfEmUso ignora o proprio aluno quando pedido', () async {
+      final aluno = await novoAluno();
+
+      expect(await repositorio.cpfEmUso(aluno.cpf), isTrue);
+      expect(
+        await repositorio.cpfEmUso(aluno.cpf, excetoIdAluno: aluno.idAluno),
+        isFalse,
+      );
+    });
+
+    test(
+      'CPF de outro aluno: banco recusa e o endereco nao e trocado',
+      () async {
+        final ruaAntiga = '$marca original';
+        final ruaNova = '$marca rejeitada';
+        final aluno = await novoAluno(comEndereco: endereco(ruaAntiga));
+        final outro = await novoAluno();
+
+        await expectLater(
+          () => repositorio.atualizar(
+            aluno.idAluno,
+            cpf: outro.cpf,
+            endereco: endereco(ruaNova),
+          ),
+          throwsA(
+            isA<pg.ServerException>().having(
+              (e) => traduzirErroBanco(e),
+              'traducao',
+              CodigoErro.cpfEmUso,
+            ),
+          ),
+        );
+
+        expect(await enderecosCom(ruaNova), isEmpty);
+        expect(await enderecosCom(ruaAntiga), hasLength(1));
+        expect(
+          (await repositorio.buscarAlunoPorId(aluno.idAluno))!.cpf,
+          aluno.cpf,
+        );
+      },
+    );
+
+    test('falha no endereco nao grava o aluno', () async {
+      final aluno = await novoAluno();
+      contador++;
+      final cpfNovo = (90000000000 + contador).toString();
+      final rua = '$marca cep ruim';
+
+      // CEP fora do CHECK: o banco recusa o endereco na mesma transacao.
+      await expectLater(
+        () => repositorio.atualizar(
+          aluno.idAluno,
+          cpf: cpfNovo,
+          nome: 'Nome Que Nao Fica',
+          endereco: endereco(rua, cep: '8580000X'),
+        ),
+        throwsA(isA<pg.ServerException>()),
+      );
+
+      final lido = await repositorio.buscarAlunoPorId(aluno.idAluno);
+      expect(lido!.cpf, aluno.cpf);
+      expect(lido.nome, aluno.nome);
+      expect(lido.idEndereco, isNull);
+      expect(await enderecosCom(rua), isEmpty);
+    });
+
+    test('atualizarSenha troca o hash e revoga as sessoes abertas', () async {
+      final aluno = await novoAluno();
+      final jti = DateTime.now().microsecondsSinceEpoch
+          .toRadixString(16)
+          .padLeft(64, 'd');
+      await db.customStatement(
+        'INSERT INTO sessao_auth (jti_hash, papel, id_usuario, expira_em) '
+        "VALUES (\$1, 'aluno', \$2, now() + interval '1 hour')",
+        [jti, aluno.idAluno],
+      );
+
+      try {
+        expect(
+          await repositorio.atualizarSenha(
+            aluno.idAluno,
+            senhaHash: 'hash-novo',
+          ),
+          isTrue,
+        );
+
+        final lido = await repositorio.buscarAlunoPorId(aluno.idAluno);
+        expect(lido!.senhaHash, 'hash-novo');
+        final ativas = await db
+            .customSelect(
+              'SELECT count(*)::int AS total FROM sessao_auth '
+              "WHERE papel = 'aluno' AND id_usuario = \$1 "
+              'AND revogada_em IS NULL',
+              variables: [Variable.withInt(aluno.idAluno)],
+            )
+            .getSingle();
+        expect(ativas.read<int>('total'), 0);
+      } finally {
+        await db.customStatement(
+          'DELETE FROM sessao_auth WHERE jti_hash = \$1',
+          [jti],
+        );
+      }
+    });
+
+    test('atualizarSenha de aluno inexistente devolve false', () async {
+      expect(await repositorio.atualizarSenha(-1, senhaHash: 'x'), isFalse);
+    });
+
+    test('excluir sem historico apaga o aluno e o endereco', () async {
+      final rua = '$marca excluido';
+      final aluno = await novoAluno(comEndereco: endereco(rua));
+      expect(await enderecosCom(rua), hasLength(1));
+
+      expect(await repositorio.excluir(aluno.idAluno), isTrue);
+
+      expect(await repositorio.buscarAlunoPorId(aluno.idAluno), isNull);
+      expect(await enderecosCom(rua), isEmpty, reason: 'endereco orfao');
+    });
+
+    test('excluir com historico nao apaga aluno nem endereco', () async {
+      final rua = '$marca historico';
+      final aluno = await novoAluno(comEndereco: endereco(rua));
+      await db.customStatement(
+        'INSERT INTO avaliacao (id_aluno, peso, altura) VALUES (\$1, 70, 1.75)',
+        [aluno.idAluno],
+      );
+
+      try {
+        await expectLater(
+          () => repositorio.excluir(aluno.idAluno),
+          throwsA(
+            isA<pg.ServerException>().having(
+              (e) => traduzirErroBanco(e),
+              'traducao',
+              CodigoErro.registroEmUso,
+            ),
+          ),
+        );
+        final lido = await repositorio.buscarAlunoPorId(aluno.idAluno);
+        expect(lido, isNotNull);
+        expect(lido!.idEndereco, isNotNull);
+        expect(await enderecosCom(rua), hasLength(1));
+      } finally {
+        await db.customStatement('DELETE FROM avaliacao WHERE id_aluno = \$1', [
+          aluno.idAluno,
+        ]);
+      }
+    });
+  });
+}
+
+/// Finge falha no passo de apagar o endereco, para provar o rollback.
+class _EnderecoQueFalhaAoApagar extends EnderecoRepository {
+  _EnderecoQueFalhaAoApagar(super.db);
+
+  @override
+  Future<void> excluir(int idEndereco) async {
+    throw StateError('falha simulada ao apagar o endereco');
+  }
 }

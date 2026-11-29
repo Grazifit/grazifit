@@ -94,22 +94,57 @@ class _ServicoFalso implements AlunoService {
     return (aluno: aluno, endereco: enderecoDoPerfil);
   }
 
+  /// Quantas vezes o GET do admin pediu o cadastro.
+  int cadastrosLidos = 0;
+
+  @override
+  Future<({AlunoData aluno, EnderecoData? endereco})> buscarCadastro(
+    int idAluno, {
+    required Identidade identidade,
+  }) async {
+    cadastrosLidos++;
+    final aluno = await buscarAlunoPorId(idAluno, identidade: identidade);
+    return (aluno: aluno, endereco: enderecoDoPerfil);
+  }
+
+  /// A senha que o controller entregou, ou nulo se recusou antes.
+  String? senhaRecebida;
+
+  @override
+  Future<void> redefinirSenha(
+    int idAluno, {
+    required Identidade identidade,
+    required String senha,
+  }) async {
+    identidadeRecebida = identidade;
+    senhaRecebida = senha;
+    if (erroDoServico != null) throw erroDoServico!;
+    if (!existentes.containsKey(idAluno)) throw const AlunoNotFoundException();
+  }
+
   /// Quando verdadeiro, a listagem estoura com um erro inesperado.
   bool falhar = false;
 
   /// O que o controller pediu na ultima listagem, ou nulo se recusou antes.
   ({int limit, int offset})? paginaPedida;
 
+  /// Filtro de situacao pedido na ultima listagem (nulo = sem filtro).
+  bool? filtroAtivoPedido;
+
   @override
   Future<({List<AlunoData> itens, int total})> buscarAlunos({
     required Identidade identidade,
     required int limit,
     required int offset,
+    bool? ativo,
   }) async {
     identidadeRecebida = identidade;
     if (falhar) throw StateError('falha simulada');
     paginaPedida = (limit: limit, offset: offset);
-    final todos = existentes.values.toList();
+    filtroAtivoPedido = ativo;
+    final todos = existentes.values
+        .where((a) => ativo == null || a.status == ativo)
+        .toList();
     return (
       itens: todos.skip(offset).take(limit).toList(),
       total: todos.length,
@@ -128,9 +163,16 @@ class _ServicoFalso implements AlunoService {
   /// O endereco que o controller entregou ao `atualizar`.
   EnderecoDto? enderecoAtualizado;
 
+  /// O pedido de remocao do endereco que o controller entregou ao `atualizar`.
+  bool? removerEnderecoRecebido;
+
   /// Saude que o controller entregou ao `atualizar`; nulo = nao veio.
   String? restricaoRecebida;
   String? observacaoRecebida;
+
+  /// CPF e nascimento que o controller entregou ao `atualizar`.
+  String? cpfRecebido;
+  DateTime? nascimentoRecebido;
 
   @override
   Future<AlunoData> atualizar(
@@ -139,13 +181,19 @@ class _ServicoFalso implements AlunoService {
     String? nome,
     String? telefone,
     String? email,
+    String? cpf,
+    DateTime? dataNascimento,
     EnderecoDto? endereco,
+    bool removerEndereco = false,
     String? restricaoMedica,
     String? observacaoSaude,
   }) async {
     identidadeRecebida = identidade;
     atualizacaoRecebida = {'nome': nome, 'telefone': telefone, 'email': email};
+    cpfRecebido = cpf;
+    nascimentoRecebido = dataNascimento;
     enderecoAtualizado = endereco;
+    removerEnderecoRecebido = removerEndereco;
     restricaoRecebida = restricaoMedica;
     observacaoRecebida = observacaoSaude;
     if (erroDoServico != null) throw erroDoServico!;
@@ -282,10 +330,8 @@ Future<Response> _post(AlunoController controller, String corpo) {
   );
 }
 
-String _corpoCom(Map<String, Object?> troca) => jsonEncode({
-  ...jsonDecode(_corpo()) as Map<String, dynamic>,
-  ...troca,
-});
+String _corpoCom(Map<String, Object?> troca) =>
+    jsonEncode({...jsonDecode(_corpo()) as Map<String, dynamic>, ...troca});
 
 Future<Response> _postComo(
   AlunoController controller,
@@ -517,23 +563,26 @@ void main() {
       });
     }
 
-    test('senhas de 8 e 12 caracteres com maiuscula e especial passam', () async {
-      for (final valida in const ['Senha#12', 'Senhaboa12#x']) {
-        final resposta = await _post(
-          controller,
-          jsonEncode({
-            'cpf': cpfValido,
-            'senha': valida,
-            'nome': 'Aluno Teste',
-            'telefone': '11999998888',
-            'email': 'aluno@exemplo.com',
-            'data_nascimento': '1995-03-20',
-          }),
-        );
+    test(
+      'senhas de 8 e 12 caracteres com maiuscula e especial passam',
+      () async {
+        for (final valida in const ['Senha#12', 'Senhaboa12#x']) {
+          final resposta = await _post(
+            controller,
+            jsonEncode({
+              'cpf': cpfValido,
+              'senha': valida,
+              'nome': 'Aluno Teste',
+              'telefone': '11999998888',
+              'email': 'aluno@exemplo.com',
+              'data_nascimento': '1995-03-20',
+            }),
+          );
 
-        expect(resposta.statusCode, 201, reason: valida);
-      }
-    });
+          expect(resposta.statusCode, 201, reason: valida);
+        }
+      },
+    );
   });
 
   group('resposta de sucesso', () {
@@ -615,24 +664,27 @@ void main() {
       ('uf', 'PRR'),
       ('uf', 'XX'),
     ]) {
-      test('$campo "$valor" fora do formato -> 400 CAMPO_INVALIDO endereco.$campo, '
-          'sem chegar ao service', () async {
-        final resposta = await _post(
-          controller,
-          jsonEncode({
-            ...corpoBase(),
-            'endereco': endereco({campo: valor}),
-          }),
-        );
+      test(
+        '$campo "$valor" fora do formato -> 400 CAMPO_INVALIDO endereco.$campo, '
+        'sem chegar ao service',
+        () async {
+          final resposta = await _post(
+            controller,
+            jsonEncode({
+              ...corpoBase(),
+              'endereco': endereco({campo: valor}),
+            }),
+          );
 
-        await _esperaEnvelope(
-          resposta,
-          400,
-          'CAMPO_INVALIDO',
-          campo: 'endereco.$campo',
-        );
-        expect(servico.chamado, isFalse);
-      });
+          await _esperaEnvelope(
+            resposta,
+            400,
+            'CAMPO_INVALIDO',
+            campo: 'endereco.$campo',
+          );
+          expect(servico.chamado, isFalse);
+        },
+      );
     }
 
     test('endereco parcial -> 400 CAMPO_OBRIGATORIO', () async {
@@ -736,7 +788,7 @@ void main() {
   });
 
   group('GET /aluno/<id>', () {
-    test('200 com o aluno, sem campo clinico, hash nem CPF', () async {
+    test('200 com o aluno e o CPF, sem campo clinico nem hash', () async {
       servico.existentes[3] = _alunoExistente(3);
 
       final resposta = await _get(controller, '/aluno/3');
@@ -745,9 +797,9 @@ void main() {
       final corpo =
           jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
       expect(corpo['id_aluno'], 3);
+      expect(corpo['cpf'], cpfValido);
       expect(corpo.containsKey('restricao_medica'), isFalse);
       expect(corpo.containsKey('senha_hash'), isFalse);
-      expect(corpo.containsKey('cpf'), isFalse);
     });
 
     test('404 no envelope com REGISTRO_NAO_ENCONTRADO', () async {
@@ -843,6 +895,79 @@ void main() {
     }
   });
 
+  group('GET /aluno — filtro status', () {
+    Future<Map<String, dynamic>> corpoDe(Response resposta) async =>
+        jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+
+    List<Object?> idsDe(Map<String, dynamic> corpo) => (corpo['itens'] as List)
+        .map((a) => (a as Map<String, dynamic>)['id_aluno'])
+        .toList();
+
+    setUp(() {
+      servico.existentes[1] = _alunoExistente(1);
+      servico.existentes[2] = _alunoExistente(2).copyWith(status: false);
+      servico.existentes[3] = _alunoExistente(3);
+      servico.existentes[4] = _alunoExistente(4).copyWith(status: false);
+      servico.existentes[5] = _alunoExistente(5);
+    });
+
+    test('status=ativo lista so ativos e total conta so ativos', () async {
+      final resposta = await _get(controller, '/aluno?status=ativo');
+
+      expect(resposta.statusCode, 200);
+      expect(servico.filtroAtivoPedido, isTrue);
+      final corpo = await corpoDe(resposta);
+      expect(idsDe(corpo), [1, 3, 5]);
+      expect(corpo['total'], 3);
+    });
+
+    test(
+      'status=inativo lista so inativos e total conta so inativos',
+      () async {
+        final resposta = await _get(controller, '/aluno?status=inativo');
+
+        expect(resposta.statusCode, 200);
+        expect(servico.filtroAtivoPedido, isFalse);
+        final corpo = await corpoDe(resposta);
+        expect(idsDe(corpo), [2, 4]);
+        expect(corpo['total'], 2);
+      },
+    );
+
+    test('sem status nao filtra: todos e total de todos', () async {
+      final resposta = await _get(controller, '/aluno');
+
+      expect(resposta.statusCode, 200);
+      expect(servico.filtroAtivoPedido, isNull);
+      final corpo = await corpoDe(resposta);
+      expect(idsDe(corpo), [1, 2, 3, 4, 5]);
+      expect(corpo['total'], 5);
+    });
+
+    test('paginar com filtro devolve so itens do filtro', () async {
+      final primeira = await corpoDe(
+        await _get(controller, '/aluno?status=ativo&limit=2&offset=0'),
+      );
+      final segunda = await corpoDe(
+        await _get(controller, '/aluno?status=ativo&limit=2&offset=2'),
+      );
+
+      expect(idsDe(primeira), [1, 3]);
+      expect(idsDe(segunda), [5]);
+      expect(segunda['total'], 3);
+      expect(segunda['offset'], 2);
+    });
+
+    for (final valor in const ['todos', 'Ativo', 'true', '', 'ativos']) {
+      test('400 para status=$valor, sem chegar ao service', () async {
+        final resposta = await _get(controller, '/aluno?status=$valor');
+
+        await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'status');
+        expect(servico.paginaPedida, isNull);
+      });
+    }
+  });
+
   group('erro inesperado', () {
     test('500 no envelope com ERRO_INTERNO, sem vazar a excecao', () async {
       servico.falhar = true;
@@ -910,7 +1035,7 @@ void main() {
       });
     });
 
-    for (final chave in const ['cpf', 'senha', 'status']) {
+    for (final chave in const ['senha', 'status', 'id_endereco']) {
       test('recusa "$chave" — nao e editavel por esta rota', () async {
         servico.existentes[1] = _alunoExistente(1);
 
@@ -1012,15 +1137,19 @@ void main() {
   });
 
   group('DELETE /aluno/<id>', () {
-    Future<Response> delete(String id) => _comErrorHandler(controller.router.call)(
-      Request(
-        'DELETE',
-        Uri.parse('http://localhost/aluno/$id'),
-        context: {
-          chaveIdentidadeContexto: const Identidade(id: 1, papel: Papel.admin),
-        },
-      ),
-    );
+    Future<Response> delete(String id) =>
+        _comErrorHandler(controller.router.call)(
+          Request(
+            'DELETE',
+            Uri.parse('http://localhost/aluno/$id'),
+            context: {
+              chaveIdentidadeContexto: const Identidade(
+                id: 1,
+                papel: Papel.admin,
+              ),
+            },
+          ),
+        );
 
     test('204 e o aluno sai', () async {
       servico.existentes[1] = _alunoExistente(1);
@@ -1169,24 +1298,36 @@ void main() {
           _corpoCom({'telefone': telefone}),
         );
 
-        await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'telefone');
+        await _esperaEnvelope(
+          resposta,
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'telefone',
+        );
         expect(servico.chamado, isFalse);
       });
 
       test('PATCH recusa "$telefone" -> CAMPO_INVALIDO telefone', () async {
         servico.existentes[1] = _alunoExistente(1);
-        final resposta = await _patchAluno(
-          controller,
-          '/aluno/1',
-          {'telefone': telefone},
-        );
+        final resposta = await _patchAluno(controller, '/aluno/1', {
+          'telefone': telefone,
+        });
 
-        await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'telefone');
+        await _esperaEnvelope(
+          resposta,
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'telefone',
+        );
         expect(servico.atualizacaoRecebida, isNull);
       });
     }
 
-    for (final telefone in const ['(11) 99999-8888', '11999998888', '1133334444']) {
+    for (final telefone in const [
+      '(11) 99999-8888',
+      '11999998888',
+      '1133334444',
+    ]) {
       test('POST aceita "$telefone"', () async {
         final resposta = await _post(
           controller,
@@ -1229,16 +1370,19 @@ void main() {
       ('aluno', Papel.aluno),
       ('professor', Papel.professor),
     ]) {
-      test('POST de $nome com corpo invalido -> 403, sem validar o corpo', () async {
-        final resposta = await _postComo(
-          controller,
-          '{}',
-          Identidade(id: 7, papel: papel),
-        );
+      test(
+        'POST de $nome com corpo invalido -> 403, sem validar o corpo',
+        () async {
+          final resposta = await _postComo(
+            controller,
+            '{}',
+            Identidade(id: 7, papel: papel),
+          );
 
-        await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
-        expect(servico.chamado, isFalse);
-      });
+          await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
+          expect(servico.chamado, isFalse);
+        },
+      );
 
       test('POST de $nome com JSON invalido -> 403', () async {
         final resposta = await _postComo(
@@ -1252,12 +1396,9 @@ void main() {
 
       test('PATCH status de $nome com corpo invalido -> 403', () async {
         servico.existentes[1] = _alunoExistente(1);
-        final resposta = await _patchAluno(
-          controller,
-          '/aluno/1/status',
-          {'status': 'sim'},
-          identidade: Identidade(id: 7, papel: papel),
-        );
+        final resposta = await _patchAluno(controller, '/aluno/1/status', {
+          'status': 'sim',
+        }, identidade: Identidade(id: 7, papel: papel));
 
         await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
         expect(servico.statusRecebido, isNull);
@@ -1267,12 +1408,9 @@ void main() {
     test('PATCH de aluno que nao e o dono com corpo invalido -> 403', () async {
       servico.existentes[1] = _alunoExistente(1);
 
-      final resposta = await _patchAluno(
-        controller,
-        '/aluno/1',
-        {'cpf': 'x'},
-        identidade: const Identidade(id: 7, papel: Papel.aluno),
-      );
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'cpf': 'x',
+      }, identidade: const Identidade(id: 7, papel: Papel.aluno));
 
       await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
       expect(servico.atualizacaoRecebida, isNull);
@@ -1281,12 +1419,9 @@ void main() {
     test('PATCH do proprio aluno com campo da academia -> 403', () async {
       servico.existentes[1] = _alunoExistente(1);
 
-      final resposta = await _patchAluno(
-        controller,
-        '/aluno/1',
-        {'cpf': 'x'},
-        identidade: const Identidade(id: 1, papel: Papel.aluno),
-      );
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'cpf': 'x',
+      }, identidade: const Identidade(id: 1, papel: Papel.aluno));
 
       await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
       expect(servico.atualizacaoRecebida, isNull);
@@ -1295,20 +1430,19 @@ void main() {
     test('PATCH de admin com corpo invalido -> 400', () async {
       servico.existentes[1] = _alunoExistente(1);
 
-      final resposta = await _patchAluno(controller, '/aluno/1', {'cpf': 'x'});
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'senha': 'x',
+      });
 
-      await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'cpf');
+      await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'senha');
     });
 
     test('PATCH do proprio aluno com telefone valido -> 200', () async {
       servico.existentes[1] = _alunoExistente(1);
 
-      final resposta = await _patchAluno(
-        controller,
-        '/aluno/1',
-        {'telefone': '11911112222'},
-        identidade: const Identidade(id: 1, papel: Papel.aluno),
-      );
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'telefone': '11911112222',
+      }, identidade: const Identidade(id: 1, papel: Papel.aluno));
 
       expect(resposta.statusCode, 200);
       expect(servico.atualizacaoRecebida, {
@@ -1337,18 +1471,21 @@ void main() {
       ('professor', Identidade(id: 7, papel: Papel.professor)),
     ]) {
       for (final (corpo, _, _) in invalidos) {
-        test('$nome com ${jsonEncode(corpo)} -> 403, sem validar o corpo', () async {
-          servico.existentes[1] = _alunoExistente(1);
-          final resposta = await _patchAluno(
-            controller,
-            '/aluno/1',
-            corpo,
-            identidade: identidade,
-          );
+        test(
+          '$nome com ${jsonEncode(corpo)} -> 403, sem validar o corpo',
+          () async {
+            servico.existentes[1] = _alunoExistente(1);
+            final resposta = await _patchAluno(
+              controller,
+              '/aluno/1',
+              corpo,
+              identidade: identidade,
+            );
 
-          await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
-          expect(servico.atualizacaoRecebida, isNull);
-        });
+            await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
+            expect(servico.atualizacaoRecebida, isNull);
+          },
+        );
       }
 
       test('$nome com JSON invalido -> 403', () async {
@@ -1422,12 +1559,8 @@ void main() {
       'cep': '85800000',
     };
 
-    Future<Response> patchDono(Object corpo) => _patchAluno(
-      controller,
-      '/aluno/1',
-      corpo,
-      identidade: dono,
-    );
+    Future<Response> patchDono(Object corpo) =>
+        _patchAluno(controller, '/aluno/1', corpo, identidade: dono);
 
     setUp(() {
       servico.existentes[1] = _alunoExistente(1);
@@ -1487,19 +1620,22 @@ void main() {
       expect(servico.atualizacaoRecebida, isNull);
     });
 
-    test('endereco com CEP mascarado -> 400 endereco.cep, sem service', () async {
-      final resposta = await patchDono({
-        'endereco': {...enderecoValido, 'cep': '85800-000'},
-      });
+    test(
+      'endereco com CEP mascarado -> 400 endereco.cep, sem service',
+      () async {
+        final resposta = await patchDono({
+          'endereco': {...enderecoValido, 'cep': '85800-000'},
+        });
 
-      await _esperaEnvelope(
-        resposta,
-        400,
-        'CAMPO_INVALIDO',
-        campo: 'endereco.cep',
-      );
-      expect(servico.atualizacaoRecebida, isNull);
-    });
+        await _esperaEnvelope(
+          resposta,
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'endereco.cep',
+        );
+        expect(servico.atualizacaoRecebida, isNull);
+      },
+    );
 
     test('endereco sem rua -> 400 CAMPO_OBRIGATORIO endereco.rua', () async {
       final resposta = await patchDono({
@@ -1522,11 +1658,37 @@ void main() {
       expect(servico.atualizacaoRecebida, isNull);
     });
 
-    test('endereco null -> 400 CAMPO_INVALIDO endereco', () async {
+    test('endereco null remove o endereco e responde 200', () async {
       final resposta = await patchDono({'endereco': null});
 
-      await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'endereco');
+      expect(resposta.statusCode, 200);
+      expect(servico.removerEnderecoRecebido, isTrue);
+      expect(servico.enderecoAtualizado, isNull);
+    });
+
+    test('endereco null com telefone: remove e troca o telefone', () async {
+      final resposta = await patchDono({
+        'telefone': '11911112222',
+        'endereco': null,
+      });
+
+      expect(resposta.statusCode, 200);
+      expect(servico.atualizacaoRecebida!['telefone'], '11911112222');
+      expect(servico.removerEnderecoRecebido, isTrue);
+    });
+
+    test('endereco ausente nao pede remocao', () async {
+      await patchDono({'telefone': '11911112222'});
+
+      expect(servico.removerEnderecoRecebido, isFalse);
+    });
+
+    test('endereco null com campo de academia -> 403, nada gravado', () async {
+      final resposta = await patchDono({'nome': 'Outro', 'endereco': null});
+
+      await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
       expect(servico.atualizacaoRecebida, isNull);
+      expect(servico.removerEnderecoRecebido, isNull);
     });
 
     test('id_endereco solto -> 400 CAMPO_INVALIDO id_endereco', () async {
@@ -1541,7 +1703,11 @@ void main() {
       expect(servico.atualizacaoRecebida, isNull);
     });
 
-    for (final telefone in const ['   ', '119999988', '111111111111111111111']) {
+    for (final telefone in const [
+      '   ',
+      '119999988',
+      '111111111111111111111',
+    ]) {
       test('telefone "$telefone" -> 400 CAMPO_INVALIDO telefone', () async {
         final resposta = await patchDono({'telefone': telefone});
 
@@ -1555,25 +1721,21 @@ void main() {
       });
     }
 
-    test('admin nao grava endereco por esta rota -> 400 endereco', () async {
+    test('admin grava endereco por esta rota -> 200', () async {
       final resposta = await _patchAluno(controller, '/aluno/1', {
         'endereco': enderecoValido,
       });
 
-      await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'endereco');
-      expect(servico.atualizacaoRecebida, isNull);
+      expect(resposta.statusCode, 200);
+      expect(servico.enderecoAtualizado?.cep, '85800000');
     });
   });
 
   group('PATCH do proprio aluno: saude', () {
     const dono = Identidade(id: 1, papel: Papel.aluno);
 
-    Future<Response> patchDono(Object corpo) => _patchAluno(
-      controller,
-      '/aluno/1',
-      corpo,
-      identidade: dono,
-    );
+    Future<Response> patchDono(Object corpo) =>
+        _patchAluno(controller, '/aluno/1', corpo, identidade: dono);
 
     String? saudeRecebida(String chave) => chave == 'restricao_medica'
         ? servico.restricaoRecebida
@@ -1655,7 +1817,11 @@ void main() {
       });
 
       test('$chave que nao e texto -> 400 CAMPO_INVALIDO', () async {
-        for (final valor in [3, true, ['x']]) {
+        for (final valor in [
+          3,
+          true,
+          ['x'],
+        ]) {
           final resposta = await patchDono({chave: valor});
 
           await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: chave);
@@ -1676,12 +1842,9 @@ void main() {
     });
 
     test('aluno de outro id com saude -> 403, nada gravado', () async {
-      final resposta = await _patchAluno(
-        controller,
-        '/aluno/1',
-        {'observacao_saude': 'Asma'},
-        identidade: const Identidade(id: 7, papel: Papel.aluno),
-      );
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'observacao_saude': 'Asma',
+      }, identidade: const Identidade(id: 7, papel: Papel.aluno));
 
       await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
       expect(servico.observacaoRecebida, isNull);
@@ -1762,29 +1925,439 @@ void main() {
       expect(corpo['endereco'], isNull);
     });
 
-    test('admin nao recebe endereco, mesmo com aluno que tem', () async {
+    test('dono nao usa a leitura do admin', () async {
+      servico.existentes[1] = _alunoExistente(1);
+
+      await _get(
+        controller,
+        '/aluno/1',
+        identidade: const Identidade(id: 1, papel: Papel.aluno),
+      );
+
+      expect(servico.cadastrosLidos, 0);
+    });
+  });
+
+  group('GET /aluno/<id> do admin', () {
+    Future<Map<String, dynamic>> corpoDe(Response resposta) async =>
+        jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+
+    test('recebe CPF, nascimento e endereco, sem saude nem hash', () async {
       servico.existentes[1] = _alunoExistente(1, idEndereco: 3);
       servico.enderecoDoPerfil = _enderecoFalso();
 
       final resposta = await _get(controller, '/aluno/1');
 
       expect(resposta.statusCode, 200);
-      final corpo =
-          jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
-      expect(corpo.containsKey('endereco'), isFalse);
-    });
-
-    test('admin continua sem CPF nem saude', () async {
-      servico.existentes[1] = _alunoExistente(1);
-
-      final resposta = await _get(controller, '/aluno/1');
-
-      final corpo =
-          jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
-      expect(corpo.containsKey('cpf'), isFalse);
-      expect(corpo.containsKey('data_nascimento'), isFalse);
+      final corpo = await corpoDe(resposta);
+      expect(corpo['cpf'], cpfValido);
+      expect(corpo['data_nascimento'], '1995-03-20');
+      expect(corpo['endereco'], {
+        'rua': 'Rua das Flores',
+        'numero': '10',
+        'bairro': 'Centro',
+        'cidade': 'Cascavel',
+        'uf': 'PR',
+        'cep': '85800000',
+        'pais': 'Brasil',
+      });
       expect(corpo.containsKey('restricao_medica'), isFalse);
       expect(corpo.containsKey('observacao_saude'), isFalse);
+      expect(corpo.containsKey('senha_hash'), isFalse);
+      expect(servico.cadastrosLidos, 1);
+    });
+
+    test('aluno sem endereco: endereco null', () async {
+      servico.existentes[1] = _alunoExistente(1);
+
+      final corpo = await corpoDe(await _get(controller, '/aluno/1'));
+
+      expect(corpo.containsKey('endereco'), isTrue);
+      expect(corpo['endereco'], isNull);
+    });
+
+    test('a listagem continua sem CPF, nascimento nem endereco', () async {
+      servico.existentes[1] = _alunoExistente(1, idEndereco: 3);
+
+      final corpo = await corpoDe(await _get(controller, '/aluno'));
+
+      final aluno = (corpo['itens'] as List).single as Map<String, dynamic>;
+      expect(aluno.containsKey('cpf'), isFalse);
+      expect(aluno.containsKey('data_nascimento'), isFalse);
+      expect(aluno.containsKey('endereco'), isFalse);
+    });
+  });
+
+  group('PATCH /aluno/<id> do admin: CPF, nascimento e endereco', () {
+    const enderecoValido = {
+      'rua': 'Rua das Flores',
+      'numero': '10',
+      'bairro': 'Centro',
+      'cidade': 'Cascavel',
+      'uf': 'PR',
+      'cep': '85800000',
+    };
+
+    setUp(() {
+      servico.existentes[1] = _alunoExistente(1);
+    });
+
+    test('CPF chega ao service e responde 200', () async {
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'cpf': '111.444.777-35',
+      });
+
+      expect(resposta.statusCode, 200);
+      expect(servico.cpfRecebido, '111.444.777-35');
+    });
+
+    test('todos os campos do admin juntos chegam ao service', () async {
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'nome': 'Novo Nome',
+        'email': 'novo@exemplo.com',
+        'telefone': '11911112222',
+        'cpf': '11144477735',
+        'data_nascimento': '1990-01-15',
+        'endereco': enderecoValido,
+      });
+
+      expect(resposta.statusCode, 200);
+      expect(servico.atualizacaoRecebida, {
+        'nome': 'Novo Nome',
+        'telefone': '11911112222',
+        'email': 'novo@exemplo.com',
+      });
+      expect(servico.cpfRecebido, '11144477735');
+      expect(servico.nascimentoRecebido, DateTime(1990, 1, 15));
+      expect(servico.enderecoAtualizado?.rua, 'Rua das Flores');
+    });
+
+    test('campo ausente chega nulo ao service', () async {
+      await _patchAluno(controller, '/aluno/1', {'nome': 'So Nome'});
+
+      expect(servico.cpfRecebido, isNull);
+      expect(servico.nascimentoRecebido, isNull);
+      expect(servico.enderecoAtualizado, isNull);
+    });
+
+    for (final bruta in const ['20/03/1995', '1995-02-30', '1899-12-31', '']) {
+      test(
+        'data_nascimento "$bruta" -> 400 CAMPO_INVALIDO, sem service',
+        () async {
+          final resposta = await _patchAluno(controller, '/aluno/1', {
+            'data_nascimento': bruta,
+          });
+
+          await _esperaEnvelope(
+            resposta,
+            400,
+            'CAMPO_INVALIDO',
+            campo: 'data_nascimento',
+          );
+          expect(servico.atualizacaoRecebida, isNull);
+        },
+      );
+    }
+
+    for (final valor in const [null, '', '   ', 123]) {
+      test('cpf = ${jsonEncode(valor)} -> 400 CAMPO_INVALIDO cpf', () async {
+        final resposta = await _patchAluno(controller, '/aluno/1', {
+          'cpf': valor,
+        });
+
+        await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'cpf');
+        expect(servico.atualizacaoRecebida, isNull);
+      });
+    }
+
+    test('endereco null remove o endereco e responde 200', () async {
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'endereco': null,
+      });
+
+      expect(resposta.statusCode, 200);
+      expect(servico.removerEnderecoRecebido, isTrue);
+      expect(servico.enderecoAtualizado, isNull);
+    });
+
+    test('endereco null com nome e cpf: campos e remocao chegam juntos', () async {
+      final resposta = await _patchAluno(controller, '/aluno/1', {
+        'nome': 'Novo Nome',
+        'cpf': '11144477735',
+        'endereco': null,
+      });
+
+      expect(resposta.statusCode, 200);
+      expect(servico.atualizacaoRecebida!['nome'], 'Novo Nome');
+      expect(servico.cpfRecebido, '11144477735');
+      expect(servico.removerEnderecoRecebido, isTrue);
+    });
+
+    test(
+      'endereco invalido -> 400 endereco.cep, nada vai ao service',
+      () async {
+        final resposta = await _patchAluno(controller, '/aluno/1', {
+          'cpf': '11144477735',
+          'endereco': {...enderecoValido, 'cep': '85800-000'},
+        });
+
+        await _esperaEnvelope(
+          resposta,
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'endereco.cep',
+        );
+        expect(servico.atualizacaoRecebida, isNull);
+        expect(servico.cpfRecebido, isNull);
+      },
+    );
+
+    final regras =
+        <(String, Map<String, Object>, AlunoException, int, String, String)>[
+          (
+            'CPF invalido',
+            {'cpf': '11111111111'},
+            const AlunoValidationException(
+              CodigoErro.cpfInvalido,
+              campo: 'cpf',
+            ),
+            400,
+            'CPF_INVALIDO',
+            'cpf',
+          ),
+          (
+            'CPF de outro aluno',
+            {'cpf': '11144477735'},
+            const AlunoConflictException(CodigoErro.cpfEmUso, campo: 'cpf'),
+            409,
+            'CPF_EM_USO',
+            'cpf',
+          ),
+          (
+            'e-mail de outra conta',
+            {'email': 'outro@exemplo.com'},
+            const AlunoConflictException(CodigoErro.emailEmUso, campo: 'email'),
+            409,
+            'EMAIL_EM_USO',
+            'email',
+          ),
+          (
+            'nascimento hoje ou futuro',
+            {'data_nascimento': '2999-01-01'},
+            const AlunoValidationException(
+              CodigoErro.dataNascimentoInvalida,
+              campo: 'data_nascimento',
+            ),
+            400,
+            'DATA_NASCIMENTO_INVALIDA',
+            'data_nascimento',
+          ),
+        ];
+
+    for (final (nome, corpo, erro, status, codigo, campo) in regras) {
+      test('$nome -> $status $codigo', () async {
+        servico.erroDoServico = erro;
+
+        final resposta = await _patchAluno(controller, '/aluno/1', corpo);
+
+        await _esperaEnvelope(resposta, status, codigo, campo: campo);
+      });
+    }
+
+    for (final chave in const ['restricao_medica', 'observacao_saude']) {
+      test('admin com $chave junto de CPF -> 403, nada gravado', () async {
+        final resposta = await _patchAluno(controller, '/aluno/1', {
+          'cpf': '11144477735',
+          chave: 'Asma',
+        });
+
+        await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
+        expect(servico.atualizacaoRecebida, isNull);
+        expect(servico.cpfRecebido, isNull);
+      });
+    }
+
+    for (final corpo in const [
+      {'cpf': '11144477735'},
+      {'data_nascimento': '1990-01-15'},
+      {'telefone': '11911112222', 'cpf': '11144477735'},
+    ]) {
+      test(
+        'proprio aluno com ${jsonEncode(corpo)} -> 403, nada gravado',
+        () async {
+          final resposta = await _patchAluno(
+            controller,
+            '/aluno/1',
+            corpo,
+            identidade: const Identidade(id: 1, papel: Papel.aluno),
+          );
+
+          await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
+          expect(servico.atualizacaoRecebida, isNull);
+        },
+      );
+    }
+  });
+
+  group('PATCH /aluno/<id>/senha', () {
+    const senhaValida = 'Novasenha1#';
+
+    Future<Response> patchSenha(
+      String id,
+      Object corpo, {
+      Identidade identidade = const Identidade(id: 1, papel: Papel.admin),
+    }) => _comErrorHandler(controller.router.call)(
+      Request(
+        'PATCH',
+        Uri.parse('http://localhost/aluno/$id/senha'),
+        body: corpo is String ? corpo : jsonEncode(corpo),
+        headers: {'Content-Type': 'application/json'},
+        context: {chaveIdentidadeContexto: identidade},
+      ),
+    );
+
+    setUp(() {
+      servico.existentes[1] = _alunoExistente(1);
+    });
+
+    test('admin redefine: 204 sem corpo e a senha chega ao service', () async {
+      final log = <String>[];
+      final resposta = await runZoned(
+        () => patchSenha('1', {'senha': senhaValida}),
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, linha) => log.add(linha),
+        ),
+      );
+
+      expect(resposta.statusCode, 204);
+      expect(await resposta.readAsString(), isEmpty);
+      expect(servico.senhaRecebida, senhaValida);
+      expect(log.join('\n'), isNot(contains(senhaValida)));
+    });
+
+    for (final (nome, identidade) in const [
+      ('proprio aluno', Identidade(id: 1, papel: Papel.aluno)),
+      ('outro aluno', Identidade(id: 7, papel: Papel.aluno)),
+      ('professor', Identidade(id: 7, papel: Papel.professor)),
+    ]) {
+      test('$nome -> 403, sem chegar ao service', () async {
+        final resposta = await patchSenha('1', {
+          'senha': senhaValida,
+        }, identidade: identidade);
+
+        await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
+        expect(servico.senhaRecebida, isNull);
+      });
+
+      test('$nome com corpo invalido -> 403, sem validar o corpo', () async {
+        final resposta = await patchSenha(
+          '1',
+          'nao e json',
+          identidade: identidade,
+        );
+
+        await _esperaEnvelope(resposta, 403, 'ACESSO_NEGADO');
+      });
+    }
+
+    for (final (rotulo, senha) in const [
+      ('7 caracteres', 'Abcde1#'),
+      ('13 caracteres', 'Abcdefghij1#x'),
+      ('sem maiuscula', 'senhaboa1#'),
+      ('sem especial', 'Senhaboa1'),
+    ]) {
+      test('senha com $rotulo -> 400 CAMPO_INVALIDO senha', () async {
+        final resposta = await patchSenha('1', {'senha': senha});
+
+        final texto = await resposta.readAsString();
+        expect(resposta.statusCode, 400);
+        final corpo = jsonDecode(texto) as Map<String, dynamic>;
+        expect(corpo['codigo'], 'CAMPO_INVALIDO');
+        expect(corpo['campo'], 'senha');
+        expect(texto, isNot(contains(senha)), reason: 'senha sem eco');
+        expect(servico.senhaRecebida, isNull);
+      });
+    }
+
+    for (final (rotulo, senha) in const [
+      ('8 caracteres', 'Abcdef1#'),
+      ('12 caracteres', 'Abcdefghi1#x'),
+    ]) {
+      test('senha com $rotulo passa', () async {
+        final resposta = await patchSenha('1', {'senha': senha});
+
+        expect(resposta.statusCode, 204);
+        expect(servico.senhaRecebida, senha);
+      });
+    }
+
+    for (final corpo in const [
+      <String, Object?>{},
+      {'senha': null},
+      {'senha': ''},
+      {'senha': 12345678},
+    ]) {
+      test('${jsonEncode(corpo)} -> 400 CAMPO_OBRIGATORIO senha', () async {
+        final resposta = await patchSenha('1', corpo);
+
+        await _esperaEnvelope(
+          resposta,
+          400,
+          'CAMPO_OBRIGATORIO',
+          campo: 'senha',
+        );
+        expect(servico.senhaRecebida, isNull);
+      });
+    }
+
+    test('chave alem de senha -> 400 CAMPO_INVALIDO', () async {
+      final resposta = await patchSenha('1', {
+        'senha': senhaValida,
+        'confirmacao': senhaValida,
+      });
+
+      await _esperaEnvelope(
+        resposta,
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'confirmacao',
+      );
+      expect(servico.senhaRecebida, isNull);
+    });
+
+    test('JSON invalido -> 400 JSON_INVALIDO', () async {
+      final resposta = await patchSenha('1', 'nao e json');
+
+      await _esperaEnvelope(resposta, 400, 'JSON_INVALIDO');
+    });
+
+    test('aluno inexistente -> 404', () async {
+      final resposta = await patchSenha('99', {'senha': senhaValida});
+
+      await _esperaEnvelope(resposta, 404, 'REGISTRO_NAO_ENCONTRADO');
+    });
+
+    test('id nao inteiro -> 400 CAMPO_INVALIDO id', () async {
+      final resposta = await patchSenha('abc', {'senha': senhaValida});
+
+      await _esperaEnvelope(resposta, 400, 'CAMPO_INVALIDO', campo: 'id');
+    });
+
+    test('erro inesperado -> 500 sem a senha na resposta nem no log', () async {
+      servico.erroDoServico = StateError('falha com $senhaValida');
+
+      final log = <String>[];
+      final resposta = await runZoned(
+        () => patchSenha('1', {'senha': senhaValida}),
+        zoneSpecification: ZoneSpecification(
+          print: (_, _, _, linha) => log.add(linha),
+        ),
+      );
+
+      final texto = await resposta.readAsString();
+      expect(resposta.statusCode, 500);
+      expect(texto, isNot(contains(senhaValida)));
+      expect(log.join('\n'), isNot(contains(senhaValida)));
     });
   });
 }

@@ -34,6 +34,7 @@ class AlunoController {
     router.get('/aluno/<id>', _buscarAlunoPorId);
     router.patch('/aluno/<id>', _atualizarAluno);
     router.patch('/aluno/<id>/status', _alterarStatus);
+    router.patch('/aluno/<id>/senha', _redefinirSenha);
     router.delete('/aluno/<id>', _excluirAluno);
     return router;
   }
@@ -49,8 +50,15 @@ class AlunoController {
   static const int _limitPadrao = 20;
   static const int _limitMaximo = 100;
 
-  /// Admin: nome, telefone e e-mail.
-  static const List<String> _editaveis = ['nome', 'telefone', 'email'];
+  /// Admin: nome, telefone, e-mail, CPF, nascimento e endereco.
+  static const List<String> _editaveis = [
+    'nome',
+    'telefone',
+    'email',
+    'cpf',
+    'data_nascimento',
+    EnderecoDto.chave,
+  ];
 
   /// Proprio aluno: telefone, endereco e saude.
   static const List<String> _editaveisDoAluno = [
@@ -176,11 +184,11 @@ class AlunoController {
         );
         return _json(200, _perfilJson(perfil.aluno, perfil.endereco));
       }
-      final aluno = await _service.buscarAlunoPorId(
+      final cadastro = await _service.buscarCadastro(
         idAluno,
         identidade: identidade,
       );
-      return _json(200, _alunoJson(aluno));
+      return _json(200, _cadastroJson(cadastro.aluno, cadastro.endereco));
     });
   }
 
@@ -202,11 +210,18 @@ class AlunoController {
       return _campoInvalido('offset', 'Deve ser um inteiro >= 0.');
     }
 
+    final status = parametros['status'];
+    if (status != null && status != 'ativo' && status != 'inativo') {
+      return _campoInvalido('status', 'Deve ser ativo ou inativo.');
+    }
+    final ativo = status == null ? null : status == 'ativo';
+
     return _executar(() async {
       final pagina = await _service.buscarAlunos(
         identidade: identidade,
         limit: limit,
         offset: offset,
+        ativo: ativo,
       );
       return _json(
         200,
@@ -220,9 +235,10 @@ class AlunoController {
     });
   }
 
-  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone,
-  /// endereco e saude; campo travado recebe 403 sem gravar. Qualquer outra
-  /// chave e recusada: ignorar faria o cliente achar que mudou.
+  /// Admin edita nome, telefone, e-mail, CPF, nascimento e endereco. O
+  /// proprio aluno edita telefone, endereco e saude; campo travado recebe 403
+  /// sem gravar. Qualquer outra chave e recusada: ignorar faria o cliente
+  /// achar que mudou.
   Future<Response> _atualizarAluno(Request req, String id) {
     final identidade = identidadeDaRequisicao(req);
     if (identidade == null) {
@@ -254,13 +270,20 @@ class AlunoController {
       }
 
       // Endereco invalido sobe ate o errorHandler, antes de qualquer gravacao.
+      // `endereco: null` pede a remocao; ausente nao mexe.
+      final nascimento = _texto(payload['data_nascimento']);
       final aluno = await _service.atualizar(
         idAluno,
         identidade: identidade,
         nome: _texto(payload['nome']),
         telefone: _texto(payload['telefone']),
         email: _texto(payload['email']),
+        cpf: _texto(payload['cpf']),
+        dataNascimento: nascimento == null ? null : _dataCivil(nascimento),
         endereco: EnderecoDto.doCorpo(payload[EnderecoDto.chave]),
+        removerEndereco:
+            payload.containsKey(EnderecoDto.chave) &&
+            payload[EnderecoDto.chave] == null,
         restricaoMedica: _saudeDoCorpo(payload, 'restricao_medica'),
         observacaoSaude: _saudeDoCorpo(payload, 'observacao_saude'),
       );
@@ -299,7 +322,46 @@ class AlunoController {
     });
   }
 
-  /// Exclusao real. Aluno com historico: 409 `REGISTRO_EM_USO`.
+  /// Corpo `{ "senha": "..." }`. Responde 204 sem corpo; a senha nao volta
+  /// nem vai para o log.
+  Future<Response> _redefinirSenha(Request req, String id) {
+    final identidade = identidadeDaRequisicao(req);
+    if (identidade == null) {
+      return Future.value(_envelope(CodigoErro.tokenInvalido));
+    }
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return Future.value(negado);
+    return _comId(id, (idAluno) async {
+      final payload = await _lerObjeto(req);
+      if (payload == null) {
+        return _envelope(CodigoErro.jsonInvalido);
+      }
+
+      final naoAceita = payload.keys
+          .where((chave) => chave != 'senha')
+          .firstOrNull;
+      if (naoAceita != null) {
+        return _campoInvalido(naoAceita, 'Envie apenas senha.');
+      }
+
+      final senha = _texto(payload['senha']);
+      if (senha == null) {
+        return _envelope(CodigoErro.campoObrigatorio, campo: 'senha');
+      }
+      final senhaInvalida = _validarTamanhos(senha: senha);
+      if (senhaInvalida != null) return senhaInvalida;
+
+      await _service.redefinirSenha(
+        idAluno,
+        identidade: identidade,
+        senha: senha,
+      );
+      return Response(204);
+    });
+  }
+
+  /// Exclusao real, com o endereco do aluno. Aluno com historico: 409
+  /// `REGISTRO_EM_USO` e nada e apagado.
   Future<Response> _excluirAluno(Request req, String id) {
     final identidade = identidadeDaRequisicao(req);
     if (identidade == null) {
@@ -335,8 +397,9 @@ class AlunoController {
     }
   }
 
-  /// Proprio aluno: telefone, endereco e saude. Chave fora disso, corpo vazio,
-  /// telefone em branco ou endereco nulo sao recusados; depois, os tamanhos.
+  /// Proprio aluno: telefone, endereco e saude. Chave fora disso, corpo vazio
+  /// ou telefone em branco sao recusados; `endereco: null` remove o endereco.
+  /// Depois, os tamanhos.
   Response? _validarEdicaoDoAluno(Map<String, dynamic> payload) {
     final naoEditavel = payload.keys
         .where((chave) => !_editaveisDoAluno.contains(chave))
@@ -359,10 +422,6 @@ class AlunoController {
     if (payload.containsKey('telefone') &&
         _texto(payload['telefone']) == null) {
       return _campoInvalido('telefone', 'Deve ser um texto nao vazio.');
-    }
-    if (payload.containsKey(EnderecoDto.chave) &&
-        payload[EnderecoDto.chave] == null) {
-      return _campoInvalido(EnderecoDto.chave, 'Deve ser um objeto.');
     }
 
     final saude = _validarSaude(payload);
@@ -394,8 +453,10 @@ class AlunoController {
     return valor is String ? valor.trim() : '';
   }
 
-  /// Usada pelo admin. Chaves fora de [_editaveis], corpo vazio e valor que
-  /// nao e texto preenchido sao recusados; depois, os tamanhos.
+  /// Usada pelo admin. Chaves fora de [_editaveis], corpo vazio, valor de
+  /// texto vazio e data fora de `AAAA-MM-DD` sao recusados; `endereco: null`
+  /// remove o endereco. Depois, os tamanhos. CPF e e-mail sao validados no
+  /// service.
   Response? _validarEdicao(Map<String, dynamic> payload) {
     final naoEditavel = payload.keys
         .where((chave) => !_editaveis.contains(chave))
@@ -417,10 +478,19 @@ class AlunoController {
 
     // `null` ou "" nao apagam um campo NOT NULL.
     final vazio = payload.keys
+        .where((chave) => chave != EnderecoDto.chave)
         .where((chave) => _texto(payload[chave]) == null)
         .firstOrNull;
     if (vazio != null) {
       return _campoInvalido(vazio, 'Deve ser um texto nao vazio.');
+    }
+
+    final nascimento = _texto(payload['data_nascimento']);
+    if (nascimento != null && _dataCivil(nascimento) == null) {
+      return _campoInvalido(
+        'data_nascimento',
+        'Deve ser uma data existente no formato AAAA-MM-DD, a partir de 1900.',
+      );
     }
 
     return _validarTamanhos(
@@ -615,6 +685,19 @@ class AlunoController {
         dataNascimento: _dataIso(aluno.dataNascimento),
         restricaoMedica: aluno.restricaoMedica,
         observacaoSaude: aluno.observacaoSaude,
+        endereco: endereco == null ? null : _enderecoDto(endereco),
+      );
+
+  /// Cadastro lido pelo admin: CPF, nascimento e endereco, sem saude.
+  Map<String, dynamic> _cadastroJson(AlunoData aluno, EnderecoData? endereco) =>
+      alunoCadastroToJson(
+        idAluno: aluno.idAluno,
+        nome: aluno.nome,
+        email: aluno.email,
+        telefone: aluno.telefone,
+        status: aluno.status,
+        cpf: aluno.cpf,
+        dataNascimento: _dataIso(aluno.dataNascimento),
         endereco: endereco == null ? null : _enderecoDto(endereco),
       );
 

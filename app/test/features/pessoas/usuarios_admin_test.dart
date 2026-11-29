@@ -12,6 +12,10 @@ import 'package:shared/dtos/aluno_criacao_dto.dart';
 class _RepositorioFalso implements AlunoRepository {
   @override
   Future<int> criar(AlunoCriacaoDto aluno) async => 99;
+
+  // Métodos da edição não são usados nestes testes.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 const _dados = UsuariosAdminData(

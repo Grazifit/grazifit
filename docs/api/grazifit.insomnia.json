@@ -9,7 +9,7 @@
       "_type": "workspace",
       "parentId": null,
       "name": "GraziFit API",
-      "description": "API do backend GraziFit — export do Insomnia (formato v4). Inclui as rotas de cronogramas do administrador.\n\n## Como usar\n1. No **Base Environment**, preencha `loginEmail` e `loginSenha` (vazias de propósito) e os dados de criação em branco: `adminCpf`/`adminEmail`/`adminSenha`, `professorCpf`/`professorEmail`/`professorSenha`, `alunoCpf`/`alunoEmail`/`alunoSenha`. Não versione esses valores. Ajuste `baseUrl` se preciso.\n2. Rode **Auth › Login**. A variável `token` lê `access_token` da última resposta do login; todas as rotas usam `Authorization: Bearer {{ _.token }}` herdado da coleção, exceto Login e Health (sem autenticação).\n3. Os ids são lidos da resposta da requisição de criação correspondente (tag de resposta do Insomnia): `idAdmin` ← *Criar admin*, `idProfessor` ← *Criar professor*, `idAluno` ← *Criar aluno*, `idAula` ← *Criar aula*, `idAgendamento` ← *Reservar vaga*. Se a tag não atualizar no seu Insomnia, copie o campo `id_*` da resposta e cole na variável.\n\n## Papéis e troca de token\nHá um único `token`. Admin cria professor, aluno e aula. Reservar vaga, listar e cancelar agendamento exigem token de **aluno**; para avaliações use o aluno dono (ou admin). Troque `loginEmail`/`loginSenha` e rode o Login de novo ao mudar de papel. Registrar chamada exige token do professor da aula ou de admin e aula já iniciada.\n\n## Ordem sugerida\nInfra › Auth (admin) › Professor › Aluno (deixe *Excluir* por último) › Aulas (criar, ler, editar) › login do aluno › Agendamentos (*Reservar vaga*) › Avaliações › login do professor/admin › Aulas (*Listar agendados*, *Registrar chamada*, *Cancelar aula*) › *Cancelar agendamento* › exclusões.\n\n## Convenções\n- `data` em `AAAA-MM-DD`; horas em `HH:MM`; instantes em UTC ISO-8601. Aulas só no ano corrente ou no seguinte (`aulaData`).\n- Envelope de erro: `{ \"codigo\": \"...\", \"mensagem\": \"...\", \"campo\"?: \"...\" }`. Em `/admin` e em parte de `/professor` os erros de forma vêm como `{ \"erro\": \"...\" }`.\n- Cada requisição descreve o que faz, por que existe, quem pode executar, corpo/parâmetros, sucesso e a tabela de erros.",
+      "description": "API do backend GraziFit — export do Insomnia (formato v4). Inclui as rotas de cronogramas do administrador.\n\n## Como usar\n1. No **Base Environment**, preencha `loginEmail` e `loginSenha` (vazias de propósito) e os dados de criação em branco: `adminCpf`/`adminEmail`/`adminSenha`, `professorCpf`/`professorEmail`/`professorSenha`, `alunoCpf`/`alunoEmail`/`alunoSenha` e `alunoNovaSenha` (usada em *Redefinir senha do aluno*). Não versione esses valores. Ajuste `baseUrl` se preciso.\n2. Rode **Auth › Login**. A variável `token` lê `access_token` da última resposta do login; todas as rotas usam `Authorization: Bearer {{ _.token }}` herdado da coleção, exceto Login e Health (sem autenticação).\n3. Os ids são lidos da resposta da requisição de criação correspondente (tag de resposta do Insomnia): `idAdmin` ← *Criar admin*, `idProfessor` ← *Criar professor*, `idAluno` ← *Criar aluno*, `idAula` ← *Criar aula*, `idAgendamento` ← *Reservar vaga*. Se a tag não atualizar no seu Insomnia, copie o campo `id_*` da resposta e cole na variável.\n\n## Papéis e troca de token\nHá um único `token`. Admin cria professor, aluno e aula. Reservar vaga, listar e cancelar agendamento exigem token de **aluno**; para avaliações use o aluno dono (ou admin). Troque `loginEmail`/`loginSenha` e rode o Login de novo ao mudar de papel. Registrar chamada exige token do professor da aula ou de admin e aula já iniciada.\n\n## Ordem sugerida\nInfra › Auth (admin) › Professor › Aluno (deixe *Excluir* por último) › Aulas (criar, ler, editar) › login do aluno › Agendamentos (*Reservar vaga*) › Avaliações › login do professor/admin › Aulas (*Listar agendados*, *Registrar chamada*, *Cancelar aula*) › *Cancelar agendamento* › exclusões.\n\n## Convenções\n- `data` em `AAAA-MM-DD`; horas em `HH:MM`; instantes em UTC ISO-8601. Aulas só no ano corrente ou no seguinte (`aulaData`).\n- Envelope de erro: `{ \"codigo\": \"...\", \"mensagem\": \"...\", \"campo\"?: \"...\" }`. Em `/admin` e em parte de `/professor` os erros de forma vêm como `{ \"erro\": \"...\" }`.\n- Cada requisição descreve o que faz, por que existe, quem pode executar, corpo/parâmetros, sucesso e a tabela de erros.",
       "scope": "collection",
       "authentication": {
         "type": "bearer",
@@ -47,6 +47,7 @@
         "alunoCpf": "",
         "alunoEmail": "",
         "alunoSenha": "",
+        "alunoNovaSenha": "",
         "alunoTelefone": "00000000000",
         "alunoDataNascimento": "2000-01-01",
         "avaliacaoPeso": "70.5",
@@ -85,6 +86,7 @@
           "alunoCpf",
           "alunoEmail",
           "alunoSenha",
+          "alunoNovaSenha",
           "alunoTelefone",
           "alunoDataNascimento",
           "avaliacaoPeso",
@@ -423,6 +425,40 @@
       "created": 1794168000000
     },
     {
+      "_id": "req_professor_listar",
+      "_type": "request",
+      "parentId": "fld_professor",
+      "name": "Listar professores",
+      "description": "## O que faz\nLista professores de forma paginada, em ordem alfabética pelo nome (desempate pelo id).\n\n## Por que existe\nVisão administrativa dos professores cadastrados, com situação para decidir entre inativar e excluir. Também alimenta o seletor de professor.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n| `status` | texto | não (sem o parâmetro, lista todos) | `ativo` ou `inativo`; o filtro vale para os itens e para o `total` |\n\nO parâmetro `status` vem desativado na requisição: ative-o para filtrar.\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_professor, nome, email, telefone, status }` (`status` `true` = ativo)], limit, offset, total }`. `total` é a contagem da mesma lista filtrada por `status`. A resposta nunca traz CPF, endereço nem hash de senha.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: limit` | `limit` não inteiro ou fora de 1 a 100 |\n| 400 | `CAMPO_INVALIDO` + `campo: offset` | `offset` não inteiro ou negativo |\n| 400 | `CAMPO_INVALIDO` + `campo: status` | `status` com valor diferente de `ativo` ou `inativo` (vazio incluído) |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/professor?limit=20&offset=0",
+      "body": {},
+      "parameters": [
+        {
+          "name": "limit",
+          "value": "20"
+        },
+        {
+          "name": "offset",
+          "value": "0"
+        },
+        {
+          "name": "status",
+          "value": "ativo",
+          "disabled": true
+        }
+      ],
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 1500,
+      "settingEncodeUrl": true,
+      "modified": 1794168000000,
+      "created": 1794168000000
+    },
+    {
       "_id": "req_professor_buscar",
       "_type": "request",
       "parentId": "fld_professor",
@@ -523,7 +559,7 @@
       "_type": "request",
       "parentId": "fld_aluno",
       "name": "Listar alunos",
-      "description": "## O que faz\nLista alunos de forma paginada.\n\n## Por que existe\nVisão administrativa dos alunos cadastrados, com status para decidir entre reativar e excluir.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_aluno, nome, email, telefone, status }` (`status` `true` = ativo)], limit, offset, total }`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: limit` | `limit` não inteiro ou fora de 1 a 100 |\n| 400 | `CAMPO_INVALIDO` + `campo: offset` | `offset` não inteiro ou negativo |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |",
+      "description": "## O que faz\nLista alunos de forma paginada.\n\n## Por que existe\nVisão administrativa dos alunos cadastrados, com status para decidir entre reativar e excluir.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n| `status` | texto | não (sem o parâmetro, lista todos) | `ativo` ou `inativo`; o filtro vale para os itens e para o `total` |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_aluno, nome, email, telefone, status }` (`status` `true` = ativo)], limit, offset, total }`. `total` é a contagem da mesma lista filtrada por `status`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: limit` | `limit` não inteiro ou fora de 1 a 100 |\n| 400 | `CAMPO_INVALIDO` + `campo: offset` | `offset` não inteiro ou negativo |\n| 400 | `CAMPO_INVALIDO` + `campo: status` | `status` com valor diferente de `ativo` ou `inativo` (vazio incluído) |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |",
       "method": "GET",
       "url": "{{ _.baseUrl }}/aluno?limit=20&offset=0",
       "body": {},
@@ -543,7 +579,7 @@
       "_type": "request",
       "parentId": "fld_aluno",
       "name": "Buscar aluno por id",
-      "description": "## O que faz\nDevolve os dados de um aluno pelo id. O próprio aluno recebe também CPF, data de nascimento e dados de saúde.\n\n## Por que existe\nPermite ao admin consultar qualquer aluno e ao aluno consultar o próprio cadastro, com os dados que ele mesmo preenche.\n\n## Quem pode executar\n**Admin** (qualquer aluno) ou **próprio aluno** (`id` do token igual a `<id>`). Outro aluno e professor recebem `403`; a checagem de permissão vem antes da de existência.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro (`idAluno`).\n\n## Resposta de sucesso\n`200` → admin: `{ id_aluno, nome, email, telefone, status }` (`status` `true` = ativo).\nPróprio aluno: os mesmos campos mais `cpf`, `data_nascimento` (`AAAA-MM-DD`), `restricao_medica` e `observacao_saude` (podem ser `null`). Nunca traz o hash da senha.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` do caminho não é inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor, ou aluno consultando outro aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | id inexistente (ou `<= 0`) |",
+      "description": "## O que faz\nDevolve os dados de um aluno pelo id. O admin recebe o cadastro completo (CPF, nascimento e endereço), sem saúde. O próprio aluno recebe também os dados de saúde.\n\n## Por que existe\nPermite ao admin abrir o cadastro de qualquer aluno para editar e ao aluno consultar o próprio cadastro, com os dados que ele mesmo preenche.\n\n## Quem pode executar\n**Admin** (qualquer aluno) ou **próprio aluno** (`id` do token igual a `<id>`). Outro aluno e professor recebem `403`; a checagem de permissão vem antes da de existência.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro (`idAluno`).\n\n## Resposta de sucesso\n`200` → admin: `{ id_aluno, nome, email, telefone, status, cpf, data_nascimento, endereco }` (`status` `true` = ativo; `data_nascimento` em `AAAA-MM-DD`; `endereco` é o objeto `{ rua, numero, complemento?, bairro, cidade, uf, cep, pais }` ou `null`). Sem `restricao_medica` nem `observacao_saude`.\nPróprio aluno: os mesmos campos mais `restricao_medica` e `observacao_saude` (podem ser `null`). Nunca traz o hash da senha.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` do caminho não é inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor, ou aluno consultando outro aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | id inexistente (ou `<= 0`) |",
       "method": "GET",
       "url": "{{ _.baseUrl }}/aluno/{{ _.idAluno }}",
       "body": {},
@@ -563,7 +599,7 @@
       "_type": "request",
       "parentId": "fld_aluno",
       "name": "Atualizar aluno",
-      "description": "## O que faz\nEdita telefone, endereço e saúde (`restricao_medica`, `observacao_saude`) do próprio aluno. O admin edita nome, telefone e/ou e-mail. Só os campos enviados mudam.\n\n## Por que existe\nMantém o contato e o endereço atualizados. Qualquer outra chave é recusada em vez de ignorada, para o cliente não achar que alterou algo.\n\n## Quem pode executar\n**Admin** ou **próprio aluno**. Outro aluno e professor recebem `403`. O próprio aluno que envia `nome`, `email`, `cpf`, `data_nascimento` ou `senha` recebe `403` e nada é gravado. A saúde é do próprio aluno: o admin que a envia recebe `403` e nada é gravado. A existência é checada antes da validação de e-mail.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro (`idAluno`).\nJSON (pelo menos um campo; texto não vazio):\n| Campo | Quem | Regra |\n|---|---|---|\n| `telefone` | admin ou próprio aluno | até 20 caracteres |\n| `endereco` | próprio aluno | objeto de endereço (mesmos campos do `POST /aluno`); o admin recebe `400` |\n| `nome` | admin | até 150 caracteres |\n| `email` | admin | e-mail válido, até 255; único entre as contas |\n| `restricao_medica`, `observacao_saude` | próprio aluno | texto livre, até 500 caracteres sem as pontas; `null` ou vazio limpa o campo |\n\n## Resposta de sucesso\n`200` → `{ id_aluno, nome, email, telefone, status }` (`status` `true` = ativo).\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` do caminho não é inteiro |\n| 400 | `JSON_INVALIDO` | corpo não é objeto JSON |\n| 400 | `CAMPO_OBRIGATORIO` | corpo vazio `{}` |\n| 400 | `CAMPO_INVALIDO` + `campo` | chave fora do permitido para o papel · valor nulo, vazio ou não texto (saúde aceita nulo e vazio) · tamanho excedido (mais de 500 caracteres na saúde) |\n| 400 | `EMAIL_INVALIDO` + `campo: email` | e-mail inválido |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor, aluno editando outro aluno, admin enviando saúde (`restricao_medica`, `observacao_saude`), ou aluno enviando campo travado (`nome`, `email`, `cpf`, `data_nascimento`, `senha`); nada é gravado |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | id inexistente |\n| 409 | `EMAIL_EM_USO` + `campo: email` | e-mail de outra conta |\n| 413 | `CORPO_MUITO_GRANDE` | corpo maior que 16 KB (checado depois da autenticação) |",
+      "description": "## O que faz\nO admin edita nome, telefone, e-mail, CPF, data de nascimento e endereço. O próprio aluno edita telefone, endereço e saúde (`restricao_medica`, `observacao_saude`). Só os campos enviados mudam. Endereço e aluno são gravados na mesma transação: falha em um não grava o outro. Senha não muda por esta rota (use *Redefinir senha do aluno*).\n\n## Por que existe\nMantém o cadastro correto. Qualquer outra chave é recusada em vez de ignorada, para o cliente não achar que alterou algo.\n\n## Quem pode executar\n**Admin** ou **próprio aluno**. Outro aluno e professor recebem `403`. O próprio aluno que envia `nome`, `email`, `cpf`, `data_nascimento` ou `senha` recebe `403` e nada é gravado. A saúde é do próprio aluno: o admin que a envia recebe `403` e nada é gravado. A existência é checada antes das regras de CPF, e-mail e nascimento.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro (`idAluno`).\nJSON (pelo menos um campo; texto não vazio):\n| Campo | Quem | Regra |\n|---|---|---|\n| `telefone` | admin ou próprio aluno | de 10 a 11 dígitos com DDD, até 20 caracteres |\n| `endereco` | admin ou próprio aluno | objeto de endereço (mesmos campos do `POST /aluno`); troca o endereço atual ou cria um novo; `null` é recusado |\n| `nome` | admin | até 150 caracteres |\n| `email` | admin | e-mail válido, até 255; único entre as contas |\n| `cpf` | admin | CPF válido (pontuação aceita, gravado só com dígitos); único entre os alunos |\n| `data_nascimento` | admin | `AAAA-MM-DD`, data existente a partir de 1900 e anterior a hoje |\n| `restricao_medica`, `observacao_saude` | próprio aluno | texto livre, até 500 caracteres sem as pontas; `null` ou vazio limpa o campo |\n\n## Resposta de sucesso\n`200` → `{ id_aluno, nome, email, telefone, status }` (`status` `true` = ativo). Para ver CPF, nascimento e endereço gravados, use *Buscar aluno por id*.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` do caminho não é inteiro |\n| 400 | `JSON_INVALIDO` | corpo não é objeto JSON |\n| 400 | `CAMPO_OBRIGATORIO` | corpo vazio `{}` · `endereco.<campo>` obrigatório ausente |\n| 400 | `CAMPO_INVALIDO` + `campo` | chave fora do permitido para o papel · valor nulo, vazio ou não texto (saúde aceita nulo e vazio) · tamanho excedido · `data_nascimento` fora de `AAAA-MM-DD`/inexistente/antes de 1900 · `endereco` nulo ou inválido (`endereco.<campo>`) |\n| 400 | `CPF_INVALIDO` + `campo: cpf` | CPF inválido |\n| 400 | `EMAIL_INVALIDO` + `campo: email` | e-mail inválido |\n| 400 | `DATA_NASCIMENTO_INVALIDA` + `campo: data_nascimento` | nascimento hoje ou no futuro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor, aluno editando outro aluno, admin enviando saúde (`restricao_medica`, `observacao_saude`), ou aluno enviando campo travado (`nome`, `email`, `cpf`, `data_nascimento`, `senha`); nada é gravado |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | id inexistente |\n| 409 | `CPF_EM_USO` + `campo: cpf` | CPF de outro aluno |\n| 409 | `EMAIL_EM_USO` + `campo: email` | e-mail de outra conta |\n| 413 | `CORPO_MUITO_GRANDE` | corpo maior que 16 KB (checado depois da autenticação) |",
       "method": "PATCH",
       "url": "{{ _.baseUrl }}/aluno/{{ _.idAluno }}",
       "body": {
@@ -615,11 +651,39 @@
       "created": 1794168000000
     },
     {
+      "_id": "req_aluno_senha",
+      "_type": "request",
+      "parentId": "fld_aluno",
+      "name": "Redefinir senha do aluno",
+      "description": "## O que faz\nTroca a senha do aluno. A senha é gravada como hash, pela mesma rotina do cadastro. Todas as sessões abertas do aluno são revogadas: tokens emitidos antes passam a receber `401`.\n\n## Por que existe\nNão há \"esqueci a senha\": a redefinição pelo admin é a forma de devolver o acesso ao aluno.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno (inclusive o próprio) recebem `403`, antes de o corpo ser lido.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro (`idAluno`).\nJSON, só com `senha` (texto, obrigatório): de 8 a 12 caracteres, com ao menos 1 letra maiúscula e 1 caractere especial. Preencha `alunoNovaSenha` no ambiente (vem vazia). Outra chave é recusada.\n\n## Resposta de sucesso\n`204` sem corpo. A senha não volta na resposta nem aparece em log. Depois, o aluno entra com a nova senha pelo *Login*.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` do caminho não é inteiro |\n| 400 | `JSON_INVALIDO` | corpo não é objeto JSON |\n| 400 | `CAMPO_OBRIGATORIO` + `campo: senha` | `senha` ausente, nula, vazia ou que não é texto |\n| 400 | `CAMPO_INVALIDO` + `campo: senha` | senha fora de 8 a 12 caracteres, sem maiúscula ou sem caractere especial |\n| 400 | `CAMPO_INVALIDO` + `campo` | chave diferente de `senha` |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | id inexistente (ou `<= 0`) |\n| 413 | `CORPO_MUITO_GRANDE` | corpo maior que 16 KB (checado depois da autenticação) |",
+      "method": "PATCH",
+      "url": "{{ _.baseUrl }}/aluno/{{ _.idAluno }}/senha",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"senha\": \"{{ _.alunoNovaSenha }}\"\n}"
+      },
+      "parameters": [],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 5500,
+      "settingEncodeUrl": true,
+      "modified": 1794168000000,
+      "created": 1794168000000
+    },
+    {
       "_id": "req_aluno_excluir",
       "_type": "request",
       "parentId": "fld_aluno",
       "name": "Excluir aluno",
-      "description": "## O que faz\nExclui o aluno de verdade (não é inativação).\n\n## Por que existe\nRemove cadastro sem uso. Aluno com histórico (avaliação, vínculo, agendamento) é recusado pelo banco; a alternativa é `PATCH /aluno/<id>/status` com `false`.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro (`idAluno`). Sem corpo.\n\n## Resposta de sucesso\n`204` sem corpo.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` do caminho não é inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | id inexistente (ou `<= 0`) |\n| 409 | `REGISTRO_EM_USO` | aluno com histórico |\n\n## Observações\nRode só ao final: as pastas seguintes usam `idAluno`.",
+      "description": "## O que faz\nExclui o aluno de verdade (não é inativação), junto com o endereço ligado a ele, na mesma transação. Recusa não apaga nada.\n\n## Por que existe\nRemove cadastro sem uso. Aluno com histórico (avaliação, vínculo, agendamento) é recusado pelo banco; a alternativa é `PATCH /aluno/<id>/status` com `false`.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro (`idAluno`). Sem corpo.\n\n## Resposta de sucesso\n`204` sem corpo.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` do caminho não é inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | id inexistente (ou `<= 0`) |\n| 409 | `REGISTRO_EM_USO` | aluno com histórico; aluno e endereço ficam como estavam |\n\n## Observações\nRode só ao final: as pastas seguintes usam `idAluno`.",
       "method": "DELETE",
       "url": "{{ _.baseUrl }}/aluno/{{ _.idAluno }}",
       "body": {},

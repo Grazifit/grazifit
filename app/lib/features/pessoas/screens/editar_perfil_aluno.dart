@@ -83,8 +83,10 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
     try {
       await _repo.atualizarPerfil(
         telefone: _telefoneCtrl.text.trim(),
-        // Sem endereço preenchido, o campo não é enviado.
         endereco: _endereco.toJson(),
+        // Endereço salvo apagado por completo: manda null para remover.
+        removerEndereco:
+            _endereco.toJson() == null && widget.perfil.endereco != null,
         restricaoMedica: _restricaoCtrl.text.trim(),
         observacaoSaude: _observacoesCtrl.text.trim(),
       );

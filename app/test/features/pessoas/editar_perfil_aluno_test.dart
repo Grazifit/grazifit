@@ -42,6 +42,7 @@ class _RepositorioFalso implements PerfilRepository {
     ({
       String telefone,
       Map<String, dynamic>? endereco,
+      bool removerEndereco,
       String? restricaoMedica,
       String? observacaoSaude,
     })
@@ -54,12 +55,14 @@ class _RepositorioFalso implements PerfilRepository {
   Future<void> atualizarPerfil({
     required String telefone,
     Map<String, dynamic>? endereco,
+    bool removerEndereco = false,
     String? restricaoMedica,
     String? observacaoSaude,
   }) async {
     chamadas.add((
       telefone: telefone,
       endereco: endereco,
+      removerEndereco: removerEndereco,
       restricaoMedica: restricaoMedica,
       observacaoSaude: observacaoSaude,
     ));
@@ -225,6 +228,7 @@ void main() {
 
       expect(repositorio.chamadas.single.telefone, _perfil.telefone);
       expect(repositorio.chamadas.single.endereco, isNull);
+      expect(repositorio.chamadas.single.removerEndereco, isFalse);
     });
   });
 
@@ -278,6 +282,39 @@ void main() {
         ..._enderecoSalvo,
         'cidade': 'Londrina',
       });
+    });
+
+    testWidgets('apagar todos os campos do endereço salvo pede a remoção', (
+      tester,
+    ) async {
+      final repositorio = _RepositorioFalso();
+      await _abrir(tester, repositorio, perfil: _perfilComEndereco());
+
+      for (final rotulo in const [
+        'CEP',
+        'Rua',
+        'Número',
+        'Bairro',
+        'Cidade',
+        'UF',
+      ]) {
+        await tester.enterText(_campo(rotulo), '');
+      }
+      await _salvar(tester);
+
+      expect(repositorio.chamadas.single.endereco, isNull);
+      expect(repositorio.chamadas.single.removerEndereco, isTrue);
+    });
+
+    testWidgets('sem endereço salvo, deixar vazio não pede remoção', (
+      tester,
+    ) async {
+      final repositorio = _RepositorioFalso();
+      await _abrir(tester, repositorio);
+
+      await _salvar(tester);
+
+      expect(repositorio.chamadas.single.removerEndereco, isFalse);
     });
   });
 

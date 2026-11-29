@@ -119,45 +119,74 @@ class AlunoService {
     required Identidade identidade,
   }) async {
     final aluno = await buscarAlunoPorId(idAluno, identidade: identidade);
-    final idEndereco = aluno.idEndereco;
-    final endereco = idEndereco == null
-        ? null
-        : await _repository.buscarEndereco(idEndereco);
-    return (aluno: aluno, endereco: endereco);
+    return (aluno: aluno, endereco: await _enderecoDe(aluno));
   }
 
-  /// `limit` e `offset` chegam ja validados pelo controller.
+  /// Cadastro lido pelo admin: aluno e endereco ligado a ele.
+  Future<({AlunoData aluno, EnderecoData? endereco})> buscarCadastro(
+    int idAluno, {
+    required Identidade identidade,
+  }) async {
+    exigirAdmin(identidade);
+    final aluno = await buscarAlunoPorId(idAluno, identidade: identidade);
+    return (aluno: aluno, endereco: await _enderecoDe(aluno));
+  }
+
+  Future<EnderecoData?> _enderecoDe(AlunoData aluno) {
+    final idEndereco = aluno.idEndereco;
+    return idEndereco == null
+        ? Future.value(null)
+        : _repository.buscarEndereco(idEndereco);
+  }
+
+  /// `limit`, `offset` e `ativo` chegam ja validados pelo controller. Nulo
+  /// em `ativo` lista todos; a mesma situacao vale para itens e total.
   Future<({List<AlunoData> itens, int total})> buscarAlunos({
     required Identidade identidade,
     required int limit,
     required int offset,
+    bool? ativo,
   }) async {
     exigirAdmin(identidade);
-    final itens = await _repository.buscarAlunos(limit: limit, offset: offset);
-    final total = await _repository.countAlunos();
+    final itens = await _repository.buscarAlunos(
+      limit: limit,
+      offset: offset,
+      ativo: ativo,
+    );
+    final total = await _repository.countAlunos(ativo: ativo);
     return (itens: itens, total: total);
   }
 
-  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone,
-  /// endereco e saude; nome e e-mail so do admin, saude so do proprio aluno.
-  /// Campo nulo fica como esta; saude `''` limpa o campo.
+  /// Admin edita nome, telefone, e-mail, CPF, nascimento e endereco. O
+  /// proprio aluno edita telefone, endereco e saude; saude so do proprio
+  /// aluno. Campo nulo fica como esta; saude `''` limpa o campo.
+  /// [removerEndereco] desliga e apaga o endereco do aluno (admin ou dono);
+  /// nunca vem junto de [endereco].
   ///
   /// A forma (tamanho, presenca) ja foi conferida pelo controller; aqui
-  /// fica a regra: existencia, formato de e-mail e unicidade entre perfis.
-  /// A existencia vem primeiro, para que id inexistente seja sempre 404.
+  /// fica a regra: existencia, formato de CPF e e-mail, nascimento anterior
+  /// a hoje e unicidade. A existencia vem primeiro, para que id inexistente
+  /// seja sempre 404.
   Future<AlunoData> atualizar(
     int idAluno, {
     required Identidade identidade,
     String? nome,
     String? telefone,
     String? email,
+    String? cpf,
+    DateTime? dataNascimento,
     EnderecoDto? endereco,
+    bool removerEndereco = false,
     String? restricaoMedica,
     String? observacaoSaude,
   }) async {
     exigirAdminOuDono(identidade, idAluno);
     _exigirIdPossivel(idAluno);
-    if (identidade.papel != Papel.admin && (nome != null || email != null)) {
+    if (identidade.papel != Papel.admin &&
+        (nome != null ||
+            email != null ||
+            cpf != null ||
+            dataNascimento != null)) {
       throw const AcessoNegado();
     }
     if (identidade.papel == Papel.admin &&
@@ -168,25 +197,41 @@ class AlunoService {
       throw const AlunoNotFoundException();
     }
 
+    final cpfNormalizado = cpf?.replaceAll(RegExp(r'[^0-9]'), '');
     final emailNormalizado = email?.trim().toLowerCase();
 
-    if (emailNormalizado != null) {
-      if (!Validacoes.emailValido(emailNormalizado)) {
-        throw const AlunoValidationException(
-          CodigoErro.emailInvalido,
-          campo: 'email',
-        );
-      }
+    if (cpfNormalizado != null && !Validacoes.cpfValido(cpfNormalizado)) {
+      throw const AlunoValidationException(
+        CodigoErro.cpfInvalido,
+        campo: 'cpf',
+      );
+    }
 
-      if (await _repository.emailEmUso(
-        emailNormalizado,
-        excetoIdAluno: idAluno,
-      )) {
-        throw const AlunoConflictException(
-          CodigoErro.emailEmUso,
-          campo: 'email',
-        );
-      }
+    if (emailNormalizado != null && !Validacoes.emailValido(emailNormalizado)) {
+      throw const AlunoValidationException(
+        CodigoErro.emailInvalido,
+        campo: 'email',
+      );
+    }
+
+    if (dataNascimento != null && !_anteriorAHoje(dataNascimento)) {
+      throw const AlunoValidationException(
+        CodigoErro.dataNascimentoInvalida,
+        campo: 'data_nascimento',
+      );
+    }
+
+    if (cpfNormalizado != null &&
+        await _repository.cpfEmUso(cpfNormalizado, excetoIdAluno: idAluno)) {
+      throw const AlunoConflictException(CodigoErro.cpfEmUso, campo: 'cpf');
+    }
+
+    if (emailNormalizado != null &&
+        await _repository.emailEmUso(
+          emailNormalizado,
+          excetoIdAluno: idAluno,
+        )) {
+      throw const AlunoConflictException(CodigoErro.emailEmUso, campo: 'email');
     }
 
     final aluno = await _repository.atualizar(
@@ -194,7 +239,10 @@ class AlunoService {
       nome: nome?.trim(),
       telefone: telefone?.trim(),
       email: emailNormalizado,
+      cpf: cpfNormalizado,
+      dataNascimento: dataNascimento,
       endereco: endereco,
+      removerEndereco: removerEndereco,
       restricaoMedica: restricaoMedica,
       observacaoSaude: observacaoSaude,
     );
@@ -202,6 +250,20 @@ class AlunoService {
       throw const AlunoNotFoundException();
     }
     return aluno;
+  }
+
+  /// Troca a senha do aluno pelo hash do cadastro. A senha chega validada
+  /// pelo controller e nao e devolvida nem registrada.
+  Future<void> redefinirSenha(
+    int idAluno, {
+    required Identidade identidade,
+    required String senha,
+  }) async {
+    exigirAdmin(identidade);
+    _exigirIdPossivel(idAluno);
+    if (!await _repository.atualizarSenha(idAluno, senhaHash: hash(senha))) {
+      throw const AlunoNotFoundException();
+    }
   }
 
   /// `false` inativa e preserva o historico; `true` reativa.

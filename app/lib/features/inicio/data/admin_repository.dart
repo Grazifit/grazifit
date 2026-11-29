@@ -11,8 +11,9 @@ abstract class AdminRepository {
   /// Painel inicial: aulas do dia, ocupação, pessoas inativas.
   Future<InicioAdminData> buscarInicio();
 
-  /// Lista de alunos e professores da tela "Pessoas".
-  Future<UsuariosAdminData> buscarUsuarios();
+  /// Uma página de alunos da tela Pessoas. [ativo] filtra no servidor;
+  /// nulo lista todos.
+  Future<UsuariosAdminData> buscarUsuarios({int pagina = 1, bool? ativo});
 
   /// Aulas de um dia, para a aba "Aulas".
   Future<List<AulaListaAdminData>> buscarAulas(DateTime dia);
@@ -26,9 +27,10 @@ abstract class AdminRepository {
 /// - Início: `GET /inicio` (aulas de hoje, ocupação e pessoas inativas).
 /// - Aulas: `GET /aulas?data=AAAA-MM-DD`.
 /// - Treinos livres: `GET /treinos/livres`.
-/// - Usuários: alunos por `GET /aluno` (primeira página de 100). Professores
-///   ficam vazios: não existe `GET /professor` de listagem. O "complemento"
-///   (professor do aluno) depende de vínculos e também não vem.
+/// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
+///   por vez, com `status` quando há filtro. Professores ficam vazios: não
+///   existe `GET /professor` de listagem. O complemento (professor do aluno)
+///   depende de vínculos e também não vem.
 class AdminRepositoryHttp implements AdminRepository {
   const AdminRepositoryHttp(this._api);
 
@@ -106,16 +108,22 @@ class AdminRepositoryHttp implements AdminRepository {
   }
 
   @override
-  Future<UsuariosAdminData> buscarUsuarios() async {
+  Future<UsuariosAdminData> buscarUsuarios({int pagina = 1, bool? ativo}) async {
+    assert(pagina >= 1, 'a primeira página é a 1');
     final json = await _api.get(
       '/aluno',
-      query: const {'limit': '100', 'offset': '0'},
+      query: {
+        'limit': '$tamanhoPaginaUsuariosAdmin',
+        'offset': '${(pagina - 1) * tamanhoPaginaUsuariosAdmin}',
+        if (ativo != null) 'status': ativo ? 'ativo' : 'inativo',
+      },
     );
     final alunos = ((json['itens'] as List<dynamic>?) ?? const [])
         .cast<Map<String, dynamic>>()
         .map((a) {
       final ativo = a['status'] as bool;
       return UsuarioAdminData(
+        id: a['id_aluno'] as int,
         nome: a['nome'] as String,
         ativo: ativo,
         statusLegivel: ativo ? 'Ativo' : 'Inativo',
@@ -124,6 +132,10 @@ class AdminRepositoryHttp implements AdminRepository {
     }).toList();
 
     // TODO(backend): GET /professor (listagem) para preencher professores.
-    return UsuariosAdminData(alunos: alunos, professores: const []);
+    return UsuariosAdminData(
+      alunos: alunos,
+      professores: const [],
+      total: (json['total'] as int?) ?? alunos.length,
+    );
   }
 }
