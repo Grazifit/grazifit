@@ -15,6 +15,7 @@ import '../../../core/design_system/components/cartao_lista.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/design_system/components/botao_sair.dart';
 import '../../../core/state/estado_async.dart';
+import '../../../core/utils/formatadores.dart';
 import '../data/professor_repository.dart';
 import '../state/perfil_professor_providers.dart';
 import 'editar_perfil_professor_screen.dart';
@@ -55,8 +56,16 @@ class PerfilProfessorScreen extends ConsumerWidget {
                       CartaoLista(
                         itens: [
                           ItemLista(titulo: p.email, subtitulo: 'E-mail'),
-                          ItemLista(titulo: p.telefone, subtitulo: 'Telefone'),
-                          ItemLista(titulo: p.cpf ?? _semDado, subtitulo: 'CPF'),
+                          ItemLista(
+                            titulo: Formatadores.telefone(p.telefone),
+                            subtitulo: 'Telefone',
+                          ),
+                          ItemLista(
+                            titulo: p.cpf == null
+                                ? _semDado
+                                : Formatadores.cpf(p.cpf!),
+                            subtitulo: 'CPF',
+                          ),
                         ],
                       ),
                       const SizedBox(height: 20),

@@ -37,6 +37,17 @@ class AdminController {
   Response _acesso(int status, CodigoErro codigo, String mensagem) =>
       _jsonResponse(status, {'codigo': codigo.valor, 'mensagem': mensagem});
 
+  /// Papel checado antes de ler o corpo, para que quem nao e admin receba 403
+  /// mesmo com corpo invalido. A regra continua em `exigirAdmin`.
+  Response? _negarSeNaoAdmin(Identidade identidade) {
+    try {
+      exigirAdmin(identidade);
+      return null;
+    } on AcessoNegado {
+      return _acesso(403, CodigoErro.acessoNegado, 'Acesso negado.');
+    }
+  }
+
   Map<String, dynamic> _paraJson(AdminData admin) {
     return adminToPublicJson(
       idAdmin: admin.idAdmin,
@@ -51,6 +62,8 @@ class AdminController {
     if (identidade == null) {
       return _acesso(401, CodigoErro.tokenInvalido, 'Autenticacao necessaria.');
     }
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final Map<String, dynamic> payload;
     try {
       payload =
@@ -117,6 +130,8 @@ class AdminController {
     if (identidade == null) {
       return _acesso(401, CodigoErro.tokenInvalido, 'Autenticacao necessaria.');
     }
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final idAdmin = int.tryParse(id);
     if (idAdmin == null) {
       return _jsonResponse(400, {'erro': 'Id inválido.'});

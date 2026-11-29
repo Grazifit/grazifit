@@ -3,11 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../../aulas/data/aulas_admin_data.dart';
 import '../../aulas/screens/tela_aulas_admin.dart';
+import '../../exercicios/screens/biblioteca_exercicios_admin_screen.dart';
+import '../../exercicios/screens/exercicio_detalhe_admin_screen.dart';
+import '../../exercicios/screens/novo_exercicio_admin_screen.dart';
+import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
+import '../../exercicios/state/exercicio_detalhe_admin_state.dart';
+import '../../exercicios/state/novo_exercicio_admin_form_state.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
+import '../../pessoas/screens/cadastro_professor_screen.dart';
+import '../../pessoas/screens/criar_cadastro_aluno.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
+import '../../treinos/screens/treino_livre_detalhe_admin_screen.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
+import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
 import '../data/inicio_admin_data.dart';
 import 'tela_inicio_admin.dart';
@@ -16,9 +27,19 @@ final inicioAdminProvider = FutureProvider.autoDispose<InicioAdminData>(
   (ref) => Repositorios.admin.buscarInicio(),
 );
 
-final usuariosAdminProvider = FutureProvider.autoDispose<UsuariosAdminData>(
-  (ref) => Repositorios.admin.buscarUsuarios(),
+/// Filtro e página da aba Pessoas. Mudar qualquer um recarrega a lista.
+final filtroUsuariosAdminProvider = StateProvider.autoDispose<FiltroUsuariosAdmin>(
+  (ref) => FiltroUsuariosAdmin.ativos,
 );
+final paginaUsuariosAdminProvider = StateProvider.autoDispose<int>((ref) => 1);
+
+final usuariosAdminProvider =
+    FutureProvider.autoDispose<UsuariosAdminData>((ref) {
+  final ativos =
+      ref.watch(filtroUsuariosAdminProvider) == FiltroUsuariosAdmin.ativos;
+  final pagina = ref.watch(paginaUsuariosAdminProvider);
+  return Repositorios.admin.buscarUsuarios(pagina: pagina, ativo: ativos);
+});
 
 /// Dia exibido na aba "Aulas" (começa em hoje).
 final diaAulasAdminProvider = StateProvider<DateTime>((ref) {
@@ -34,6 +55,21 @@ final aulasAdminProvider =
 final treinosLivresAdminProvider =
     FutureProvider.autoDispose<List<TreinoLivreAdminItem>>(
   (ref) => Repositorios.admin.buscarTreinosLivres(),
+);
+
+final exerciciosAdminProvider =
+    FutureProvider.autoDispose<List<ExercicioBibliotecaAdminItem>>(
+  (ref) => Repositorios.admin.buscarExercicios(),
+);
+
+final exercicioDetalheAdminProvider =
+    FutureProvider.autoDispose.family<ExercicioDetalheAdminItem, int>(
+  (ref, id) => Repositorios.admin.buscarExercicio(id),
+);
+
+final treinoLivreDetalheAdminProvider = FutureProvider.autoDispose
+    .family<TreinoLivreDetalheAdminData, int>(
+  (ref, id) => Repositorios.admin.buscarTreinoLivre(id),
 );
 
 bool _semRede(Object? e) => e is ApiException && e.semResposta && !e.pendente;
@@ -87,24 +123,60 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = ref.watch(usuariosAdminProvider);
-    final estado = v.isLoading && !v.hasValue
+    final filtro = ref.watch(filtroUsuariosAdminProvider);
+    final pagina = ref.watch(paginaUsuariosAdminProvider);
+    final estado = v.isLoading
         ? EstadoUsuariosAdmin.carregando
         : v.hasError
             ? (_semRede(v.error)
                 ? EstadoUsuariosAdmin.semConexao
                 : EstadoUsuariosAdmin.erro)
-            : ((v.value?.alunos.isEmpty ?? true) &&
-                    (v.value?.professores.isEmpty ?? true))
-                ? EstadoUsuariosAdmin.vazio
-                : EstadoUsuariosAdmin.dados;
+            // Lista vazia cai em "dados": a tela escolhe a mensagem pelo filtro.
+            : EstadoUsuariosAdmin.dados;
 
     return TelaUsuariosAdmin(
       dados: v.valueOrNull ?? UsuariosAdminData.vazio,
       estado: estado,
+      filtro: filtro,
+      pagina: pagina,
+      // Trocar o filtro volta à página 1.
+      onMudarFiltro: (novo) {
+        ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
+        ref.read(filtroUsuariosAdminProvider.notifier).state = novo;
+      },
+      onMudarPagina: (nova) =>
+          ref.read(paginaUsuariosAdminProvider.notifier).state = nova,
       mostrarNavegacaoInferior: mostrarNavegacaoInferior,
       onNavegar: onNavegar,
       onTentarNovamente: () => ref.invalidate(usuariosAdminProvider),
+      onNovoAluno: () => _abrirCadastro(
+        context,
+        ref,
+        const CriarCadastroAlunoScreen(criacao: true),
+      ),
+      onNovoProfessor: () =>
+          _abrirCadastro(context, ref, const CadastroProfessorScreen()),
+      onAbrirAluno: (id) => _abrirCadastro(
+        context,
+        ref,
+        CriarCadastroAlunoScreen(idAluno: id),
+      ),
     );
+  }
+
+  /// Abre a tela de cadastro ou edição. Ao voltar, a lista volta à página 1
+  /// e recarrega com o filtro atual.
+  Future<void> _abrirCadastro(
+    BuildContext context,
+    WidgetRef ref,
+    Widget tela,
+  ) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => tela,
+    ));
+    if (!context.mounted) return;
+    ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
+    ref.invalidate(usuariosAdminProvider);
   }
 }
 
@@ -137,11 +209,10 @@ class PaginaAulasAdmin extends ConsumerWidget {
   }
 }
 
-/// Liga a aba "Treinos" do admin (treinos livres) ao repositório.
+/// Liga a aba "Treinos" do admin (treinos livres) ao repositório. Tocar num
+/// treino abre o detalhe; "Exercícios" abre a biblioteca.
 class PaginaTreinosLivresAdmin extends ConsumerWidget {
-  const PaginaTreinosLivresAdmin({super.key, this.onAbrirExercicios});
-
-  final VoidCallback? onAbrirExercicios;
+  const PaginaTreinosLivresAdmin({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -160,8 +231,153 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
       estado: estado,
       treinos: v.valueOrNull ?? const [],
       mostrarNavegacaoInferior: false,
-      onAbrirExercicios: onAbrirExercicios,
+      onAbrirTreino: (treino) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaTreinoLivreDetalheAdmin(id: treino.id),
+        ),
+      ),
+      onAbrirExercicios: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const PaginaBibliotecaExerciciosAdmin(),
+        ),
+      ),
       onTentarNovamente: () => ref.invalidate(treinosLivresAdminProvider),
     );
+  }
+}
+
+/// Liga a biblioteca de exercícios ao repositório. Tocar num exercício abre o
+/// detalhe.
+class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
+  const PaginaBibliotecaExerciciosAdmin({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(exerciciosAdminProvider);
+    final estado = v.isLoading && !v.hasValue
+        ? EstadoBibliotecaExerciciosAdmin.carregando
+        : v.hasError
+            ? (_semRede(v.error)
+                ? EstadoBibliotecaExerciciosAdmin.semConexao
+                : EstadoBibliotecaExerciciosAdmin.erro)
+            : (v.value?.isEmpty ?? true)
+                ? EstadoBibliotecaExerciciosAdmin.vazio
+                : EstadoBibliotecaExerciciosAdmin.dados;
+
+    return BibliotecaExerciciosAdminScreen(
+      estado: estado,
+      exercicios: v.valueOrNull ?? const [],
+      // Já estamos dentro da aba Treinos: voltar leva à lista de treinos.
+      onAbrirTreinosLivres: () => Navigator.of(context).maybePop(),
+      onNavegar: (_) => Navigator.of(context).maybePop(),
+      onSelecionarExercicio: (exercicio) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),
+        ),
+      ),
+      onNovoExercicio: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const PaginaNovoExercicioAdmin(),
+        ),
+      ),
+      onTentarNovamente: () => ref.invalidate(exerciciosAdminProvider),
+    );
+  }
+}
+
+/// Detalhe de um exercício (Admin), carregado por `GET /exercicio/:id`.
+class PaginaExercicioDetalheAdmin extends ConsumerWidget {
+  const PaginaExercicioDetalheAdmin({super.key, required this.id});
+
+  final int id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(exercicioDetalheAdminProvider(id));
+    final estado = v.isLoading && !v.hasValue
+        ? EstadoExercicioDetalheAdmin.carregando
+        : v.hasError
+            ? (_semRede(v.error)
+                ? EstadoExercicioDetalheAdmin.semConexao
+                : EstadoExercicioDetalheAdmin.erro)
+            : EstadoExercicioDetalheAdmin.dados;
+
+    return ExercicioDetalheAdminScreen(
+      estado: estado,
+      exercicio: v.valueOrNull,
+      onTentarNovamente: () => ref.invalidate(exercicioDetalheAdminProvider(id)),
+    );
+  }
+}
+
+/// Detalhe de um treino livre (Admin), carregado por
+/// `GET /treinos/livres/:id`. Tocar num exercício abre o detalhe dele.
+class PaginaTreinoLivreDetalheAdmin extends ConsumerWidget {
+  const PaginaTreinoLivreDetalheAdmin({super.key, required this.id});
+
+  final int id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(treinoLivreDetalheAdminProvider(id));
+    final estado = v.isLoading && !v.hasValue
+        ? EstadoTreinoLivreDetalheAdmin.carregando
+        : v.hasError
+            ? (_semRede(v.error)
+                ? EstadoTreinoLivreDetalheAdmin.semConexao
+                : EstadoTreinoLivreDetalheAdmin.erro)
+            : EstadoTreinoLivreDetalheAdmin.dados;
+
+    return TreinoLivreDetalheAdminScreen(
+      estado: estado,
+      treino: v.valueOrNull,
+      onAbrirExercicio: (exercicio) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),
+        ),
+      ),
+      onTentarNovamente: () =>
+          ref.invalidate(treinoLivreDetalheAdminProvider(id)),
+    );
+  }
+}
+
+/// Cadastro de exercício (Admin): envia `POST /exercicio`, mostra o erro pelo
+/// `codigo` e, no sucesso, atualiza a biblioteca e volta.
+class PaginaNovoExercicioAdmin extends ConsumerStatefulWidget {
+  const PaginaNovoExercicioAdmin({super.key});
+
+  @override
+  ConsumerState<PaginaNovoExercicioAdmin> createState() =>
+      _PaginaNovoExercicioAdminState();
+}
+
+class _PaginaNovoExercicioAdminState
+    extends ConsumerState<PaginaNovoExercicioAdmin> {
+  bool _salvando = false;
+
+  Future<void> _salvar(NovoExercicioAdminInput dados) async {
+    if (_salvando) return;
+    setState(() => _salvando = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await Repositorios.admin.criarExercicio(dados);
+      ref.invalidate(exerciciosAdminProvider);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Exercício cadastrado.')));
+      navigator.maybePop();
+    } on ApiException catch (erro) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(mensagemDoErro(erro))));
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NovoExercicioAdminScreen(salvando: _salvando, onSalvar: _salvar);
   }
 }

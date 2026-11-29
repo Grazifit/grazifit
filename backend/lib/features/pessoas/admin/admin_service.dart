@@ -1,4 +1,6 @@
 import '../../auth/criptografia.dart';
+import 'package:shared/validacoes/senha.dart';
+import 'package:shared/validacoes/telefone.dart';
 
 import 'package:grazifit_backend/features/auth/validacoes.dart';
 
@@ -29,9 +31,11 @@ class AdminService {
     if (!Validacoes.emailValido(email)) {
       throw ValidationException('E-mail inválido.');
     }
-    if (senha.length < 8) {
-      throw ValidationException('Senha deve ter no mínimo 8 caracteres.');
+    if (telefone != null && !RegraTelefone.valido(telefone)) {
+      throw ValidationException('Telefone inválido.');
     }
+    final motivoSenha = RegraSenha.validar(senha);
+    if (motivoSenha != null) throw ValidationException(motivoSenha.mensagem);
 
     final cpfNormalizado = cpf.replaceAll(RegExp(r'[^0-9]'), '');
     final senhaHash = _senhaHasher.gerarHash(senha);
@@ -66,9 +70,11 @@ class AdminService {
     if (email != null && !Validacoes.emailValido(email)) {
       throw ValidationException('E-mail inválido.');
     }
-    if (senha != null && senha.length < 8) {
-      throw ValidationException('Senha deve ter no mínimo 8 caracteres.');
+    if (telefone != null && !RegraTelefone.valido(telefone)) {
+      throw ValidationException('Telefone inválido.');
     }
+    final motivoSenha = senha == null ? null : RegraSenha.validar(senha);
+    if (motivoSenha != null) throw ValidationException(motivoSenha.mensagem);
 
     final senhaHash = senha != null ? _senhaHasher.gerarHash(senha) : null;
 

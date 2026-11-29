@@ -30,8 +30,11 @@ class _Repo implements AuthRepository {
   @override
   Future<bool> contaAtiva(Identidade identidade) async => ativa;
 
+  /// Alunos cujo acesso o login registrou.
+  final List<int> acessosAluno = [];
+
   @override
-  Future<void> registrarSessao(
+  Future<bool> registrarSessao(
     TokenEmitido token,
     Identidade identidade, {
     required String senhaHashEsperada,
@@ -41,6 +44,10 @@ class _Repo implements AuthRepository {
       jtiHash: token.jtiHash,
       expiraEm: token.expiraEm,
     );
+    if (identidade.papel != Papel.aluno) return false;
+    final primeiro = !acessosAluno.contains(identidade.id);
+    acessosAluno.add(identidade.id);
+    return primeiro;
   }
 
   @override
@@ -208,6 +215,19 @@ void main() {
     final erroToken =
         jsonDecode(await protegida.readAsString()) as Map<String, dynamic>;
     expect(erroToken['codigo'], 'TOKEN_INVALIDO');
+  });
+
+  test('e-mail fora do formato no login -> 400 EMAIL_INVALIDO', () async {
+    final login = await handler(
+      Request(
+        'POST',
+        Uri.parse('http://localhost/auth/login'),
+        body: jsonEncode({'email': '..@a.com', 'senha': 'correta'}),
+      ),
+    );
+    expect(login.statusCode, 400);
+    final json = jsonDecode(await login.readAsString()) as Map<String, dynamic>;
+    expect(json['codigo'], 'EMAIL_INVALIDO');
   });
 
   test(

@@ -76,3 +76,32 @@ class DataInputFormatter extends TextInputFormatter {
     return _cursorNoFim(buffer.toString());
   }
 }
+
+/// Formatação de exibição de CPF e telefone. Não altera o valor enviado ao
+/// backend. Valores com quantidade de dígitos diferente do esperado voltam
+/// como vieram.
+class Formatadores {
+  Formatadores._();
+
+  /// 00000000000 -> 000.000.000-00
+  static String cpf(String valor) {
+    final d = _digitos(valor);
+    if (d.length != 11) return valor;
+    return '${d.substring(0, 3)}.${d.substring(3, 6)}.'
+        '${d.substring(6, 9)}-${d.substring(9)}';
+  }
+
+  /// 11 dígitos -> (00) 00000-0000; 10 dígitos -> (00) 0000-0000
+  static String telefone(String valor) {
+    final d = _digitos(valor);
+    if (d.length == 11) {
+      return '(${d.substring(0, 2)}) ${d.substring(2, 7)}-${d.substring(7)}';
+    }
+    if (d.length == 10) {
+      return '(${d.substring(0, 2)}) ${d.substring(2, 6)}-${d.substring(6)}';
+    }
+    return valor;
+  }
+
+  static String _digitos(String valor) => valor.replaceAll(RegExp(r'\D'), '');
+}

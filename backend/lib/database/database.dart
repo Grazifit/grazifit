@@ -9,6 +9,7 @@ import '../features/agendamentos/agendamento_table.dart';
 import '../features/aulas/aula_table.dart';
 import '../features/pessoas/admin/admin_tables.dart';
 import '../features/pessoas/aluno/aluno_tables.dart';
+import '../features/pessoas/endereco/endereco_tables.dart';
 import '../features/pessoas/professor/professor_tables.dart';
 
 part 'database.g.dart';
@@ -85,7 +86,7 @@ const _erroSslMode =
 ///
 /// Ver docs/arquitetura.md secao 1 (D58) e secao 4.
 @DriftDatabase(
-  tables: [Admin, Aluno, Professor, Aula, Agendamento, Exercicio],
+  tables: [Admin, Aluno, Professor, Endereco, Aula, Agendamento, Exercicio],
 )
 class GraziDatabase extends _$GraziDatabase {
   GraziDatabase(super.executor);

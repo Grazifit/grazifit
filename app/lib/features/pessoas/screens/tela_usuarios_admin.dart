@@ -19,19 +19,42 @@ class TelaUsuariosAdmin extends StatefulWidget {
     super.key,
     this.dados = UsuariosAdminData.vazio,
     this.estado = EstadoUsuariosAdmin.carregando,
+    this.filtro = FiltroUsuariosAdmin.ativos,
+    this.pagina = 1,
+    this.onMudarFiltro,
+    this.onMudarPagina,
     this.onTentarNovamente,
     this.onSelecionarUsuario,
+    this.onAbrirAluno,
     this.onAbrirVinculos,
     this.onNavegar,
+    this.onNovoAluno,
+    this.onNovoProfessor,
     this.mostrarNavegacaoInferior = true,
   });
 
   final UsuariosAdminData dados;
   final EstadoUsuariosAdmin estado;
+
+  /// Situação dos alunos listados. A troca vai ao servidor via [onMudarFiltro].
+  final FiltroUsuariosAdmin filtro;
+
+  /// Página atual dos alunos (começa em 1).
+  final int pagina;
+  final ValueChanged<FiltroUsuariosAdmin>? onMudarFiltro;
+  final ValueChanged<int>? onMudarPagina;
   final VoidCallback? onTentarNovamente;
   final ValueChanged<UsuarioAdminData>? onSelecionarUsuario;
+
+  /// Abre o cadastro de um aluno com id. Sem ele, a linha mostra o resumo.
+  final ValueChanged<int>? onAbrirAluno;
   final VoidCallback? onAbrirVinculos;
+
   final ValueChanged<DestinoUsuariosAdmin>? onNavegar;
+
+  /// Ações do botão de cadastro flutuante, conforme a categoria.
+  final VoidCallback? onNovoAluno;
+  final VoidCallback? onNovoProfessor;
   final bool mostrarNavegacaoInferior;
 
   static const _verde = Color(0xFF005B50);
@@ -46,7 +69,6 @@ class TelaUsuariosAdmin extends StatefulWidget {
 class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   final _buscaController = TextEditingController();
   CategoriaUsuariosAdmin _categoria = CategoriaUsuariosAdmin.alunos;
-  FiltroUsuariosAdmin _filtro = FiltroUsuariosAdmin.ativos;
   String _termo = '';
 
   @override
@@ -56,6 +78,7 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   }
 
   @override
+    @override
   Widget build(BuildContext context) {
     return Scaffold(
         body: SafeArea(
@@ -72,6 +95,10 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
               _filtrosStatus(),
               const SizedBox(height: 16),
               _listaUsuarios(),
+              if (_mostrarPaginacao) ...[
+                const SizedBox(height: 12),
+                _paginacao(),
+              ],
               const SizedBox(height: 16),
               _cartaoVinculos(),
             ],
@@ -80,7 +107,24 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
         bottomNavigationBar: widget.mostrarNavegacaoInferior
             ? _navegacaoInferior(context)
             : null,
+        floatingActionButton: _botaoNovoCadastro(),
       );
+  }
+
+  /// Sem os dois callbacks, a tela nao oferece cadastro.
+  Widget? _botaoNovoCadastro() {
+    final aoCadastrarAluno = widget.onNovoAluno;
+    final aoCadastrarProfessor = widget.onNovoProfessor;
+    if (aoCadastrarAluno == null || aoCadastrarProfessor == null) return null;
+
+    final alunos = _categoria == CategoriaUsuariosAdmin.alunos;
+    return FloatingActionButton.extended(
+      onPressed: alunos ? aoCadastrarAluno : aoCadastrarProfessor,
+      backgroundColor: TelaUsuariosAdmin._verde,
+      foregroundColor: Colors.white,
+      icon: Icon(alunos ? Icons.person_add : Icons.badge_outlined),
+      label: Text(alunos ? 'Novo aluno' : 'Novo professor'),
+    );
   }
 
   Widget _abasCategoria() {
@@ -149,20 +193,38 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   }
 
   Widget _filtrosStatus() {
+    final aoMudar = widget.onMudarFiltro;
     return Row(
       children: [
         _FiltroStatus(
           rotulo: 'Ativos',
-          selecionado: _filtro == FiltroUsuariosAdmin.ativos,
-          onTap: () => setState(() => _filtro = FiltroUsuariosAdmin.ativos),
+          selecionado: widget.filtro == FiltroUsuariosAdmin.ativos,
+          onTap: () => aoMudar?.call(FiltroUsuariosAdmin.ativos),
         ),
         const SizedBox(width: 8),
         _FiltroStatus(
           rotulo: 'Inativos',
-          selecionado: _filtro == FiltroUsuariosAdmin.inativos,
-          onTap: () => setState(() => _filtro = FiltroUsuariosAdmin.inativos),
+          selecionado: widget.filtro == FiltroUsuariosAdmin.inativos,
+          onTap: () => aoMudar?.call(FiltroUsuariosAdmin.inativos),
         ),
       ],
+    );
+  }
+
+  /// Paginação só para alunos e só quando há mais de uma página.
+  bool get _mostrarPaginacao =>
+      _categoria == CategoriaUsuariosAdmin.alunos &&
+      widget.estado == EstadoUsuariosAdmin.dados &&
+      _totalPaginas > 1;
+
+  int get _totalPaginas =>
+      (widget.dados.totalAlunos / tamanhoPaginaUsuariosAdmin).ceil();
+
+  Widget _paginacao() {
+    return _Paginacao(
+      pagina: widget.pagina,
+      totalPaginas: _totalPaginas,
+      onMudarPagina: widget.onMudarPagina,
     );
   }
 
@@ -195,9 +257,8 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
     final usuarios = _categoria == CategoriaUsuariosAdmin.alunos
         ? widget.dados.alunos
         : widget.dados.professores;
-    final ativos = _filtro == FiltroUsuariosAdmin.ativos;
+    // A situação já vem filtrada do servidor. Só a busca por nome fica aqui.
     final filtrados = usuarios
-        .where((usuario) => usuario.ativo == ativos)
         .where((usuario) => usuario.nome.toLowerCase().contains(_termo))
         .toList(growable: false);
 
@@ -205,7 +266,8 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
       final categoria = _categoria == CategoriaUsuariosAdmin.alunos
           ? 'aluno'
           : 'professor';
-      final situacao = ativos ? 'ativo' : 'inativo';
+      final situacao =
+          widget.filtro == FiltroUsuariosAdmin.ativos ? 'ativo' : 'inativo';
       return _EstadoLista(
         icone: Icons.search,
         mensagem: _termo.isEmpty
@@ -318,6 +380,14 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
       widget.onSelecionarUsuario!(usuario);
       return;
     }
+    final abrirAluno = widget.onAbrirAluno;
+    final id = usuario.id;
+    if (_categoria == CategoriaUsuariosAdmin.alunos &&
+        abrirAluno != null &&
+        id != null) {
+      abrirAluno(id);
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
@@ -369,6 +439,103 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
           duration: const Duration(seconds: 2),
         ),
       );
+  }
+}
+
+/// Setas e números de página. Mostra até cinco números em volta da atual.
+class _Paginacao extends StatelessWidget {
+  const _Paginacao({
+    required this.pagina,
+    required this.totalPaginas,
+    this.onMudarPagina,
+  });
+
+  final int pagina;
+  final int totalPaginas;
+  final ValueChanged<int>? onMudarPagina;
+
+  @override
+  Widget build(BuildContext context) {
+    var primeira = pagina - 2;
+    if (primeira + 4 > totalPaginas) primeira = totalPaginas - 4;
+    if (primeira < 1) primeira = 1;
+    final ultima = primeira + 4 > totalPaginas ? totalPaginas : primeira + 4;
+    final aoMudar = onMudarPagina;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          tooltip: 'Página anterior',
+          onPressed: aoMudar == null || pagina <= 1
+              ? null
+              : () => aoMudar(pagina - 1),
+          icon: const Icon(Icons.chevron_left, color: TelaUsuariosAdmin._verde),
+        ),
+        for (var numero = primeira; numero <= ultima; numero++) ...[
+          if (numero > primeira) const SizedBox(width: 4),
+          _BotaoPagina(
+            numero: numero,
+            selecionada: numero == pagina,
+            onTap: aoMudar == null || numero == pagina
+                ? null
+                : () => aoMudar(numero),
+          ),
+        ],
+        IconButton(
+          tooltip: 'Próxima página',
+          onPressed: aoMudar == null || pagina >= totalPaginas
+              ? null
+              : () => aoMudar(pagina + 1),
+          icon: const Icon(Icons.chevron_right, color: TelaUsuariosAdmin._verde),
+        ),
+      ],
+    );
+  }
+}
+
+class _BotaoPagina extends StatelessWidget {
+  const _BotaoPagina({
+    required this.numero,
+    required this.selecionada,
+    required this.onTap,
+  });
+
+  final int numero;
+  final bool selecionada;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selecionada,
+      label: 'Página $numero',
+      child: Material(
+        color: selecionada
+            ? TelaUsuariosAdmin._verde
+            : const Color(0xFFEFF3F2),
+        borderRadius: BorderRadius.circular(5),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(5),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Text(
+                '$numero',
+                style: TextStyle(
+                  color: selecionada ? Colors.white : TelaUsuariosAdmin._texto,
+                  fontSize: 12,
+                  fontWeight: selecionada ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -491,6 +658,7 @@ class _LinhaUsuario extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: 67,
+          width: double.infinity,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Column(
