@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:grazifit_app/core/design_system/components/dialogo_confirmacao.dart';
 import 'package:grazifit_app/core/network/api_exception.dart';
 import 'package:grazifit_app/core/network/mensagem_erro.dart';
 import 'package:grazifit_app/features/inicio/screens/paginas_admin.dart';
@@ -183,6 +184,11 @@ Future<void> _salvar(WidgetTester tester) async {
   await tester.tap(find.text('Salvar cadastro'));
   await tester.pumpAndSettle();
 }
+
+Finder _acaoDoDialogo(String acao) => find.descendant(
+  of: find.byKey(chaveDialogoConfirmacao),
+  matching: find.text(acao),
+);
 
 Future<void> _voltar(WidgetTester tester) async {
   await tester.tap(find.byIcon(Icons.arrow_back));
@@ -558,6 +564,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Inativar'));
       await tester.pumpAndSettle();
+      await tester.tap(_acaoDoDialogo('Inativar'));
+      await tester.pumpAndSettle();
 
       expect(repositorio.status, [false]);
       expect(find.text('Aluno inativado.'), findsOneWidget);
@@ -582,6 +590,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reativar'));
       await tester.pumpAndSettle();
+      await tester.tap(_acaoDoDialogo('Reativar'));
+      await tester.pumpAndSettle();
       expect(repositorio.status, [true]);
 
       await _voltar(tester);
@@ -600,8 +610,75 @@ void main() {
 
       await tester.tap(find.text('Inativar'));
       await tester.pumpAndSettle();
+      await tester.tap(_acaoDoDialogo('Inativar'));
+      await tester.pumpAndSettle();
 
       expect(find.text(mensagemDoErro(erro)), findsOneWidget);
+      expect(find.text('Inativar'), findsOneWidget);
+    });
+
+    testWidgets('inativar pede confirmação com título e texto do aluno', (
+      tester,
+    ) async {
+      final repositorio = _AlunoFalso();
+      await _abrirEdicao(tester, repositorio);
+
+      await tester.tap(find.text('Inativar'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(chaveDialogoConfirmacao), findsOneWidget);
+      expect(find.text('Inativar o aluno?'), findsOneWidget);
+      expect(
+        find.text('O aluno deixa de conseguir entrar no app.'),
+        findsOneWidget,
+      );
+      expect(repositorio.status, isEmpty);
+    });
+
+    testWidgets('reativar pede confirmação com título e texto do aluno', (
+      tester,
+    ) async {
+      final repositorio = _AlunoFalso(ativo: false);
+      await _abrirEdicao(tester, repositorio);
+
+      await tester.tap(find.text('Reativar'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(chaveDialogoConfirmacao), findsOneWidget);
+      expect(find.text('Reativar o aluno?'), findsOneWidget);
+      expect(
+        find.text('O aluno volta a conseguir entrar no app.'),
+        findsOneWidget,
+      );
+      expect(repositorio.status, isEmpty);
+    });
+
+    testWidgets('Voltar no diálogo de inativar não chama a API', (
+      tester,
+    ) async {
+      final repositorio = _AlunoFalso();
+      await _abrirEdicao(tester, repositorio);
+
+      await tester.tap(find.text('Inativar'));
+      await tester.pumpAndSettle();
+      await tester.tap(_acaoDoDialogo('Voltar'));
+      await tester.pumpAndSettle();
+
+      expect(repositorio.status, isEmpty);
+      expect(find.text('Inativar'), findsOneWidget);
+      expect(find.text('Aluno inativado.'), findsNothing);
+    });
+
+    testWidgets('toque fora do diálogo não chama a API', (tester) async {
+      final repositorio = _AlunoFalso();
+      await _abrirEdicao(tester, repositorio);
+
+      await tester.tap(find.text('Inativar'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      expect(repositorio.status, isEmpty);
       expect(find.text('Inativar'), findsOneWidget);
     });
   });
