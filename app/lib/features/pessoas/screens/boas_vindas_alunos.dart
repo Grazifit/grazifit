@@ -1,27 +1,35 @@
 import 'package:flutter/material.dart';
 
 import '../../agendamentos/screens/tela_agenda_aluno.dart';
+import '../data/perfil_repository.dart';
+import '../widgets/limite_saude.dart';
 
 /// Tela de boas-vindas / anamnese rápida do aluno.
 /// Exibida antes de iniciar o fluxo de treino, para coletar
 /// restrições médicas e observações de saúde.
 class TelaBoasVindasAluno extends StatefulWidget {
   final String nomeAluno;
-  /// Chamado ao tocar em "Continuar", com o que foi digitado (ex.: para
-  /// enviar ao backend). Opcional: a navegação para a Agenda é feita aqui.
+
+  /// Envia a saúde no "Continuar". Sem ele, nada é enviado.
+  final PerfilRepository? repository;
+
+  /// Chamado depois de salvar, com o texto aparado. Opcional.
   final void Function(String restricaoMedica, String observacoesSaude)?
       onContinuar;
 
-  /// Chamado quando o aluno opta por "Preencher depois".
-  /// Se não for informado, o botão pula direto chamando [onContinuar]
-  /// com os campos vazios.
+  /// Chamado em "Preencher depois". Nada é enviado.
   final VoidCallback? onPular;
+
+  /// Chamado ao concluir. Sem ele, a Agenda abre por Navigator.
+  final VoidCallback? aoConcluir;
 
   const TelaBoasVindasAluno({
     super.key,
     required this.nomeAluno,
+    this.repository,
     this.onContinuar,
     this.onPular,
+    this.aoConcluir,
   });
 
   @override
@@ -31,6 +39,10 @@ class TelaBoasVindasAluno extends StatefulWidget {
 class _TelaBoasVindasAlunoState extends State<TelaBoasVindasAluno> {
   final _restricaoController = TextEditingController();
   final _observacoesController = TextEditingController();
+  bool _salvando = false;
+
+  /// Limite por campo de saúde, em caracteres. Igual ao do backend.
+  static const int limiteSaude = limiteCaracteresSaude;
 
   static const Color corDestaque = Color(0xFFE8622C); // laranja do nome
   static const Color corBotao = Color(0xFF0F3D3E); // verde escuro do botão
@@ -42,28 +54,65 @@ class _TelaBoasVindasAlunoState extends State<TelaBoasVindasAluno> {
     super.dispose();
   }
 
-  void _irParaAgenda() {
+  bool _excede(TextEditingController campo) =>
+      contarCaracteresSaude(campo.text) > limiteSaude;
+
+  void _concluir() {
+    final aoConcluir = widget.aoConcluir;
+    if (aoConcluir != null) {
+      aoConcluir();
+      return;
+    }
     // pushReplacement: o botão voltar não retorna para as boas-vindas.
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const TelaAgendaAluno()),
     );
   }
 
-  void _continuar() {
-    widget.onContinuar?.call(
-      _restricaoController.text.trim(),
-      _observacoesController.text.trim(),
+  void _avisar(String mensagem) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(mensagem)),
     );
-    _irParaAgenda();
   }
 
-  void _pular() {
-    if (widget.onPular != null) {
-      widget.onPular!();
-    } else {
-      widget.onContinuar?.call('', '');
+  Future<void> _continuar() async {
+    if (_salvando) return;
+    // Acima do limite não envia; o erro já aparece no campo.
+    if (_excede(_restricaoController) || _excede(_observacoesController)) {
+      return;
     }
-    _irParaAgenda();
+
+    final restricao = _restricaoController.text.trim();
+    final observacoes = _observacoesController.text.trim();
+    final repo = widget.repository;
+    if (repo != null) {
+      setState(() => _salvando = true);
+      try {
+        await repo.atualizarSaude(
+          restricaoMedica: restricao,
+          observacaoSaude: observacoes,
+        );
+      } on Object {
+        if (!mounted) return;
+        setState(() => _salvando = false);
+        _avisar(
+          'Não foi possível salvar agora. Tente de novo ou toque em '
+          'Preencher depois.',
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
+
+    widget.onContinuar?.call(restricao, observacoes);
+    _concluir();
+  }
+
+  Future<void> _pular() async {
+    if (_salvando) return;
+    // Nada é enviado. Esta tela só aparece no primeiro login.
+    widget.onPular?.call();
+    _concluir();
   }
 
   @override
@@ -88,7 +137,7 @@ class _TelaBoasVindasAlunoState extends State<TelaBoasVindasAluno> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Bem-vinda,',
+                'Bem-vindo(a),',
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.bold,
@@ -140,7 +189,7 @@ class _TelaBoasVindasAlunoState extends State<TelaBoasVindasAluno> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: _continuar,
+                  onPressed: _salvando ? null : _continuar,
                   child: const Text(
                     'Continuar',
                     style: TextStyle(
@@ -195,8 +244,12 @@ class _TelaBoasVindasAlunoState extends State<TelaBoasVindasAluno> {
           controller: controller,
           maxLines: 2,
           minLines: 1,
+          onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: hint,
+            errorText: _excede(controller)
+                ? 'Use no máximo $limiteSaude caracteres.'
+                : null,
             hintStyle: const TextStyle(color: Colors.black38),
             filled: true,
             fillColor: Colors.white,
@@ -217,9 +270,22 @@ class _TelaBoasVindasAlunoState extends State<TelaBoasVindasAluno> {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
-          helper,
-          style: const TextStyle(fontSize: 11.5, color: Colors.black38),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                helper,
+                style: const TextStyle(fontSize: 11.5, color: Colors.black38),
+              ),
+            ),
+            Text(
+              '${contarCaracteresSaude(controller.text)}/$limiteSaude',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: _excede(controller) ? Colors.red : Colors.black38,
+              ),
+            ),
+          ],
         ),
       ],
     );

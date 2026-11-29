@@ -129,6 +129,7 @@ class AlunoRepository {
 
   /// Altera so os campos nao nulos e, com [endereco], cria ou troca o
   /// endereco do aluno na mesma transacao: falha no aluno desfaz o endereco.
+  /// Saude nula nao mexe; `''` grava NULL.
   /// Devolve `null` quando o aluno nao existe, sem gravar nada.
   Future<AlunoData?> atualizar(
     int idAluno, {
@@ -136,6 +137,8 @@ class AlunoRepository {
     String? telefone,
     String? email,
     EnderecoDto? endereco,
+    String? restricaoMedica,
+    String? observacaoSaude,
   }) {
     return _db.transaction(() async {
       int? idEnderecoNovo;
@@ -154,6 +157,8 @@ class AlunoRepository {
           nome != null ||
           telefone != null ||
           email != null ||
+          restricaoMedica != null ||
+          observacaoSaude != null ||
           idEnderecoNovo != null;
       if (!alterarAluno) return buscarAlunoPorId(idAluno);
 
@@ -165,6 +170,8 @@ class AlunoRepository {
               nome: Value.absentIfNull(nome),
               telefone: Value.absentIfNull(telefone),
               email: Value.absentIfNull(email),
+              restricaoMedica: _valorSaude(restricaoMedica),
+              observacaoSaude: _valorSaude(observacaoSaude),
               idEndereco: idEnderecoNovo == null
                   ? const Value.absent()
                   : Value(idEnderecoNovo),
@@ -174,6 +181,11 @@ class AlunoRepository {
       return linhas.isEmpty ? null : linhas.single;
     });
   }
+
+  /// Ausente nao mexe; vazio grava NULL.
+  static Value<String?> _valorSaude(String? valor) => valor == null
+      ? const Value.absent()
+      : Value(valor.isEmpty ? null : valor);
 
   /// Inativa (`false`) ou reativa (`true`). Devolve `false` quando o aluno
   /// nao existe.

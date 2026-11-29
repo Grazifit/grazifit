@@ -38,7 +38,14 @@ class _RepositorioFalso implements PerfilRepository {
   _RepositorioFalso({this.erro});
 
   final ApiException? erro;
-  final chamadas = <({String telefone, Map<String, dynamic>? endereco})>[];
+  final chamadas = <
+    ({
+      String telefone,
+      Map<String, dynamic>? endereco,
+      String? restricaoMedica,
+      String? observacaoSaude,
+    })
+  >[];
 
   @override
   Future<PerfilAluno> buscarPerfil() => throw UnimplementedError();
@@ -47,10 +54,23 @@ class _RepositorioFalso implements PerfilRepository {
   Future<void> atualizarPerfil({
     required String telefone,
     Map<String, dynamic>? endereco,
+    String? restricaoMedica,
+    String? observacaoSaude,
   }) async {
-    chamadas.add((telefone: telefone, endereco: endereco));
+    chamadas.add((
+      telefone: telefone,
+      endereco: endereco,
+      restricaoMedica: restricaoMedica,
+      observacaoSaude: observacaoSaude,
+    ));
     if (erro != null) throw erro!;
   }
+
+  @override
+  Future<void> atualizarSaude({
+    required String restricaoMedica,
+    required String observacaoSaude,
+  }) async {}
 
   @override
   Future<void> sair() async {}
@@ -100,6 +120,17 @@ Finder _campo(String rotulo) => find.descendant(
 /// Campo de texto editável cujo conteúdo é [valor].
 Finder _editavelCom(String valor) => find.byWidgetPredicate(
   (w) => w is EditableText && w.controller.text == valor,
+);
+
+PerfilAluno _perfilComSaude() => PerfilAluno(
+  nome: _perfil.nome,
+  desde: _perfil.desde,
+  email: _perfil.email,
+  telefone: _perfil.telefone,
+  cpf: _perfil.cpf,
+  nascimento: _perfil.nascimento,
+  restricaoMedica: 'Lesão no joelho',
+  observacoesSaude: 'Usa losartana',
 );
 
 Future<void> _preencherEndereco(WidgetTester tester) async {
@@ -164,7 +195,7 @@ void main() {
   });
 
   group('salvar', () {
-    testWidgets('envia só telefone e endereço', (tester) async {
+    testWidgets('envia telefone e endereço', (tester) async {
       final repositorio = _RepositorioFalso();
       await _abrir(tester, repositorio);
 
@@ -247,6 +278,76 @@ void main() {
         ..._enderecoSalvo,
         'cidade': 'Londrina',
       });
+    });
+  });
+
+  group('saúde', () {
+    testWidgets('restrição e observação aparecem pré-preenchidas', (
+      tester,
+    ) async {
+      await _abrir(tester, _RepositorioFalso(), perfil: _perfilComSaude());
+
+      expect(find.text('Informações de saúde'), findsOneWidget);
+      expect(_editavelCom('Lesão no joelho'), findsOneWidget);
+      expect(_editavelCom('Usa losartana'), findsOneWidget);
+    });
+
+    testWidgets('salvar envia telefone, endereço e saúde', (tester) async {
+      final repositorio = _RepositorioFalso();
+      await _abrir(tester, repositorio, perfil: _perfilComSaude());
+
+      await tester.enterText(_campo('Telefone'), '45988887777');
+      await tester.enterText(
+        _campo('Restrição médica'),
+        '  Cirurgia no ombro  ',
+      );
+      await _salvar(tester);
+
+      final enviado = repositorio.chamadas.single;
+      expect(enviado.telefone, '45988887777');
+      expect(enviado.endereco, isNull);
+      expect(enviado.restricaoMedica, 'Cirurgia no ombro');
+      expect(enviado.observacaoSaude, 'Usa losartana');
+    });
+
+    testWidgets('texto de 500 caracteres é aceito', (tester) async {
+      final repositorio = _RepositorioFalso();
+      await _abrir(tester, repositorio);
+
+      await tester.enterText(_campo('Observações de saúde'), 'a' * 500);
+      await _salvar(tester);
+
+      expect(repositorio.chamadas.single.observacaoSaude, 'a' * 500);
+    });
+
+    testWidgets('texto acima de 500 caracteres bloqueia o salvamento', (
+      tester,
+    ) async {
+      final repositorio = _RepositorioFalso();
+      await _abrir(tester, repositorio);
+
+      await tester.enterText(_campo('Observações de saúde'), 'a' * 501);
+      await tester.pump();
+      expect(find.text('501/500'), findsOneWidget);
+
+      await _salvar(tester);
+
+      expect(repositorio.chamadas, isEmpty);
+      expect(find.text('Use no máximo 500 caracteres.'), findsOneWidget);
+      expect(find.text('Salvar alterações'), findsOneWidget);
+    });
+
+    testWidgets('campos de saúde vazios são aceitos', (tester) async {
+      final repositorio = _RepositorioFalso();
+      await _abrir(tester, repositorio, perfil: _perfilComSaude());
+
+      await tester.enterText(_campo('Restrição médica'), '');
+      await tester.enterText(_campo('Observações de saúde'), '');
+      await _salvar(tester);
+
+      expect(repositorio.chamadas.single.restricaoMedica, '');
+      expect(repositorio.chamadas.single.observacaoSaude, '');
+      expect(find.text('Use no máximo 500 caracteres.'), findsNothing);
     });
   });
 

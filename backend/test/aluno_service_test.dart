@@ -102,6 +102,10 @@ class _RepositorioFalso implements AlunoRepository {
   /// O endereco que o service passou para `atualizar`.
   EnderecoDto? enderecoRecebido;
 
+  /// Saude que o service passou para `atualizar`; nulo = nao veio.
+  String? restricaoRecebida;
+  String? observacaoRecebida;
+
   @override
   Future<AlunoData?> atualizar(
     int idAluno, {
@@ -109,9 +113,13 @@ class _RepositorioFalso implements AlunoRepository {
     String? telefone,
     String? email,
     EnderecoDto? endereco,
+    String? restricaoMedica,
+    String? observacaoSaude,
   }) async {
     atualizacaoRecebida = {'nome': nome, 'telefone': telefone, 'email': email};
     enderecoRecebido = endereco;
+    restricaoRecebida = restricaoMedica;
+    observacaoRecebida = observacaoSaude;
     final atual = existentes[idAluno];
     if (atual == null) return null;
     return existentes[idAluno] = atual.copyWith(
@@ -788,6 +796,34 @@ void main() {
 
       expect(aluno.telefone, '11911112222');
       expect(repo.enderecoRecebido!.rua, 'Rua das Flores');
+    });
+
+    test('dono com saude chega ao repository; vazio segue como vazio', () async {
+      final repo = _RepositorioFalso()..existentes[7] = _alunoExistente(7);
+
+      await AlunoService(repo, hash: _hashFalso).atualizar(
+        7,
+        identidade: dono,
+        restricaoMedica: 'Hernia de disco',
+        observacaoSaude: '',
+      );
+
+      expect(repo.restricaoRecebida, 'Hernia de disco');
+      expect(repo.observacaoRecebida, '');
+    });
+
+    test('admin com saude -> AcessoNegado, nada gravado', () async {
+      final repo = _RepositorioFalso()..existentes[1] = _alunoExistente(1);
+
+      await expectLater(
+        () => AlunoService(repo, hash: _hashFalso).atualizar(
+          1,
+          identidade: identidadeAdmin,
+          observacaoSaude: 'Evitar impacto',
+        ),
+        throwsA(isA<AcessoNegado>()),
+      );
+      expect(repo.atualizacaoRecebida, isNull);
     });
 
     test('admin nao recebe endereco pelo service', () async {

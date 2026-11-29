@@ -25,12 +25,16 @@ class LoginResponseDto {
   final String papel;
   final String nome;
 
+  /// Verdadeiro so no primeiro login de um aluno (`data_ultimo_acesso` era nula).
+  final bool primeiroAcesso;
+
   const LoginResponseDto({
     required this.accessToken,
     required this.expiresIn,
     required this.id,
     required this.papel,
     required this.nome,
+    this.primeiroAcesso = false,
   });
 
   factory LoginResponseDto.fromJson(Map<String, dynamic> json) {
@@ -38,11 +42,14 @@ class LoginResponseDto {
     final tokenType = json['token_type'];
     final expiresIn = json['expires_in'];
     final usuario = json['usuario'];
+    // Ausente em respostas anteriores: tratado como falso.
+    final primeiroAcesso = json['primeiro_acesso'] ?? false;
 
     if (accessToken is! String ||
         tokenType != 'Bearer' ||
         expiresIn is! int ||
-        usuario is! Map<String, dynamic>) {
+        usuario is! Map<String, dynamic> ||
+        primeiroAcesso is! bool) {
       throw const FormatException('Resposta de login invalida');
     }
 
@@ -59,6 +66,7 @@ class LoginResponseDto {
       id: id,
       papel: papel,
       nome: nome,
+      primeiroAcesso: primeiroAcesso,
     );
   }
 
@@ -67,5 +75,6 @@ class LoginResponseDto {
     'token_type': 'Bearer',
     'expires_in': expiresIn,
     'usuario': {'id': id, 'papel': papel, 'nome': nome},
+    'primeiro_acesso': primeiroAcesso,
   };
 }

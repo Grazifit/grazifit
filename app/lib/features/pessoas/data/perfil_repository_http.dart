@@ -35,6 +35,8 @@ class PerfilRepositoryHttp implements PerfilRepository {
       cpf: (json['cpf'] as String?) ?? '',
       nascimento: _dataBr(json['data_nascimento'] as String?),
       endereco: json['endereco'] as Map<String, dynamic>?,
+      restricaoMedica: json['restricao_medica'] as String?,
+      observacoesSaude: json['observacao_saude'] as String?,
     );
   }
 
@@ -42,10 +44,25 @@ class PerfilRepositoryHttp implements PerfilRepository {
   Future<void> atualizarPerfil({
     required String telefone,
     Map<String, dynamic>? endereco,
+    String? restricaoMedica,
+    String? observacaoSaude,
   }) async {
     await _api.patch('/aluno/$_id', {
       'telefone': telefone.trim(),
       'endereco': ?endereco,
+      'restricao_medica': ?restricaoMedica,
+      'observacao_saude': ?observacaoSaude,
+    });
+  }
+
+  @override
+  Future<void> atualizarSaude({
+    required String restricaoMedica,
+    required String observacaoSaude,
+  }) async {
+    await _api.patch('/aluno/$_id', {
+      'restricao_medica': restricaoMedica,
+      'observacao_saude': observacaoSaude,
     });
   }
 

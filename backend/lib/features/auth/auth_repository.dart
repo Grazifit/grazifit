@@ -85,12 +85,16 @@ class AuthRepository {
     return linha != null;
   }
 
-  Future<void> registrarSessao(
+  /// Cria a sessao e grava o ultimo acesso do aluno na mesma transacao.
+  /// Devolve se era o primeiro acesso (sempre falso para admin e professor),
+  /// lido antes da gravacao. Qualquer falha desfaz a transacao inteira, sem
+  /// sessao parcial.
+  Future<bool> registrarSessao(
     TokenEmitido token,
     Identidade identidade, {
     required String senhaHashEsperada,
-  }) async {
-    await _db.transaction(() async {
+  }) {
+    return _db.transaction(() async {
       final (tabela, colunaId) = switch (identidade.papel) {
         Papel.admin => ('admin', 'id_admin'),
         Papel.professor => ('professor', 'id_professor'),
@@ -121,7 +125,29 @@ class AuthRepository {
           ),
         ],
       );
+      if (identidade.papel != Papel.aluno) return false;
+      return _registrarAcessoAluno(identidade.id);
     });
+  }
+
+  /// Le se o aluno nunca acessou (data nula) e grava o acesso agora, sob
+  /// bloqueio. Lanca [CredencialAlterada] se o aluno nao existe mais. Deve
+  /// rodar dentro da transacao de [registrarSessao].
+  Future<bool> _registrarAcessoAluno(int idAluno) async {
+    final linha = await _db
+        .customSelect(
+          'SELECT data_ultimo_acesso IS NULL AS primeiro FROM aluno '
+          'WHERE id_aluno = \$1 FOR UPDATE',
+          variables: [Variable.withInt(idAluno)],
+        )
+        .getSingleOrNull();
+    if (linha == null) throw const CredencialAlterada();
+    final primeiro = linha.read<bool>('primeiro');
+    await _db.customStatement(
+      'UPDATE aluno SET data_ultimo_acesso = now() WHERE id_aluno = \$1',
+      [idAluno],
+    );
+    return primeiro;
   }
 
   Future<bool> sessaoAtiva(TokenValidado token) async {

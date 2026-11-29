@@ -138,9 +138,9 @@ class AlunoService {
     return (itens: itens, total: total);
   }
 
-  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone e
-  /// endereco; nome e e-mail chegam so do admin (o controller recusa os
-  /// demais campos travados antes). Campo nulo fica como esta.
+  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone,
+  /// endereco e saude; nome e e-mail so do admin, saude so do proprio aluno.
+  /// Campo nulo fica como esta; saude `''` limpa o campo.
   ///
   /// A forma (tamanho, presenca) ja foi conferida pelo controller; aqui
   /// fica a regra: existencia, formato de e-mail e unicidade entre perfis.
@@ -152,10 +152,16 @@ class AlunoService {
     String? telefone,
     String? email,
     EnderecoDto? endereco,
+    String? restricaoMedica,
+    String? observacaoSaude,
   }) async {
     exigirAdminOuDono(identidade, idAluno);
     _exigirIdPossivel(idAluno);
     if (identidade.papel != Papel.admin && (nome != null || email != null)) {
+      throw const AcessoNegado();
+    }
+    if (identidade.papel == Papel.admin &&
+        (restricaoMedica != null || observacaoSaude != null)) {
       throw const AcessoNegado();
     }
     if (await _repository.buscarAlunoPorId(idAluno) == null) {
@@ -189,6 +195,8 @@ class AlunoService {
       telefone: telefone?.trim(),
       email: emailNormalizado,
       endereco: endereco,
+      restricaoMedica: restricaoMedica,
+      observacaoSaude: observacaoSaude,
     );
     if (aluno == null) {
       throw const AlunoNotFoundException();

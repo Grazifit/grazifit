@@ -43,32 +43,42 @@ class AlunoController {
   static const int _telefoneMax = 20;
   static const int _emailMax = 255;
 
+  /// Texto livre de saude, medido sem as pontas, em caracteres (code points).
+  static const int _saudeMax = 500;
+
   static const int _limitPadrao = 20;
   static const int _limitMaximo = 100;
 
   /// Admin: nome, telefone e e-mail.
   static const List<String> _editaveis = ['nome', 'telefone', 'email'];
 
-  /// Proprio aluno: telefone e endereco.
-  static const List<String> _editaveisDoAluno = ['telefone', EnderecoDto.chave];
+  /// Proprio aluno: telefone, endereco e saude.
+  static const List<String> _editaveisDoAluno = [
+    'telefone',
+    EnderecoDto.chave,
+    'restricao_medica',
+    'observacao_saude',
+  ];
 
-  /// Campos que o proprio aluno nao edita (academia e saude). Recebem 403
-  /// sem gravar.
+  /// Campos de saude, editados so pelo proprio aluno.
+  static const List<String> _chavesSaude = [
+    'restricao_medica',
+    'observacao_saude',
+  ];
+
+  /// Campos que o proprio aluno nao edita (academia). Recebem 403 sem
+  /// gravar.
   static const List<String> _travadosDoAluno = [
     'nome',
     'email',
     'cpf',
     'data_nascimento',
     'senha',
-    'restricao_medica',
-    'observacao_saude',
   ];
 
-  /// Chaves recusadas na criacao, com o motivo: saude e preenchida pelo
-  /// proprio aluno, e o endereco so entra como objeto `endereco`.
+  /// Chaves recusadas na criacao com 400: o endereco so entra como objeto
+  /// `endereco`.
   static const Map<String, String> _recusadosNaCriacao = {
-    'restricao_medica': 'Preenchido pelo proprio aluno.',
-    'observacao_saude': 'Preenchido pelo proprio aluno.',
     'id_endereco': 'Envie o objeto endereco.',
   };
 
@@ -82,6 +92,11 @@ class AlunoController {
     final payload = await _lerObjeto(req);
     if (payload == null) {
       return _envelope(CodigoErro.jsonInvalido);
+    }
+
+    // Saude e do proprio aluno: admin recebe 403 sem gravar.
+    if (_chavesSaude.any(payload.containsKey)) {
+      return _envelope(CodigoErro.acessoNegado);
     }
 
     final recusado = _recusadosNaCriacao.keys
@@ -205,8 +220,8 @@ class AlunoController {
     });
   }
 
-  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone e
-  /// endereco; campo travado recebe 403 sem gravar. Qualquer outra
+  /// Admin edita nome, telefone e e-mail. O proprio aluno edita telefone,
+  /// endereco e saude; campo travado recebe 403 sem gravar. Qualquer outra
   /// chave e recusada: ignorar faria o cliente achar que mudou.
   Future<Response> _atualizarAluno(Request req, String id) {
     final identidade = identidadeDaRequisicao(req);
@@ -226,6 +241,10 @@ class AlunoController {
           _travadosDoAluno.any((chave) => payload.containsKey(chave))) {
         return _envelope(CodigoErro.acessoNegado);
       }
+      // Saude e so do proprio aluno: admin recebe 403 sem gravar.
+      if (ehAdmin && _chavesSaude.any(payload.containsKey)) {
+        return _envelope(CodigoErro.acessoNegado);
+      }
 
       final formaInvalida = ehAdmin
           ? _validarEdicao(payload)
@@ -242,6 +261,8 @@ class AlunoController {
         telefone: _texto(payload['telefone']),
         email: _texto(payload['email']),
         endereco: EnderecoDto.doCorpo(payload[EnderecoDto.chave]),
+        restricaoMedica: _saudeDoCorpo(payload, 'restricao_medica'),
+        observacaoSaude: _saudeDoCorpo(payload, 'observacao_saude'),
       );
       return _json(200, _alunoJson(aluno));
     });
@@ -314,7 +335,7 @@ class AlunoController {
     }
   }
 
-  /// Proprio aluno: so telefone e endereco. Chave fora disso, corpo vazio,
+  /// Proprio aluno: telefone, endereco e saude. Chave fora disso, corpo vazio,
   /// telefone em branco ou endereco nulo sao recusados; depois, os tamanhos.
   Response? _validarEdicaoDoAluno(Map<String, dynamic> payload) {
     final naoEditavel = payload.keys
@@ -344,7 +365,33 @@ class AlunoController {
       return _campoInvalido(EnderecoDto.chave, 'Deve ser um objeto.');
     }
 
+    final saude = _validarSaude(payload);
+    if (saude != null) return saude;
+
     return _validarTamanhos(telefone: _texto(payload['telefone']));
+  }
+
+  /// Texto ou nulo, sem as pontas, de ate [_saudeMax] caracteres.
+  Response? _validarSaude(Map<String, dynamic> payload) {
+    for (final chave in _chavesSaude) {
+      if (!payload.containsKey(chave)) continue;
+      final valor = payload[chave];
+      if (valor != null && valor is! String) {
+        return _campoInvalido(chave, 'Deve ser um texto ou nulo.');
+      }
+      if (valor is String && valor.trim().runes.length > _saudeMax) {
+        return _campoInvalido(chave, 'Deve ter ate $_saudeMax caracteres.');
+      }
+    }
+    return null;
+  }
+
+  /// Valor de saude para o service: ausente vira `null` (nao muda), nulo ou
+  /// em branco vira `''` (limpa), texto vem sem as pontas.
+  String? _saudeDoCorpo(Map<String, dynamic> payload, String chave) {
+    if (!payload.containsKey(chave)) return null;
+    final valor = payload[chave];
+    return valor is String ? valor.trim() : '';
   }
 
   /// Usada pelo admin. Chaves fora de [_editaveis], corpo vazio e valor que

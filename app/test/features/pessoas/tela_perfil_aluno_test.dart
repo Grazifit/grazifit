@@ -21,6 +21,14 @@ class _RepositorioFalso implements PerfilRepository {
   Future<void> atualizarPerfil({
     required String telefone,
     Map<String, dynamic>? endereco,
+    String? restricaoMedica,
+    String? observacaoSaude,
+  }) async {}
+
+  @override
+  Future<void> atualizarSaude({
+    required String restricaoMedica,
+    required String observacaoSaude,
   }) async {}
 
   @override

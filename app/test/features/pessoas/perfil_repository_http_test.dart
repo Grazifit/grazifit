@@ -149,4 +149,84 @@ void main() {
       ),
     );
   });
+
+  test('buscarPerfil traz restrição e observação salvas', () async {
+    final perfil = await repositorio(
+      http.Response(
+        jsonEncode({
+          'nome': 'Ana Beatriz Ramos',
+          'email': 'ana.ramos@exemplo.com',
+          'telefone': '45990000000',
+          'cpf': '52998224725',
+          'data_nascimento': '1996-07-14',
+          'restricao_medica': 'Lesão no joelho',
+          'observacao_saude': 'Usa losartana',
+        }),
+        200,
+      ),
+    ).buscarPerfil();
+
+    expect(perfil.restricaoMedica, 'Lesão no joelho');
+    expect(perfil.observacoesSaude, 'Usa losartana');
+  });
+
+  test('atualizarSaude envia restrição e observação no PATCH do aluno', () async {
+    http.Request? enviada;
+    await repositorio(
+      http.Response('{}', 200),
+      (request) => enviada = request,
+    ).atualizarSaude(restricaoMedica: 'Lesão no joelho', observacaoSaude: '');
+
+    expect(enviada!.method, 'PATCH');
+    expect(enviada!.url.path, '/aluno/7');
+    expect(jsonDecode(enviada!.body), {
+      'restricao_medica': 'Lesão no joelho',
+      'observacao_saude': '',
+    });
+  });
+
+  test('atualizarPerfil envia telefone, endereço e saúde no PATCH do aluno', () async {
+    http.Request? enviada;
+    const endereco = {
+      'rua': 'Rua XV de Novembro',
+      'numero': '100',
+      'cep': '80000000',
+    };
+    await repositorio(
+      http.Response('{}', 200),
+      (request) => enviada = request,
+    ).atualizarPerfil(
+      telefone: '45988887777',
+      endereco: endereco,
+      restricaoMedica: 'Lesão no joelho',
+      observacaoSaude: 'Usa losartana',
+    );
+
+    expect(enviada!.method, 'PATCH');
+    expect(enviada!.url.path, '/aluno/7');
+    expect(jsonDecode(enviada!.body), {
+      'telefone': '45988887777',
+      'endereco': endereco,
+      'restricao_medica': 'Lesão no joelho',
+      'observacao_saude': 'Usa losartana',
+    });
+  });
+
+  test('atualizarPerfil com saúde vazia envia campos vazios', () async {
+    http.Request? enviada;
+    await repositorio(
+      http.Response('{}', 200),
+      (request) => enviada = request,
+    ).atualizarPerfil(
+      telefone: '45988887777',
+      restricaoMedica: '',
+      observacaoSaude: '',
+    );
+
+    expect(jsonDecode(enviada!.body), {
+      'telefone': '45988887777',
+      'restricao_medica': '',
+      'observacao_saude': '',
+    });
+  });
 }

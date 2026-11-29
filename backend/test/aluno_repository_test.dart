@@ -392,6 +392,47 @@ void main() {
       expect(editado.email, aluno.email);
     });
 
+      test('grava restricao_medica e observacao_saude', () async {
+        final aluno = await novoAluno();
+
+        final editado = await repositorio.atualizar(
+          aluno.idAluno,
+          restricaoMedica: 'Asma',
+          observacaoSaude: 'Usar bombinha',
+        );
+
+        expect(editado!.restricaoMedica, 'Asma');
+        expect(editado.observacaoSaude, 'Usar bombinha');
+      });
+
+      test('campo nulo nao muda o valor ja gravado', () async {
+        final aluno = await novoAluno();
+        await repositorio.atualizar(
+          aluno.idAluno,
+          restricaoMedica: 'Asma',
+          observacaoSaude: 'Bombinha',
+        );
+
+        final editado = await repositorio.atualizar(
+          aluno.idAluno,
+          observacaoSaude: 'Nova observacao',
+        );
+
+        expect(editado!.restricaoMedica, 'Asma');
+        expect(editado.observacaoSaude, 'Nova observacao');
+      });
+
+      test('vazio grava NULL', () async {
+        final aluno = await novoAluno();
+        await repositorio.atualizar(aluno.idAluno, restricaoMedica: 'Asma');
+
+        final editado = await repositorio.atualizar(
+          aluno.idAluno,
+          restricaoMedica: '',
+        );
+
+        expect(editado!.restricaoMedica, isNull);
+      });
     test('atualizar aluno inexistente devolve null', () async {
       expect(await repositorio.atualizar(-1, nome: 'X'), isNull);
     });

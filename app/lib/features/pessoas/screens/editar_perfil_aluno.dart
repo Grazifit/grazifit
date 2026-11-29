@@ -7,8 +7,9 @@ import '../../../core/network/mensagem_erro.dart';
 import '../data/perfil_aluno.dart';
 import '../data/perfil_repository.dart';
 import '../widgets/endereco_opcional.dart';
+import '../widgets/limite_saude.dart';
 
-/// Tela de edição de perfil do aluno. Telefone e endereço são editáveis.
+/// Tela de edição de perfil do aluno. Telefone, endereço e saúde são editáveis.
 /// Nome, e-mail, CPF e nascimento aparecem em leitura: a academia os altera.
 class EditarPerfilAlunoScreen extends StatefulWidget {
   /// Dados atuais do aluno, usados para pré-preencher os campos.
@@ -35,6 +36,8 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
   static const String kAvisoAcademia = 'Alteração pela academia';
 
   late final TextEditingController _telefoneCtrl;
+  late final TextEditingController _restricaoCtrl;
+  late final TextEditingController _observacoesCtrl;
   final _endereco = EnderecoController();
   final _formKey = GlobalKey<FormState>();
 
@@ -49,12 +52,20 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
   void initState() {
     super.initState();
     _telefoneCtrl = TextEditingController(text: widget.perfil.telefone);
+    _restricaoCtrl = TextEditingController(
+      text: widget.perfil.restricaoMedica ?? '',
+    );
+    _observacoesCtrl = TextEditingController(
+      text: widget.perfil.observacoesSaude ?? '',
+    );
     _endereco.preencherCom(widget.perfil.endereco);
   }
 
   @override
   void dispose() {
     _telefoneCtrl.dispose();
+    _restricaoCtrl.dispose();
+    _observacoesCtrl.dispose();
     _endereco.dispose();
     super.dispose();
   }
@@ -74,6 +85,8 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
         telefone: _telefoneCtrl.text.trim(),
         // Sem endereço preenchido, o campo não é enviado.
         endereco: _endereco.toJson(),
+        restricaoMedica: _restricaoCtrl.text.trim(),
+        observacaoSaude: _observacoesCtrl.text.trim(),
       );
       if (!mounted) return;
       navigator.pop(true);
@@ -134,6 +147,8 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
                       _buildCamposDestacados(),
                       const SizedBox(height: 20),
                       _buildEnderecoExpansivel(),
+                      const SizedBox(height: 12),
+                      _buildSaude(),
                       const SizedBox(height: 12),
                       _buildAvaliacaoFisica(),
                     ],
@@ -298,6 +313,96 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
               style: const TextStyle(fontSize: 12, color: Colors.redAccent),
             ),
           ),
+      ],
+    );
+  }
+
+  Widget _buildSaude() {
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Informações de saúde',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: Colors.black87,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _buildCampoSaude(
+            label: 'Restrição médica',
+            helper: 'Lesões, cirurgias, limitações. Opcional.',
+            controller: _restricaoCtrl,
+          ),
+          const SizedBox(height: 16),
+          _buildCampoSaude(
+            label: 'Observações de saúde',
+            helper: 'Medicamentos, condições, o que achar relevante. Opcional.',
+            controller: _observacoesCtrl,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Campo de saúde com contador e limite de [limiteCaracteresSaude].
+  Widget _buildCampoSaude({
+    required String label,
+    required String helper,
+    required TextEditingController controller,
+  }) {
+    final excede = erroLimiteSaude(controller.text) != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13,
+            color: Colors.black87,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          maxLines: 2,
+          minLines: 1,
+          validator: erroLimiteSaude,
+          onChanged: (_) => setState(() {}),
+          style: const TextStyle(fontSize: 15),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: kFieldFill,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                helper,
+                style: const TextStyle(fontSize: 11.5, color: kHint),
+              ),
+            ),
+            Text(
+              '${contarCaracteresSaude(controller.text)}/$limiteCaracteresSaude',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: excede ? Colors.redAccent : kHint,
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
