@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../features/auth/state/auth_controller.dart';
 import '../tokens/cores_provisorias.dart';
+import 'dialogo_confirmacao.dart';
 
 /// Botão de logout. Pede confirmação, chama `POST /auth/logout` e encerra a
 /// sessão; o guard de rotas (core/routing) leva para o login.
@@ -12,23 +13,13 @@ class BotaoSair extends ConsumerWidget {
   const BotaoSair({super.key});
 
   Future<void> _confirmar(BuildContext context, WidgetRef ref) async {
-    final sair = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sair da conta?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Sair'),
-          ),
-        ],
-      ),
+    final sair = await mostrarDialogoConfirmacao(
+      context,
+      titulo: 'Sair da conta?',
+      acao: 'Sair',
+      destrutivo: true,
     );
-    if (sair ?? false) {
+    if (sair) {
       await ref.read(authControllerProvider.notifier).sair();
     }
   }

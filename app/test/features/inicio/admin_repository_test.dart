@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grazifit_app/core/network/api_client.dart';
+import 'package:grazifit_app/core/network/api_exception.dart';
+import 'package:grazifit_app/features/aulas/data/aula_avulsa_admin_data.dart';
 import 'package:grazifit_app/features/inicio/data/admin_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -129,5 +131,120 @@ void main() {
     final dados = await repositorio.buscarUsuarios();
 
     expect(dados.totalAlunos, 2);
+  });
+
+  test('buscarProfessoresAtivos pede GET /professor ativos e lê id e nome',
+      () async {
+    http.Request? enviada;
+    final repositorio = AdminRepositoryHttp(
+      ApiClient(
+        baseUrl: 'http://api.teste',
+        client: MockClient((request) async {
+          enviada = request;
+          return http.Response(
+            jsonEncode({
+              'itens': [
+                {
+                  'id_professor': 4,
+                  'nome': 'Carla Dias',
+                  'email': 'carla@exemplo.com',
+                  'telefone': '45999990000',
+                  'status': true,
+                },
+                {
+                  'id_professor': 2,
+                  'nome': 'Diego Reis',
+                  'email': 'diego@exemplo.com',
+                  'telefone': '45988880000',
+                  'status': true,
+                },
+              ],
+              'limit': 100,
+              'offset': 0,
+              'total': 2,
+            }),
+            200,
+          );
+        }),
+      ),
+    );
+
+    final professores = await repositorio.buscarProfessoresAtivos();
+
+    expect(enviada!.method, 'GET');
+    expect(enviada!.url.path, '/professor');
+    expect(enviada!.url.queryParameters,
+        {'status': 'ativo', 'limit': '100', 'offset': '0'});
+    expect(professores.map((p) => p.id), [4, 2]);
+    expect(professores.map((p) => p.nome), ['Carla Dias', 'Diego Reis']);
+  });
+
+  test('criarAula envia POST /aulas com data AAAA-MM-DD e horas HH:MM',
+      () async {
+    http.Request? enviada;
+    final repositorio = AdminRepositoryHttp(
+      ApiClient(
+        baseUrl: 'http://api.teste',
+        client: MockClient((request) async {
+          enviada = request;
+          return http.Response(jsonEncode({'id_aula': 10}), 201);
+        }),
+      ),
+    );
+
+    await repositorio.criarAula(
+      NovaAulaAvulsaAdmin(
+        data: DateTime(2026, 12, 3),
+        horaInicio: '07:30',
+        horaFim: '08:15',
+        professorId: 4,
+        tipo: TipoAulaAvulsaAdmin.experimental,
+        categoria: 'pilates',
+        vagasMaxima: 12,
+      ),
+    );
+
+    expect(enviada!.method, 'POST');
+    expect(enviada!.url.path, '/aulas');
+    expect(jsonDecode(enviada!.body), {
+      'id_professor': 4,
+      'data': '2026-12-03',
+      'hora_inicio': '07:30',
+      'hora_fim': '08:15',
+      'tipo': 'experimental',
+      'categoria': 'pilates',
+      'vagas_maxima': 12,
+    });
+  });
+
+  test('criarAula recusada repassa o código de erro do backend', () async {
+    final repositorio = AdminRepositoryHttp(
+      ApiClient(
+        baseUrl: 'http://api.teste',
+        client: MockClient((request) async => http.Response(
+              jsonEncode({
+                'codigo': 'HORARIO_CONFLITANTE',
+                'mensagem': 'uq_aula_professor_horario',
+              }),
+              409,
+            )),
+      ),
+    );
+
+    await expectLater(
+      repositorio.criarAula(
+        NovaAulaAvulsaAdmin(
+          data: DateTime(2026, 12, 3),
+          horaInicio: '07:30',
+          horaFim: '08:15',
+          professorId: 4,
+          tipo: TipoAulaAvulsaAdmin.emGrupo,
+          categoria: 'danca',
+          vagasMaxima: 10,
+        ),
+      ),
+      throwsA(isA<ApiException>()
+          .having((e) => e.codigo, 'codigo', 'HORARIO_CONFLITANTE')),
+    );
   });
 }

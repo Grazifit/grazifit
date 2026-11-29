@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/data/repositorios.dart';
+import '../../../core/design_system/components/dialogo_confirmacao.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatadores.dart';
 import '../../auth/screens/login_screen.dart';
@@ -66,25 +67,13 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
   }
 
   Future<void> _sair() async {
-    final confirmou = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sair da conta?'),
-        content: const Text('Você precisará entrar novamente para acessar o app.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.vermelho),
-            child: const Text('Sair'),
-          ),
-        ],
-      ),
+    final confirmou = await mostrarDialogoConfirmacao(
+      context,
+      titulo: 'Sair da conta?',
+      acao: 'Sair',
+      destrutivo: true,
     );
-    if (confirmou != true || !mounted) return;
+    if (!confirmou || !mounted) return;
 
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);

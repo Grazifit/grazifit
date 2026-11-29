@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:shared/dtos/aula_rotulos.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../data/aula_avulsa_admin_data.dart';
 
 enum EstadoProfessoresAulaAvulsa { carregando, vazio, erro, semConexao, dados }
@@ -15,12 +18,16 @@ class AulaAvulsaAdminScreen extends StatefulWidget {
     this.estadoProfessores = EstadoProfessoresAulaAvulsa.vazio,
     this.onTentarNovamente,
     this.onSalvar,
+    this.agora = DateTime.now,
   });
 
   final List<ProfessorAulaAvulsaOpcao> professores;
   final EstadoProfessoresAulaAvulsa estadoProfessores;
   final VoidCallback? onTentarNovamente;
-  final ValueChanged<NovaAulaAvulsaAdmin>? onSalvar;
+
+  /// Erro lançado aqui vira mensagem na tela; o formulário continua aberto.
+  final Future<void> Function(NovaAulaAvulsaAdmin)? onSalvar;
+  final DateTime Function() agora;
 
   @override
   State<AulaAvulsaAdminScreen> createState() => _AulaAvulsaAdminScreenState();
@@ -30,17 +37,27 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   static const _verde = Color(0xFF005B50);
   static const _laranja = Color(0xFFE97542);
   static const _cinza = Color(0xFF78827F);
+  // Cores e fonte do manual de marca, usadas só nos seletores de data e hora.
+  static const _brandPrimary = Color(0xFF02594F);
+  static const _branco = Color(0xFFFFFFFF);
+  static const _n800 = Color(0xFF28312F);
+  static const _brandAccent = Color(0xFFE37747);
+  static const _n300 = Color(0xFFC0CBC8);
+  static const _n500 = Color(0xFF6C7977);
+  static const _fonte = 'Barlow';
 
   final _formKey = GlobalKey<FormState>();
   DateTime? _data;
   TimeOfDay? _horaInicio;
   TimeOfDay? _horaFim;
   int? _professorId;
+  String? _categoria;
   TipoAulaAvulsaAdmin? _tipo;
   int _vagas = 0;
   String? _erroData;
   String? _erroHorario;
   String? _erroVagas;
+  bool _enviando = false;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +75,8 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
                 const SizedBox(height: 20),
                 _campoProfessor(),
                 const SizedBox(height: 20),
+                _campoCategoria(),
+                const SizedBox(height: 20),
                 _campoTipo(),
                 const SizedBox(height: 20),
                 _campoVagas(),
@@ -67,7 +86,7 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
         ),
         bottomNavigationBar: BarraAcaoInferior(
           texto: 'Criar aula',
-          onPressed: _salvar,
+          onPressed: _enviando ? null : _salvar,
         ),
       );
   }
@@ -87,11 +106,11 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   }
 
   Widget _campoHorario() {
-    final inicio = _horaInicio?.format(context);
-    final fim = _horaFim?.format(context);
+    final inicio = _horaInicio;
+    final fim = _horaFim;
     final texto = inicio == null || fim == null
         ? 'Selecionar horário'
-        : '$inicio – $fim';
+        : '${_formatarHora(inicio)} – ${_formatarHora(fim)}';
     return _CampoSelecao(
       titulo: 'Horário',
       valor: texto,
@@ -147,6 +166,25 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _campoCategoria() {
+    return DropdownButtonFormField<String>(
+      initialValue: _categoria,
+      decoration: const InputDecoration(
+        labelText: 'Categoria',
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(),
+      ),
+      hint: const Text('Selecionar categoria'),
+      items: [
+        for (final categoria in rotulosCategoriaAula.entries)
+          DropdownMenuItem(value: categoria.key, child: Text(categoria.value)),
+      ],
+      onChanged: (valor) => setState(() => _categoria = valor),
+      validator: (valor) => valor == null ? 'Selecione a categoria' : null,
     );
   }
 
@@ -225,11 +263,14 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   }
 
   Future<void> _selecionarData() async {
+    final agora = widget.agora();
+    final hoje = DateTime(agora.year, agora.month, agora.day);
     final data = await showDatePicker(
       context: context,
-      initialDate: _data ?? DateTime.now(),
-      firstDate: DateTime(2000),
+      initialDate: _data ?? hoje,
+      firstDate: hoje,
       lastDate: DateTime(2100),
+      builder: _temaMarca,
     );
     if (data == null || !mounted) return;
     setState(() {
@@ -241,14 +282,16 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   Future<void> _selecionarHorario() async {
     final inicio = await showTimePicker(
       context: context,
-      initialTime: _horaInicio ?? TimeOfDay.now(),
+      initialTime: _horaInicio ?? TimeOfDay.fromDateTime(widget.agora()),
       helpText: 'Horário de início',
+      builder: _temaRelogio,
     );
     if (inicio == null || !mounted) return;
     final fim = await showTimePicker(
       context: context,
-      initialTime: _horaFim ?? TimeOfDay.now(),
+      initialTime: _horaFim ?? TimeOfDay.fromDateTime(widget.agora()),
       helpText: 'Horário de fim',
+      builder: _temaRelogio,
     );
     if (fim == null || !mounted) return;
     setState(() {
@@ -256,6 +299,117 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       _horaFim = fim;
       _erroHorario = null;
     });
+  }
+
+  Widget _temaRelogio(BuildContext context, Widget? child) {
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+      child: _temaMarca(context, child),
+    );
+  }
+
+  Widget _temaMarca(BuildContext context, Widget? child) {
+    final tema = Theme.of(context);
+    WidgetStateColor selecionado(Color sim, Color nao) =>
+        WidgetStateColor.resolveWith(
+          (estados) => estados.contains(WidgetState.selected) ? sim : nao,
+        );
+    final botao = TextButton.styleFrom(
+      foregroundColor: _brandPrimary,
+      textStyle: const TextStyle(
+        fontFamily: _fonte,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return Theme(
+      data: tema.copyWith(
+        colorScheme: tema.colorScheme.copyWith(
+          primary: _brandPrimary,
+          onPrimary: _branco,
+          secondary: _brandPrimary,
+          onSecondary: _branco,
+          surface: _branco,
+          onSurface: _n800,
+          onSurfaceVariant: _n500,
+          outline: _n300,
+          outlineVariant: _n300,
+          surfaceTint: _branco,
+          surfaceContainerHigh: _branco,
+          surfaceContainerHighest: _branco,
+        ),
+        textTheme: tema.textTheme.apply(
+          fontFamily: _fonte,
+          bodyColor: _n800,
+          displayColor: _n800,
+        ),
+        primaryTextTheme: tema.primaryTextTheme.apply(fontFamily: _fonte),
+        textButtonTheme: TextButtonThemeData(style: botao),
+        datePickerTheme: DatePickerThemeData(
+          backgroundColor: _branco,
+          surfaceTintColor: _branco,
+          headerBackgroundColor: _brandPrimary,
+          headerForegroundColor: _branco,
+          dividerColor: _n300,
+          weekdayStyle: const TextStyle(fontFamily: _fonte, color: _n500),
+          dayForegroundColor: selecionado(_branco, _n800),
+          dayBackgroundColor: selecionado(_brandPrimary, Colors.transparent),
+          todayForegroundColor: selecionado(_branco, _brandPrimary),
+          todayBackgroundColor: selecionado(_brandPrimary, Colors.transparent),
+          todayBorder: const BorderSide(color: _brandPrimary, width: 1.5),
+          dayShape: WidgetStateProperty.resolveWith(
+            (estados) => estados.contains(WidgetState.selected)
+                ? const _CirculoSelecionado()
+                : const CircleBorder(),
+          ),
+          cancelButtonStyle: botao,
+          confirmButtonStyle: botao,
+        ),
+        timePickerTheme: TimePickerThemeData(
+          backgroundColor: _branco,
+          dialBackgroundColor: _n300.withValues(alpha: 0.35),
+          dialHandColor: _brandPrimary,
+          dialTextColor: selecionado(_branco, _n800),
+          hourMinuteColor: selecionado(_brandPrimary, _branco),
+          hourMinuteTextColor: selecionado(_branco, _n800),
+          // No modo relógio o Flutter não varia a borda por estado.
+          hourMinuteShape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: const BorderSide(color: _n300),
+          ),
+          inputDecorationTheme: InputDecorationThemeData(
+            contentPadding: EdgeInsets.zero,
+            filled: true,
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Colors.transparent),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: _brandAccent, width: 2),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: tema.colorScheme.error, width: 2),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: tema.colorScheme.error, width: 2),
+            ),
+            hintStyle: tema.textTheme.displayMedium?.copyWith(
+              fontFamily: _fonte,
+              color: _n800.withValues(alpha: 0.36),
+            ),
+            errorStyle: const TextStyle(fontSize: 0),
+          ),
+          helpTextStyle: const TextStyle(fontFamily: _fonte, color: _n500),
+          entryModeIconColor: _n500,
+          timeSelectorSeparatorColor: const WidgetStatePropertyAll(_n800),
+          cancelButtonStyle: botao,
+          confirmButtonStyle: botao,
+        ),
+      ),
+      child: child!,
+    );
   }
 
   void _alterarVagas(int incremento) {
@@ -268,43 +422,73 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
     });
   }
 
-  void _salvar() {
+  String? _validarHorario() {
+    final inicio = _horaInicio;
+    final fim = _horaFim;
+    final data = _data;
+    if (inicio == null || fim == null) {
+      return 'Selecione o horário de início e fim';
+    }
+    if (_minutos(fim) <= _minutos(inicio)) {
+      return 'O fim deve ser depois do início';
+    }
+    final agora = widget.agora();
+    final hoje = data != null &&
+        data.year == agora.year &&
+        data.month == agora.month &&
+        data.day == agora.day;
+    if (hoje && _minutos(inicio) < agora.hour * 60 + agora.minute) {
+      return 'O horário de início já passou';
+    }
+    return null;
+  }
+
+  int _minutos(TimeOfDay hora) => hora.hour * 60 + hora.minute;
+
+  Future<void> _salvar() async {
     final valido = _formKey.currentState?.validate() ?? false;
     setState(() {
       _erroData = _data == null ? 'Selecione a data' : null;
-      _erroHorario = _horaInicio == null || _horaFim == null
-          ? 'Selecione o horário de início e fim'
-          : null;
+      _erroHorario = _validarHorario();
       _erroVagas = _vagas < 1 ? 'Informe ao menos uma vaga' : null;
     });
+    final callback = widget.onSalvar;
     if (!valido ||
-        _data == null ||
-        _horaInicio == null ||
-        _horaFim == null ||
+        _erroData != null ||
+        _erroHorario != null ||
+        _erroVagas != null ||
         _tipo == null ||
         _professorId == null ||
-        _vagas < 1) {
+        _categoria == null ||
+        callback == null) {
       return;
     }
 
-    final callback = widget.onSalvar;
-    if (callback == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Formulário pronto para integração.')),
+    setState(() => _enviando = true);
+    try {
+      await callback(
+        NovaAulaAvulsaAdmin(
+          data: _data!,
+          horaInicio: _formatarHora(_horaInicio!),
+          horaFim: _formatarHora(_horaFim!),
+          professorId: _professorId!,
+          tipo: _tipo!,
+          categoria: _categoria!,
+          vagasMaxima: _vagas,
+        ),
       );
-      return;
+    } catch (erro) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            erro is ApiException ? mensagemDoErro(erro) : mensagemErroGeral,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _enviando = false);
     }
-
-    callback(
-      NovaAulaAvulsaAdmin(
-        data: _data!,
-        horaInicio: _formatarHora(_horaInicio!),
-        horaFim: _formatarHora(_horaFim!),
-        professorId: _professorId!,
-        tipo: _tipo!,
-        vagasMaxima: _vagas,
-      ),
-    );
   }
 
   String _formatarHora(TimeOfDay hora) =>
@@ -430,4 +614,13 @@ class _BotaoContador extends StatelessWidget {
       ),
     );
   }
+}
+
+// Mantém a borda laranja mesmo quando o dia selecionado é hoje.
+class _CirculoSelecionado extends CircleBorder {
+  const _CirculoSelecionado()
+    : super(side: const BorderSide(color: Color(0xFFE37747), width: 2));
+
+  @override
+  CircleBorder copyWith({BorderSide? side, double? eccentricity}) => this;
 }

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
+import '../../aulas/data/aula_avulsa_admin_data.dart';
 import '../../aulas/data/aulas_admin_data.dart';
+import '../../aulas/screens/aula_avulsa_admin_screen.dart';
 import '../../aulas/screens/tela_aulas_admin.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
 import '../../pessoas/screens/cadastro_professor_screen.dart';
@@ -41,6 +43,11 @@ final diaAulasAdminProvider = StateProvider<DateTime>((ref) {
 final aulasAdminProvider =
     FutureProvider.autoDispose<List<AulaListaAdminData>>(
   (ref) => Repositorios.admin.buscarAulas(ref.watch(diaAulasAdminProvider)),
+);
+
+final professoresAulaAvulsaProvider =
+    FutureProvider.autoDispose<List<ProfessorAulaAvulsaOpcao>>(
+  (ref) => Repositorios.admin.buscarProfessoresAtivos(),
 );
 
 final treinosLivresAdminProvider =
@@ -181,6 +188,48 @@ class PaginaAulasAdmin extends ConsumerWidget {
       onMudarDia: (delta) => ref.read(diaAulasAdminProvider.notifier).state =
           DateTime(dia.year, dia.month, dia.day + delta),
       onTentarNovamente: () => ref.invalidate(aulasAdminProvider),
+      onNovaAulaAvulsa: () => _abrirAulaAvulsa(context, ref),
+    );
+  }
+
+  /// Ao criar, a lista vai para o dia da aula criada e recarrega.
+  Future<void> _abrirAulaAvulsa(BuildContext context, WidgetRef ref) async {
+    final dia = await Navigator.of(context).push(MaterialPageRoute<DateTime>(
+      builder: (_) => const PaginaAulaAvulsaAdmin(),
+    ));
+    if (dia == null || !context.mounted) return;
+    ref.read(diaAulasAdminProvider.notifier).state =
+        DateTime(dia.year, dia.month, dia.day);
+    ref.invalidate(aulasAdminProvider);
+  }
+}
+
+/// Formulário de aula avulsa ligado ao repositório; fecha com o dia da aula.
+class PaginaAulaAvulsaAdmin extends ConsumerWidget {
+  const PaginaAulaAvulsaAdmin({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(professoresAulaAvulsaProvider);
+    final professores = v.valueOrNull ?? const <ProfessorAulaAvulsaOpcao>[];
+    final estado = v.isLoading
+        ? EstadoProfessoresAulaAvulsa.carregando
+        : v.hasError
+            ? (_semRede(v.error)
+                ? EstadoProfessoresAulaAvulsa.semConexao
+                : EstadoProfessoresAulaAvulsa.erro)
+            : professores.isEmpty
+                ? EstadoProfessoresAulaAvulsa.vazio
+                : EstadoProfessoresAulaAvulsa.dados;
+
+    return AulaAvulsaAdminScreen(
+      professores: professores,
+      estadoProfessores: estado,
+      onTentarNovamente: () => ref.invalidate(professoresAulaAvulsaProvider),
+      onSalvar: (aula) async {
+        await Repositorios.admin.criarAula(aula);
+        if (context.mounted) Navigator.of(context).pop(aula.data);
+      },
     );
   }
 }

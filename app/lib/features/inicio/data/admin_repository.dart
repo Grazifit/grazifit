@@ -2,6 +2,7 @@ import 'package:shared/dtos/aula_rotulos.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/datas.dart';
+import '../../aulas/data/aula_avulsa_admin_data.dart';
 import '../../aulas/data/aulas_admin_data.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
@@ -20,6 +21,12 @@ abstract class AdminRepository {
 
   /// Treinos livres (do sistema), para a aba "Treinos".
   Future<List<TreinoLivreAdminItem>> buscarTreinosLivres();
+
+  /// Professores ativos, na ordem do servidor, para o formulário de aula.
+  Future<List<ProfessorAulaAvulsaOpcao>> buscarProfessoresAtivos();
+
+  /// Cria uma aula avulsa.
+  Future<void> criarAula(NovaAulaAvulsaAdmin aula);
 }
 
 /// Implementação real de [AdminRepository].
@@ -27,6 +34,7 @@ abstract class AdminRepository {
 /// - Início: `GET /inicio` (aulas de hoje, ocupação e pessoas inativas).
 /// - Aulas: `GET /aulas?data=AAAA-MM-DD`.
 /// - Treinos livres: `GET /treinos/livres`.
+/// - Aula avulsa: `GET /professor?status=ativo` e `POST /aulas`.
 /// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
 ///   por vez, com `status` quando há filtro. Professores ficam vazios: não
 ///   existe `GET /professor` de listagem. O complemento (professor do aluno)
@@ -105,6 +113,37 @@ class AdminRepositoryHttp implements AdminRepository {
               tipo: t['tipo'] as String,
             ))
         .toList();
+  }
+
+  @override
+  Future<List<ProfessorAulaAvulsaOpcao>> buscarProfessoresAtivos() async {
+    final json = await _api.get(
+      '/professor',
+      query: const {'status': 'ativo', 'limit': '100', 'offset': '0'},
+    );
+    return ((json['itens'] as List<dynamic>?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map((p) => ProfessorAulaAvulsaOpcao(
+              id: p['id_professor'] as int,
+              nome: p['nome'] as String,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<void> criarAula(NovaAulaAvulsaAdmin aula) async {
+    final dia = aula.data;
+    await _api.post('/aulas', {
+      'id_professor': aula.professorId,
+      'data': '${dia.year.toString().padLeft(4, '0')}-'
+          '${dia.month.toString().padLeft(2, '0')}-'
+          '${dia.day.toString().padLeft(2, '0')}',
+      'hora_inicio': aula.horaInicio,
+      'hora_fim': aula.horaFim,
+      'tipo': aula.tipo.codigo,
+      'categoria': aula.categoria,
+      'vagas_maxima': aula.vagasMaxima,
+    });
   }
 
   @override

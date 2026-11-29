@@ -15,6 +15,7 @@ class TelaAulasAdmin extends StatelessWidget {
     this.aulas = const [],
     this.onMudarDia,
     this.onTentarNovamente,
+    this.onNovaAulaAvulsa,
   });
 
   final DateTime dia;
@@ -22,6 +23,7 @@ class TelaAulasAdmin extends StatelessWidget {
   final List<AulaListaAdminData> aulas;
   final ValueChanged<int>? onMudarDia;
   final VoidCallback? onTentarNovamente;
+  final VoidCallback? onNovaAulaAvulsa;
 
   static const _verde = Color(0xFF005B50);
   static const _texto = Color(0xFF33413F);
@@ -81,6 +83,15 @@ class TelaAulasAdmin extends StatelessWidget {
           ],
         ),
       ),
+      floatingActionButton: onNovaAulaAvulsa == null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: onNovaAulaAvulsa,
+              backgroundColor: _verde,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add),
+              label: const Text('Nova aula avulsa'),
+            ),
     );
   }
 
