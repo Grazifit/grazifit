@@ -12,6 +12,14 @@ import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
 import 'inicio_admin_data.dart';
 
+/// Exercício de um treino livre a ser criado.
+typedef ExercicioDoTreinoLivre = ({
+  int idExercicio,
+  int series,
+  int repeticoes,
+  String carga,
+});
+
 abstract class AdminRepository {
   /// Painel inicial: aulas do dia, ocupação, pessoas inativas.
   Future<InicioAdminData> buscarInicio();
@@ -37,6 +45,14 @@ abstract class AdminRepository {
 
   /// Cadastra um exercício (`POST /exercicio`). Lança [ApiException] em erro.
   Future<void> criarExercicio(NovoExercicioAdminInput dados);
+
+  /// Cria um treino livre (`POST /treinos`) com os exercícios na ordem da
+  /// lista. Lança [ApiException] em erro.
+  Future<void> criarTreinoLivre({
+    required String nome,
+    required String tipo,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  });
 }
 
 /// Implementação real de [AdminRepository].
@@ -45,6 +61,7 @@ abstract class AdminRepository {
 /// - Aulas: `GET /aulas?data=AAAA-MM-DD`.
 /// - Treinos livres: `GET /treinos/livres`; o detalhe (`/:id`) ainda é pendente.
 /// - Exercícios: `GET /exercicio`, `GET /exercicio/:id` e `POST /exercicio`.
+/// - Criar treino livre: `POST /treinos`.
 /// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
 ///   por vez, com `status` quando há filtro. Professores ficam vazios: não
 ///   existe `GET /professor` de listagem. O complemento (professor do aluno)
@@ -170,6 +187,27 @@ class AdminRepositoryHttp implements AdminRepository {
       'instrucoes': dados.instrucoes,
       if (dados.descricao != null) 'descricao': dados.descricao,
       'dificuldade': dados.dificuldade,
+    });
+  }
+
+  @override
+  Future<void> criarTreinoLivre({
+    required String nome,
+    required String tipo,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  }) async {
+    await _api.post('/treinos', {
+      'nome': nome,
+      'tipo': tipo,
+      'exercicios': [
+        for (final e in exercicios)
+          {
+            'id_exercicio': e.idExercicio,
+            'series': e.series,
+            'repeticoes': e.repeticoes,
+            'carga': e.carga,
+          },
+      ],
     });
   }
 

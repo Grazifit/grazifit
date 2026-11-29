@@ -25,7 +25,7 @@ import '../features/pessoas/screens/tela_usuarios_admin.dart';
 import '../features/treinos/screens/treinos_aluno_screen.dart';
 import '../features/treinos/screens/historico_treinos_screen.dart';
 import '../features/treinos/screens/montar_treino_screen.dart';
-import '../features/treinos/screens/montar_treino_livre_admin_screen.dart';
+import '../features/treinos/screens/pagina_montar_treino_livre_admin.dart';
 import '../features/exercicios/screens/biblioteca_exercicios_admin_screen.dart';
 import '../features/treinos/screens/treinos_livres_admin_screen.dart';
 import '../features/aulas/screens/detalhe_aula_screen.dart';
@@ -108,7 +108,7 @@ class MenuDevScreen extends StatelessWidget {
       _TelaDev('Montar treino', () => const MontarTreinoScreen(idAluno: 1)),
       _TelaDev(
         'Montar treino livre (Admin)',
-        () => const MontarTreinoLivreAdminScreen(),
+        () => const PaginaMontarTreinoLivreAdmin(),
       ),
       _TelaDev('Novo exercício (Admin)', () => const NovoExercicioAdminScreen()),
       _TelaDev(

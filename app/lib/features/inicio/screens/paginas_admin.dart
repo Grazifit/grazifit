@@ -248,8 +248,13 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
 
 /// Liga a biblioteca de exercícios ao repositório. Tocar num exercício abre o
 /// detalhe.
+///
+/// Com [modoSelecao] (usado ao montar um treino), tocar num exercício fecha a
+/// página devolvendo o item, e o botão de novo exercício não aparece.
 class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
-  const PaginaBibliotecaExerciciosAdmin({super.key});
+  const PaginaBibliotecaExerciciosAdmin({super.key, this.modoSelecao = false});
+
+  final bool modoSelecao;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -270,16 +275,20 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
       // Já estamos dentro da aba Treinos: voltar leva à lista de treinos.
       onAbrirTreinosLivres: () => Navigator.of(context).maybePop(),
       onNavegar: (_) => Navigator.of(context).maybePop(),
-      onSelecionarExercicio: (exercicio) => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),
-        ),
-      ),
-      onNovoExercicio: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const PaginaNovoExercicioAdmin(),
-        ),
-      ),
+      onSelecionarExercicio: (exercicio) => modoSelecao
+          ? Navigator.of(context).pop(exercicio)
+          : Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),
+              ),
+            ),
+      onNovoExercicio: modoSelecao
+          ? null
+          : () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PaginaNovoExercicioAdmin(),
+                ),
+              ),
       onTentarNovamente: () => ref.invalidate(exerciciosAdminProvider),
     );
   }
