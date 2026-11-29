@@ -13,8 +13,6 @@ import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
 import '../../exercicios/state/exercicio_detalhe_admin_state.dart';
 import '../../exercicios/state/novo_exercicio_admin_form_state.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
-import '../../pessoas/screens/cadastro_professor_screen.dart';
-import '../../pessoas/screens/criar_cadastro_aluno.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
 import '../../treinos/screens/treino_livre_detalhe_admin_screen.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
@@ -129,18 +127,6 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
       estado: estado,
       mostrarNavegacaoInferior: mostrarNavegacaoInferior,
       onNavegar: onNavegar,
-      onNovoUsuario: (categoria) async {
-        // Professor: tela já integrada (POST /professor). Aluno: tela ainda
-        // sem integração (ver docs/handoff-front-admin-detalhes.md).
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => categoria == CategoriaUsuariosAdmin.professores
-                ? const CadastroProfessorScreen()
-                : const CriarCadastroAlunoScreen(),
-          ),
-        );
-        ref.invalidate(usuariosAdminProvider);
-      },
       onTentarNovamente: () => ref.invalidate(usuariosAdminProvider),
     );
   }
