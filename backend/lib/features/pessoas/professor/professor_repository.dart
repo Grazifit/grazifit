@@ -140,12 +140,37 @@ class ProfessorRepository {
     });
   }
 
-  /// Devolve `false` se o id não existe.
-  Future<bool> deletar(int idProfessor) async {
-    final linhas = await (_db.delete(
-      _db.professor,
-    )..where((t) => t.idProfessor.equals(idProfessor))).go();
-    return linhas > 0;
+  /// Devolve o endereco com [idEndereco], ou `null` se nao existe.
+  Future<EnderecoData?> buscarEndereco(int idEndereco) =>
+      _enderecos.buscarPorId(idEndereco);
+
+  /// Troca o `senha_hash`. O trigger `trg_professor_revoga_sessoes_senha`
+  /// revoga as sessoes abertas. Devolve `false` se o id nao existe.
+  Future<bool> atualizarSenha(
+    int idProfessor, {
+    required String senhaHash,
+  }) async {
+    final afetadas =
+        await (_db.update(_db.professor)
+              ..where((t) => t.idProfessor.equals(idProfessor)))
+            .write(ProfessorCompanion(senhaHash: Value(senhaHash)));
+    return afetadas > 0;
+  }
+
+  /// Exclusao real, com o endereco ligado ao professor, na mesma transacao.
+  /// Devolve `false` se o id nao existe. Professor com historico faz o banco
+  /// recusar com `23001`: a transacao desfaz tudo.
+  Future<bool> deletar(int idProfessor) {
+    return _db.transaction(() async {
+      final apagados = await (_db.delete(
+        _db.professor,
+      )..where((t) => t.idProfessor.equals(idProfessor))).goAndReturn();
+      if (apagados.isEmpty) return false;
+
+      final idEndereco = apagados.single.idEndereco;
+      if (idEndereco != null) await _enderecos.excluir(idEndereco);
+      return true;
+    });
   }
 
   Future<bool> cpfEmUso(String cpf) async {

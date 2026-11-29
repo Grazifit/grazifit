@@ -1,4 +1,4 @@
-/// Alunos por página na aba Pessoas.
+/// Usuários por página na aba Pessoas.
 const tamanhoPaginaUsuariosAdmin = 10;
 
 /// Dados de apresentação da tela administrativa de usuários.
@@ -16,11 +16,8 @@ class UsuariosAdminData {
   final List<UsuarioAdminData> alunos;
   final List<UsuarioAdminData> professores;
 
-  /// Total de alunos do filtro, vindo do servidor. Sem ele, vale o tamanho
-  /// da lista recebida.
+  /// Total do filtro na lista buscada (a da aba ativa), vindo do servidor.
   final int? total;
-
-  int get totalAlunos => total ?? alunos.length;
 }
 
 /// Resumo público de usuário usado pelas linhas e pelo detalhe local.

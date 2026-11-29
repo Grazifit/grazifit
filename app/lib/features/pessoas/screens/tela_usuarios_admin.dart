@@ -19,13 +19,16 @@ class TelaUsuariosAdmin extends StatefulWidget {
     super.key,
     this.dados = UsuariosAdminData.vazio,
     this.estado = EstadoUsuariosAdmin.carregando,
+    this.categoria = CategoriaUsuariosAdmin.alunos,
     this.filtro = FiltroUsuariosAdmin.ativos,
     this.pagina = 1,
+    this.onMudarCategoria,
     this.onMudarFiltro,
     this.onMudarPagina,
     this.onTentarNovamente,
     this.onSelecionarUsuario,
     this.onAbrirAluno,
+    this.onAbrirProfessor,
     this.onAbrirVinculos,
     this.onNavegar,
     this.onNovoAluno,
@@ -36,11 +39,15 @@ class TelaUsuariosAdmin extends StatefulWidget {
   final UsuariosAdminData dados;
   final EstadoUsuariosAdmin estado;
 
-  /// Situação dos alunos listados. A troca vai ao servidor via [onMudarFiltro].
+  /// Aba inicial; com [onMudarCategoria], a troca de aba vai para fora.
+  final CategoriaUsuariosAdmin categoria;
+
+  /// Situação listada na aba. A troca vai ao servidor via [onMudarFiltro].
   final FiltroUsuariosAdmin filtro;
 
-  /// Página atual dos alunos (começa em 1).
+  /// Página atual da aba ativa (começa em 1).
   final int pagina;
+  final ValueChanged<CategoriaUsuariosAdmin>? onMudarCategoria;
   final ValueChanged<FiltroUsuariosAdmin>? onMudarFiltro;
   final ValueChanged<int>? onMudarPagina;
   final VoidCallback? onTentarNovamente;
@@ -48,6 +55,9 @@ class TelaUsuariosAdmin extends StatefulWidget {
 
   /// Abre o cadastro de um aluno com id. Sem ele, a linha mostra o resumo.
   final ValueChanged<int>? onAbrirAluno;
+
+  /// Abre a edição de um professor com id. Sem ele, a linha mostra o resumo.
+  final ValueChanged<int>? onAbrirProfessor;
   final VoidCallback? onAbrirVinculos;
   final ValueChanged<DestinoUsuariosAdmin>? onNavegar;
 
@@ -67,8 +77,16 @@ class TelaUsuariosAdmin extends StatefulWidget {
 
 class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   final _buscaController = TextEditingController();
-  CategoriaUsuariosAdmin _categoria = CategoriaUsuariosAdmin.alunos;
+  late CategoriaUsuariosAdmin _categoria = widget.categoria;
   String _termo = '';
+
+  @override
+  void didUpdateWidget(TelaUsuariosAdmin oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.categoria != oldWidget.categoria) {
+      _categoria = widget.categoria;
+    }
+  }
 
   @override
   void dispose() {
@@ -209,14 +227,19 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
     );
   }
 
-  /// Paginação só para alunos e só quando há mais de uma página.
+  /// Paginação só quando há mais de uma página.
   bool get _mostrarPaginacao =>
-      _categoria == CategoriaUsuariosAdmin.alunos &&
-      widget.estado == EstadoUsuariosAdmin.dados &&
-      _totalPaginas > 1;
+      widget.estado == EstadoUsuariosAdmin.dados && _totalPaginas > 1;
+
+  List<UsuarioAdminData> get _usuariosDaAba =>
+      _categoria == CategoriaUsuariosAdmin.alunos
+          ? widget.dados.alunos
+          : widget.dados.professores;
 
   int get _totalPaginas =>
-      (widget.dados.totalAlunos / tamanhoPaginaUsuariosAdmin).ceil();
+      ((widget.dados.total ?? _usuariosDaAba.length) /
+              tamanhoPaginaUsuariosAdmin)
+          .ceil();
 
   Widget _paginacao() {
     return _Paginacao(
@@ -252,9 +275,7 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   }
 
   Widget _listaComDados() {
-    final usuarios = _categoria == CategoriaUsuariosAdmin.alunos
-        ? widget.dados.alunos
-        : widget.dados.professores;
+    final usuarios = _usuariosDaAba;
     // A situação já vem filtrada do servidor. Só a busca por nome fica aqui.
     final filtrados = usuarios
         .where((usuario) => usuario.nome.toLowerCase().contains(_termo))
@@ -371,6 +392,7 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
       _termo = '';
       _buscaController.clear();
     });
+    widget.onMudarCategoria?.call(categoria);
   }
 
   void _abrirUsuario(UsuarioAdminData usuario) {
@@ -379,11 +401,18 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
       return;
     }
     final abrirAluno = widget.onAbrirAluno;
+    final abrirProfessor = widget.onAbrirProfessor;
     final id = usuario.id;
     if (_categoria == CategoriaUsuariosAdmin.alunos &&
         abrirAluno != null &&
         id != null) {
       abrirAluno(id);
+      return;
+    }
+    if (_categoria == CategoriaUsuariosAdmin.professores &&
+        abrirProfessor != null &&
+        id != null) {
+      abrirProfessor(id);
       return;
     }
     showModalBottomSheet<void>(

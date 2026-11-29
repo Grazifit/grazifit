@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/utils/datas.dart';
 
 /// Professor como o backend o devolve (`professorToPublicJson`).
@@ -12,6 +13,7 @@ class Professor {
     required this.telefone,
     required this.status,
     this.cpf,
+    this.endereco,
     this.desde,
   });
 
@@ -21,8 +23,9 @@ class Professor {
         email: json['email'] as String,
         telefone: json['telefone'] as String,
         status: json['status'] as bool,
-        // O DTO público ainda não traz cpf nem data_cadastro (lacuna I-3).
+        // Só o GET do admin traz cpf e endereço; o PATCH devolve sem eles.
         cpf: json['cpf'] as String?,
+        endereco: json['endereco'] as Map<String, dynamic>?,
         desde: Datas.diaMesAno(json['data_cadastro'] as String?),
       );
 
@@ -32,6 +35,9 @@ class Professor {
   final String telefone;
   final bool status;
   final String? cpf;
+
+  /// Colunas de `endereco`, ou `null` sem endereço.
+  final Map<String, dynamic>? endereco;
 
   /// `dd/MM/aaaa`, para "Professora desde".
   final String? desde;
@@ -68,18 +74,43 @@ class ProfessorRepository {
     return Professor.fromJson(json);
   }
 
-  /// `GET /professor/<id>`. Hoje só admin acessa (lacuna I-1).
-  Future<Professor> buscar(int idProfessor) async =>
-      Professor.fromJson(await _api.get('/professor/$idProfessor'));
+  /// `GET /professor/<id>` do admin: dados, CPF e endereço.
+  Future<Professor> buscar(int idProfessor) async {
+    final json = await _api.get('/professor/$idProfessor');
+    try {
+      return Professor.fromJson(json);
+    } on TypeError {
+      throw const ApiException(codigo: 'RESPOSTA_INVALIDA');
+    }
+  }
 
-  /// `PATCH /professor/<id>`: nome, email, telefone, senha e status.
+  /// `PATCH /professor/<id>`; e-mail e endereço só vão se informados.
   Future<Professor> atualizar(
     int idProfessor, {
     required String nome,
     required String telefone,
+    String? email,
+    Map<String, dynamic>? endereco,
   }) async =>
       Professor.fromJson(await _api.patch('/professor/$idProfessor', {
         'nome': nome.trim(),
         'telefone': telefone,
+        'email': ?email?.trim(),
+        'endereco': ?endereco,
       }));
+
+  /// `PATCH /professor/<id>` com `status`; inativo sai do seletor de aula avulsa.
+  Future<void> alterarStatus(int idProfessor, {required bool ativo}) async {
+    await _api.patch('/professor/$idProfessor', {'status': ativo});
+  }
+
+  /// `PATCH /professor/<id>/senha`, corpo só com `senha`.
+  Future<void> redefinirSenha(int idProfessor, String senha) async {
+    await _api.patch('/professor/$idProfessor/senha', {'senha': senha});
+  }
+
+  /// `DELETE /professor/<id>`; com vínculo ou histórico, sobe `REGISTRO_EM_USO`.
+  Future<void> excluir(int idProfessor) async {
+    await _api.delete('/professor/$idProfessor');
+  }
 }

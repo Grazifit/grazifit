@@ -79,6 +79,34 @@ class _ServicoFalso implements ProfessorService {
   });
 
   @override
+  Future<({ProfessorData professor, EnderecoData? endereco})> buscarCadastro(
+    Identidade identidade,
+    int idProfessor,
+  ) => _responder(() {
+    exigirAdmin(identidade);
+    if (registro?.idProfessor != idProfessor) {
+      throw const ProfessorNotFoundException();
+    }
+    return (professor: registro!, endereco: enderecoDoCadastro);
+  });
+
+  EnderecoData? enderecoDoCadastro;
+  String? senhaRedefinida;
+
+  @override
+  Future<void> redefinirSenha(
+    Identidade identidade,
+    int idProfessor, {
+    required String senha,
+  }) => _responder(() {
+    exigirAdmin(identidade);
+    if (registro?.idProfessor != idProfessor) {
+      throw const ProfessorNotFoundException();
+    }
+    senhaRedefinida = senha;
+  });
+
+  @override
   Future<ProfessorData> buscarPorId(Identidade identidade, int idProfessor) =>
       _responder(() {
         if (registro?.idProfessor != idProfessor) {

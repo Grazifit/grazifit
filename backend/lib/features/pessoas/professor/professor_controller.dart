@@ -10,7 +10,7 @@ import 'package:shared/validacoes/telefone.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
-import '../../../database/database.dart' show ProfessorData;
+import '../../../database/database.dart' show EnderecoData, ProfessorData;
 import '../../../shared/autorizacao/identidade.dart';
 import '../../../shared/erros/professor_exception.dart';
 import '../../../shared/erros/status_http.dart';
@@ -36,6 +36,7 @@ class ProfessorController {
     router.get('/professor', _listar);
     router.get('/professor/<id>', _buscarPorId);
     router.patch('/professor/<id>', _atualizar);
+    router.patch('/professor/<id>/senha', _redefinirSenha);
     router.delete('/professor/<id>', _deletar);
     return router;
   }
@@ -164,6 +165,7 @@ class ProfessorController {
     }
   }
 
+  /// Cadastro completo, com CPF e endereco. So admin: o service recusa os demais.
   Future<Response> _buscarPorId(Request request, String id) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
@@ -171,8 +173,8 @@ class ProfessorController {
     if (idProfessor == null) return _erroDeForma('Id inválido.');
 
     try {
-      final professor = await _service.buscarPorId(identidade, idProfessor);
-      return _json(200, _paraJson(professor));
+      final cadastro = await _service.buscarCadastro(identidade, idProfessor);
+      return _json(200, _cadastroJson(cadastro.professor, cadastro.endereco));
     } on ProfessorException catch (e) {
       return _tratarProfessor(e);
     } on AcessoNegado {
@@ -215,6 +217,49 @@ class ProfessorController {
         endereco: endereco,
       );
       return _json(200, _paraJson(professor));
+    } on ProfessorException catch (e) {
+      return _tratarProfessor(e);
+    } on AcessoNegado {
+      return _envelope(403, CodigoErro.acessoNegado);
+    } on pg.ServerException catch (e, st) {
+      return _tratarBanco(e, st);
+    } catch (e, st) {
+      return _erroInterno(e, st);
+    }
+  }
+
+  /// Corpo `{ "senha": "..." }`. Responde 204 sem corpo; a senha nao volta
+  /// nem vai para o log.
+  Future<Response> _redefinirSenha(Request request, String id) async {
+    final identidade = identidadeDaRequisicao(request);
+    if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
+    final idProfessor = int.tryParse(id);
+    if (idProfessor == null) {
+      return _campoInvalido('id', 'Deve ser um numero inteiro.');
+    }
+
+    final payload = await _lerCorpo(request);
+    if (payload == null) return _envelope(400, CodigoErro.jsonInvalido);
+
+    final naoAceita = payload.keys
+        .where((chave) => chave != 'senha')
+        .firstOrNull;
+    if (naoAceita != null) {
+      return _campoInvalido(naoAceita, 'Envie apenas senha.');
+    }
+
+    final senha = _texto(payload['senha']);
+    if (senha == null) {
+      return _envelope(400, CodigoErro.campoObrigatorio, campo: 'senha');
+    }
+    final motivo = RegraSenha.validar(senha);
+    if (motivo != null) return _campoInvalido('senha', motivo.mensagem);
+
+    try {
+      await _service.redefinirSenha(identidade, idProfessor, senha: senha);
+      return Response(204);
     } on ProfessorException catch (e) {
       return _tratarProfessor(e);
     } on AcessoNegado {
@@ -315,6 +360,29 @@ class ProfessorController {
     email: p.email,
     telefone: p.telefone,
     status: p.status,
+  );
+
+  Map<String, dynamic> _cadastroJson(ProfessorData p, EnderecoData? endereco) =>
+      professorCadastroToJson(
+        idProfessor: p.idProfessor,
+        nome: p.nome,
+        email: p.email,
+        telefone: p.telefone,
+        status: p.status,
+        cpf: p.cpf,
+        endereco: endereco == null ? null : _enderecoDto(endereco),
+      );
+
+  /// Colunas de `endereco` na forma do `EnderecoDto` do cadastro.
+  static EnderecoDto _enderecoDto(EnderecoData endereco) => EnderecoDto(
+    rua: endereco.rua,
+    numero: endereco.numero,
+    complemento: endereco.complemento,
+    bairro: endereco.bairro,
+    cidade: endereco.cidade,
+    uf: endereco.uf,
+    cep: endereco.cep,
+    pais: endereco.pais,
   );
 
   // ------------------------------------------------------------------ erros

@@ -107,7 +107,7 @@ void main() {
     final dados = await repositorio.buscarUsuarios();
 
     expect(dados.alunos, hasLength(1));
-    expect(dados.totalAlunos, 23);
+    expect(dados.total, 23);
   });
 
   test('sem total na resposta, o total vale o tamanho da lista', () async {
@@ -130,7 +130,73 @@ void main() {
 
     final dados = await repositorio.buscarUsuarios();
 
-    expect(dados.totalAlunos, 2);
+    expect(dados.total, 2);
+  });
+
+  test('buscarProfessores pede GET /professor com limit, offset e status',
+      () async {
+    final enviadas = <Uri>[];
+    final repositorio = AdminRepositoryHttp(
+      ApiClient(
+        baseUrl: 'http://api.teste',
+        client: MockClient((request) async {
+          enviadas.add(request.url);
+          return http.Response(jsonEncode({'itens': [], 'total': 0}), 200);
+        }),
+      ),
+    );
+
+    await repositorio.buscarProfessores(ativo: true);
+    await repositorio.buscarProfessores(pagina: 3, ativo: false);
+
+    expect(enviadas.map((u) => u.path), ['/professor', '/professor']);
+    expect(enviadas[0].queryParameters,
+        {'limit': '10', 'offset': '0', 'status': 'ativo'});
+    expect(enviadas[1].queryParameters,
+        {'limit': '10', 'offset': '20', 'status': 'inativo'});
+  });
+
+  test('buscarProfessores lê id_professor, situação e total', () async {
+    final repositorio = AdminRepositoryHttp(
+      ApiClient(
+        baseUrl: 'http://api.teste',
+        client: MockClient((request) async {
+          return http.Response(
+            jsonEncode({
+              'itens': [
+                {
+                  'id_professor': 4,
+                  'nome': 'Marina Alves',
+                  'email': 'marina@exemplo.com',
+                  'telefone': '45999990000',
+                  'status': true,
+                },
+                {
+                  'id_professor': 8,
+                  'nome': 'Paulo Reis',
+                  'email': 'paulo@exemplo.com',
+                  'telefone': '45988880000',
+                  'status': false,
+                },
+              ],
+              'limit': 10,
+              'offset': 0,
+              'total': 31,
+            }),
+            200,
+          );
+        }),
+      ),
+    );
+
+    final dados = await repositorio.buscarProfessores();
+
+    expect(dados.alunos, isEmpty);
+    expect(dados.professores.map((p) => p.id), [4, 8]);
+    expect(dados.professores.map((p) => p.nome), ['Marina Alves', 'Paulo Reis']);
+    expect(dados.professores.map((p) => p.status), ['Ativo', 'Inativo']);
+    expect(dados.professores.map((p) => p.complemento), ['', '']);
+    expect(dados.total, 31);
   });
 
   test('buscarProfessoresAtivos pede GET /professor ativos e lê id e nome',

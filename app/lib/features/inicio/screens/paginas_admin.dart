@@ -10,6 +10,7 @@ import '../../aulas/screens/tela_aulas_admin.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
 import '../../pessoas/screens/cadastro_professor_screen.dart';
 import '../../pessoas/screens/criar_cadastro_aluno.dart';
+import '../../pessoas/screens/editar_professor_admin_screen.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
@@ -20,7 +21,11 @@ final inicioAdminProvider = FutureProvider.autoDispose<InicioAdminData>(
   (ref) => Repositorios.admin.buscarInicio(),
 );
 
-/// Filtro e página da aba Pessoas. Mudar qualquer um recarrega a lista.
+/// Aba, filtro e página da tela Pessoas. Mudar qualquer um recarrega a lista.
+final categoriaUsuariosAdminProvider =
+    StateProvider.autoDispose<CategoriaUsuariosAdmin>(
+  (ref) => CategoriaUsuariosAdmin.alunos,
+);
 final filtroUsuariosAdminProvider = StateProvider.autoDispose<FiltroUsuariosAdmin>(
   (ref) => FiltroUsuariosAdmin.ativos,
 );
@@ -31,7 +36,11 @@ final usuariosAdminProvider =
   final ativos =
       ref.watch(filtroUsuariosAdminProvider) == FiltroUsuariosAdmin.ativos;
   final pagina = ref.watch(paginaUsuariosAdminProvider);
-  return Repositorios.admin.buscarUsuarios(pagina: pagina, ativo: ativos);
+  // Só a aba ativa é buscada.
+  return ref.watch(categoriaUsuariosAdminProvider) ==
+          CategoriaUsuariosAdmin.professores
+      ? Repositorios.admin.buscarProfessores(pagina: pagina, ativo: ativos)
+      : Repositorios.admin.buscarUsuarios(pagina: pagina, ativo: ativos);
 });
 
 /// Dia exibido na aba "Aulas" (começa em hoje).
@@ -106,6 +115,7 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = ref.watch(usuariosAdminProvider);
+    final categoria = ref.watch(categoriaUsuariosAdminProvider);
     final filtro = ref.watch(filtroUsuariosAdminProvider);
     final pagina = ref.watch(paginaUsuariosAdminProvider);
     final estado = v.isLoading
@@ -120,8 +130,14 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
     return TelaUsuariosAdmin(
       dados: v.valueOrNull ?? UsuariosAdminData.vazio,
       estado: estado,
+      categoria: categoria,
       filtro: filtro,
       pagina: pagina,
+      // Trocar de aba volta à página 1 e mantém o filtro.
+      onMudarCategoria: (nova) {
+        ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
+        ref.read(categoriaUsuariosAdminProvider.notifier).state = nova;
+      },
       // Trocar o filtro volta à página 1.
       onMudarFiltro: (novo) {
         ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
@@ -143,6 +159,11 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
         context,
         ref,
         CriarCadastroAlunoScreen(idAluno: id),
+      ),
+      onAbrirProfessor: (id) => _abrirCadastro(
+        context,
+        ref,
+        EditarProfessorAdminScreen(idProfessor: id),
       ),
     );
   }

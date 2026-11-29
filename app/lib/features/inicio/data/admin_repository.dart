@@ -16,6 +16,9 @@ abstract class AdminRepository {
   /// nulo lista todos.
   Future<UsuariosAdminData> buscarUsuarios({int pagina = 1, bool? ativo});
 
+  /// Idem, para professores.
+  Future<UsuariosAdminData> buscarProfessores({int pagina = 1, bool? ativo});
+
   /// Aulas de um dia, para a aba "Aulas".
   Future<List<AulaListaAdminData>> buscarAulas(DateTime dia);
 
@@ -35,10 +38,9 @@ abstract class AdminRepository {
 /// - Aulas: `GET /aulas?data=AAAA-MM-DD`.
 /// - Treinos livres: `GET /treinos/livres`.
 /// - Aula avulsa: `GET /professor?status=ativo` e `POST /aulas`.
-/// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
-///   por vez, com `status` quando há filtro. Professores ficam vazios: não
-///   existe `GET /professor` de listagem. O complemento (professor do aluno)
-///   depende de vínculos e também não vem.
+/// - Usuários: alunos por `GET /aluno` e professores por `GET /professor`, uma
+///   página de [tamanhoPaginaUsuariosAdmin] por vez, com `status` quando há
+///   filtro. O complemento (professor do aluno) depende de vínculos e não vem.
 class AdminRepositoryHttp implements AdminRepository {
   const AdminRepositoryHttp(this._api);
 
@@ -149,32 +151,50 @@ class AdminRepositoryHttp implements AdminRepository {
   @override
   Future<UsuariosAdminData> buscarUsuarios({int pagina = 1, bool? ativo}) async {
     assert(pagina >= 1, 'a primeira página é a 1');
-    final json = await _api.get(
-      '/aluno',
-      query: {
-        'limit': '$tamanhoPaginaUsuariosAdmin',
-        'offset': '${(pagina - 1) * tamanhoPaginaUsuariosAdmin}',
-        if (ativo != null) 'status': ativo ? 'ativo' : 'inativo',
-      },
-    );
-    final alunos = ((json['itens'] as List<dynamic>?) ?? const [])
-        .cast<Map<String, dynamic>>()
-        .map((a) {
-      final ativo = a['status'] as bool;
-      return UsuarioAdminData(
-        id: a['id_aluno'] as int,
-        nome: a['nome'] as String,
-        ativo: ativo,
-        statusLegivel: ativo ? 'Ativo' : 'Inativo',
-        complemento: '',
-      );
-    }).toList();
-
-    // TODO(backend): GET /professor (listagem) para preencher professores.
+    final json =
+        await _api.get('/aluno', query: _consultaPagina(pagina, ativo));
+    final alunos = _usuarios(json, 'id_aluno');
     return UsuariosAdminData(
       alunos: alunos,
       professores: const [],
       total: (json['total'] as int?) ?? alunos.length,
     );
+  }
+
+  @override
+  Future<UsuariosAdminData> buscarProfessores({
+    int pagina = 1,
+    bool? ativo,
+  }) async {
+    assert(pagina >= 1, 'a primeira página é a 1');
+    final json =
+        await _api.get('/professor', query: _consultaPagina(pagina, ativo));
+    final professores = _usuarios(json, 'id_professor');
+    return UsuariosAdminData(
+      alunos: const [],
+      professores: professores,
+      total: (json['total'] as int?) ?? professores.length,
+    );
+  }
+
+  Map<String, String> _consultaPagina(int pagina, bool? ativo) => {
+        'limit': '$tamanhoPaginaUsuariosAdmin',
+        'offset': '${(pagina - 1) * tamanhoPaginaUsuariosAdmin}',
+        if (ativo != null) 'status': ativo ? 'ativo' : 'inativo',
+      };
+
+  List<UsuarioAdminData> _usuarios(Map<String, dynamic> json, String campoId) {
+    return ((json['itens'] as List<dynamic>?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map((u) {
+      final ativo = u['status'] as bool;
+      return UsuarioAdminData(
+        id: u[campoId] as int,
+        nome: u['nome'] as String,
+        ativo: ativo,
+        statusLegivel: ativo ? 'Ativo' : 'Inativo',
+        complemento: '',
+      );
+    }).toList();
   }
 }

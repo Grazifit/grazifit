@@ -198,6 +198,10 @@ class _AdminFalso implements AdminRepository {
   @override
   Future<UsuariosAdminData> buscarUsuarios({int pagina = 1, bool? ativo}) =>
       throw UnimplementedError();
+
+  @override
+  Future<UsuariosAdminData> buscarProfessores({int pagina = 1, bool? ativo}) =>
+      throw UnimplementedError();
 }
 
 void main() {

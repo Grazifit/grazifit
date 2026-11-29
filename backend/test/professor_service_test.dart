@@ -78,6 +78,23 @@ class _RepositorioFalso implements ProfessorRepository {
     return true;
   }
 
+  final Map<int, EnderecoData> enderecos = {};
+  String? hashSenhaAtualizada;
+
+  @override
+  Future<EnderecoData?> buscarEndereco(int idEndereco) async =>
+      enderecos[idEndereco];
+
+  @override
+  Future<bool> atualizarSenha(
+    int idProfessor, {
+    required String senhaHash,
+  }) async {
+    if (registro?.idProfessor != idProfessor) return false;
+    hashSenhaAtualizada = senhaHash;
+    return true;
+  }
+
   @override
   Future<bool> cpfEmUso(String cpf) async => cpfOcupado;
 
@@ -233,6 +250,87 @@ void main() {
     await expectLater(
       () => service.deletar(admin, criado.idProfessor),
       throwsA(isA<ProfessorNotFoundException>()),
+    );
+  });
+
+  group('gestao do professor pelo admin', () {
+    ProfessorData cadastrado({int? idEndereco}) => ProfessorData(
+      idProfessor: 1,
+      idAdminCriador: 7,
+      idEndereco: idEndereco,
+      cpf: '52998224725',
+      senhaHash: 'hash-antigo',
+      nome: 'Professor',
+      telefone: '11999998888',
+      email: 'professor@exemplo.com',
+      status: true,
+    );
+
+    test('buscarCadastro devolve o endereco ligado ao professor', () async {
+      repository.registro = cadastrado(idEndereco: 9);
+      repository.enderecos[9] = EnderecoData(
+        idEndereco: 9,
+        rua: 'Rua das Flores',
+        numero: '100',
+        bairro: 'Centro',
+        cidade: 'Cascavel',
+        uf: 'PR',
+        cep: '85800000',
+        pais: 'Brasil',
+      );
+
+      final cadastro = await service.buscarCadastro(admin, 1);
+
+      expect(cadastro.professor.cpf, '52998224725');
+      expect(cadastro.endereco?.rua, 'Rua das Flores');
+    });
+
+    test('buscarCadastro sem endereco devolve endereco nulo', () async {
+      repository.registro = cadastrado();
+
+      final cadastro = await service.buscarCadastro(admin, 1);
+
+      expect(cadastro.endereco, isNull);
+    });
+
+    test('buscarCadastro e redefinirSenha recusam quem nao e admin', () async {
+      repository.registro = cadastrado();
+
+      await expectLater(
+        () => service.buscarCadastro(aluno, 1),
+        throwsA(isA<AcessoNegado>()),
+      );
+      await expectLater(
+        () => service.redefinirSenha(aluno, 1, senha: 'Senha#123'),
+        throwsA(isA<AcessoNegado>()),
+      );
+      expect(repository.hashSenhaAtualizada, isNull);
+    });
+
+    test(
+      'redefinirSenha grava hash verificavel, nunca a senha em claro',
+      () async {
+        repository.registro = cadastrado();
+
+        await service.redefinirSenha(admin, 1, senha: 'Senha#123');
+
+        final hash = repository.hashSenhaAtualizada!;
+        expect(hash, isNot('Senha#123'));
+        expect(
+          hasher.verificar(senha: 'Senha#123', hashArmazenado: hash),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'redefinirSenha de id inexistente lanca ProfessorNotFoundException',
+      () async {
+        await expectLater(
+          () => service.redefinirSenha(admin, 99, senha: 'Senha#123'),
+          throwsA(isA<ProfessorNotFoundException>()),
+        );
+      },
     );
   });
 
