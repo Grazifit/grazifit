@@ -27,7 +27,6 @@ class TelaUsuariosAdmin extends StatefulWidget {
     this.onSelecionarUsuario,
     this.onAbrirAluno,
     this.onAbrirVinculos,
-    this.onNovoUsuario,
     this.onNavegar,
     this.onNovoAluno,
     this.onNovoProfessor,
@@ -51,8 +50,6 @@ class TelaUsuariosAdmin extends StatefulWidget {
   final ValueChanged<int>? onAbrirAluno;
   final VoidCallback? onAbrirVinculos;
 
-  /// Botão "Novo aluno" / "Novo professor", conforme a aba selecionada.
-  final ValueChanged<CategoriaUsuariosAdmin>? onNovoUsuario;
   final ValueChanged<DestinoUsuariosAdmin>? onNavegar;
 
   /// Ações do botão de cadastro flutuante, conforme a categoria.
@@ -81,28 +78,13 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   }
 
   @override
+    @override
   Widget build(BuildContext context) {
-    final novoUsuario = widget.onNovoUsuario;
-    final alunos = _categoria == CategoriaUsuariosAdmin.alunos;
     return Scaffold(
-        floatingActionButton: novoUsuario == null
-            ? null
-            : FloatingActionButton.extended(
-                onPressed: () => novoUsuario(_categoria),
-                backgroundColor: TelaUsuariosAdmin._verde,
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.person_add_alt_1),
-                label: Text(alunos ? 'Novo aluno' : 'Novo professor'),
-              ),
         body: SafeArea(
           bottom: false,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              8,
-              16,
-              novoUsuario == null ? 20 : 88,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
             children: [
               const _TituloUsuarios(),
               const SizedBox(height: 17),
