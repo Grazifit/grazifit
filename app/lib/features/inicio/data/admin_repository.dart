@@ -59,7 +59,7 @@ abstract class AdminRepository {
 ///
 /// - Início: `GET /inicio` (aulas de hoje, ocupação e pessoas inativas).
 /// - Aulas: `GET /aulas?data=AAAA-MM-DD`.
-/// - Treinos livres: `GET /treinos/livres`; o detalhe (`/:id`) ainda é pendente.
+/// - Treinos livres: `GET /treinos/livres` e o detalhe em `GET /treinos/livres/:id`.
 /// - Exercícios: `GET /exercicio`, `GET /exercicio/:id` e `POST /exercicio`.
 /// - Criar treino livre: `POST /treinos`.
 /// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
@@ -144,12 +144,24 @@ class AdminRepositoryHttp implements AdminRepository {
 
   @override
   Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id) async {
-    // TODO(backend): GET /treinos/livres/:id ainda não existe. Resposta
-    // esperada: { id_treino, nome, tipo, exercicios: [{ id_exercicio, nome,
-    // dificuldade, ordem, series, repeticoes, carga }] } (carga é texto).
-    // Quando existir, trocar o throw por _api.get('/treinos/livres/$id') e
-    // montar TreinoLivreDetalheAdminData com esses campos.
-    throw const ApiException.pendente();
+    final t = await _api.get('/treinos/livres/$id');
+    return TreinoLivreDetalheAdminData(
+      id: t['id_treino'] as int,
+      nome: t['nome'] as String,
+      tipo: t['tipo'] as String,
+      exercicios: ((t['exercicios'] as List<dynamic>?) ?? const [])
+          .cast<Map<String, dynamic>>()
+          .map((e) => ExercicioDoTreinoAdminItem(
+                idExercicio: e['id_exercicio'] as int,
+                nome: e['nome'] as String,
+                dificuldade: e['dificuldade'] as String,
+                ordem: e['ordem'] as int,
+                series: e['series'] as int,
+                repeticoes: e['repeticoes'] as int,
+                carga: e['carga'] as String,
+              ))
+          .toList(),
+    );
   }
 
   @override

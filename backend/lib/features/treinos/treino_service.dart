@@ -131,6 +131,17 @@ class TreinoService {
     return treino;
   }
 
+  /// Treino **livre** por id, para o detalhe do Admin e dos demais perfis.
+  /// Treino personalizado nao e achado por esta rota: 404, qualquer perfil.
+  Future<Treino> buscarLivrePorId(
+    int idTreino, {
+    required Identidade identidade,
+  }) async {
+    final treino = await _repository.buscarPorId(idTreino);
+    if (treino == null || !treino.livre) throw const TreinoNotFoundException();
+    return treino;
+  }
+
   Future<({List<Treino> itens, int total})> listar({
     required Identidade identidade,
     int? idAluno,
@@ -222,7 +233,7 @@ class TreinoService {
 
   /// Confere que todo `id_exercicio` existe e numera por posicao. O erro
   /// aponta o primeiro item culpado: `exercicios[2].id_exercicio`.
-  Future<List<TreinoItem>> _itens(List<EntradaExercicio> entradas) async {
+  Future<List<NovoTreinoItem>> _itens(List<EntradaExercicio> entradas) async {
     final existentes = await _repository.exerciciosExistentes({
       for (final e in entradas) e.idExercicio,
     });
@@ -236,7 +247,7 @@ class TreinoService {
     }
     return [
       for (var i = 0; i < entradas.length; i++)
-        TreinoItem(
+        NovoTreinoItem(
           idExercicio: entradas[i].idExercicio,
           ordem: i + 1,
           series: entradas[i].series,

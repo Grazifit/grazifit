@@ -17,9 +17,9 @@ class TreinoLivre {
   final String tipo;
 }
 
-/// Uma linha de `treino_exercicio`.
-class TreinoItem {
-  const TreinoItem({
+/// Uma linha de `treino_exercicio` a gravar.
+class NovoTreinoItem {
+  const NovoTreinoItem({
     required this.idExercicio,
     required this.ordem,
     required this.series,
@@ -32,6 +32,23 @@ class TreinoItem {
   final int series;
   final int repeticoes;
   final String carga;
+}
+
+/// Uma linha de `treino_exercicio` como lida: junta `nome` e `dificuldade`
+/// do `exercicio`, que `treino_exercicio` nao guarda.
+class TreinoItem extends NovoTreinoItem {
+  const TreinoItem({
+    required super.idExercicio,
+    required super.ordem,
+    required super.series,
+    required super.repeticoes,
+    required super.carga,
+    required this.nome,
+    required this.dificuldade,
+  });
+
+  final String nome;
+  final String dificuldade;
 }
 
 /// Treino com os exercicios, na ordem de execucao.
@@ -233,7 +250,7 @@ class TreinoRepository {
     int? idProfessor,
     required String nome,
     required String tipo,
-    required List<TreinoItem> exercicios,
+    required List<NovoTreinoItem> exercicios,
   }) async {
     final linha = await _db
         .customSelect(
@@ -260,7 +277,7 @@ class TreinoRepository {
     int idTreino, {
     String? nome,
     String? tipo,
-    List<TreinoItem>? exercicios,
+    List<NovoTreinoItem>? exercicios,
   }) async {
     if (nome != null || tipo != null) {
       await _db.customStatement(
@@ -293,7 +310,7 @@ class TreinoRepository {
     return afetadas > 0;
   }
 
-  Future<void> _inserirItens(int idTreino, List<TreinoItem> itens) async {
+  Future<void> _inserirItens(int idTreino, List<NovoTreinoItem> itens) async {
     for (final item in itens) {
       await _db.customStatement(
         'INSERT INTO treino_exercicio '
@@ -316,9 +333,12 @@ class TreinoRepository {
     final marcas = [for (var i = 1; i <= ids.length; i++) '\$$i'].join(', ');
     final linhas = await _db
         .customSelect(
-          'SELECT id_treino, id_exercicio, ordem, series, repeticoes, carga '
-          'FROM treino_exercicio WHERE id_treino IN ($marcas) '
-          'ORDER BY id_treino, ordem',
+          'SELECT te.id_treino, te.id_exercicio, te.ordem, te.series, '
+          'te.repeticoes, te.carga, e.nome, e.dificuldade '
+          'FROM treino_exercicio te '
+          'JOIN exercicio e ON e.id_exercicio = te.id_exercicio '
+          'WHERE te.id_treino IN ($marcas) '
+          'ORDER BY te.id_treino, te.ordem',
           variables: [for (final id in ids) Variable.withInt(id)],
         )
         .get();
@@ -333,6 +353,8 @@ class TreinoRepository {
               series: l.read<int>('series'),
               repeticoes: l.read<int>('repeticoes'),
               carga: l.read<String>('carga'),
+              nome: l.read<String>('nome'),
+              dificuldade: l.read<String>('dificuldade'),
             ),
           );
     }

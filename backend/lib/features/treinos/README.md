@@ -23,6 +23,7 @@ Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tab
 | Rota | Quem | O que faz |
 |---|---|---|
 | `GET /treinos/livres` | todos os perfis autenticados | Lista os treinos livres (id, nome, tipo). |
+| `GET /treinos/livres/{id}` | todos os perfis autenticados | Detalhe de um treino **livre**, com os exercícios. Personalizado não é achado aqui (404). |
 | `POST /treinos` | admin, professor | Cria o treino com a lista de exercícios, numa transação. |
 | `GET /treinos` | todos | Lista o que o perfil pode ler; filtro opcional `id_aluno`; `limit`/`offset`. |
 | `GET /treinos/{id}` | todos, dentro do escopo | Treino com `exercicios`. |
@@ -31,7 +32,7 @@ Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tab
 
 **Escopo (D16).** Admin cria e gerencia livres e personalizados; no personalizado informa `id_aluno` **e** `id_professor`, e o par precisa de vínculo ativo. Professor só cria e gerencia personalizados **dele**, de aluno com vínculo ativo; livre é só leitura. Aluno só lê os próprios e os livres.
 
-**Exercícios.** Cada item traz `id_exercicio`, `series`, `repeticoes` e `carga`. A `ordem` é a posição na lista (1, 2, 3…) e vem do servidor. `exercicios` no `PATCH` substitui a lista inteira.
+**Exercícios.** Na escrita, cada item traz `id_exercicio`, `series`, `repeticoes` e `carga`. Na leitura, a resposta acrescenta `nome` e `dificuldade` do exercício (vêm de `exercicio`). A `ordem` é a posição na lista (1, 2, 3…) e vem do servidor. `exercicios` no `PATCH` substitui a lista inteira.
 
 ## Arquivos
 

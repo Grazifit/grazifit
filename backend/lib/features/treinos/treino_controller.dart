@@ -47,6 +47,7 @@ class TreinoController {
   /// de registro, e "livres" nao e um id.
   Router get router => Router()
     ..get('/treinos/livres', _listarLivres)
+    ..get('/treinos/livres/<id>', _buscarLivrePorId)
     ..post('/treinos', _criar)
     ..get('/treinos', _listar)
     ..get('/treinos/<id>', _buscarPorId)
@@ -160,6 +161,19 @@ class TreinoController {
           total: pagina.total,
         ),
       );
+    });
+  }
+
+  /// Detalhe de um treino livre. Personalizado nao e achado por aqui (404).
+  Future<Response> _buscarLivrePorId(Request req, String id) {
+    final identidade = identidadeDaRequisicao(req);
+    if (identidade == null) return Future.value(_semToken());
+    return _comId(id, (idTreino) async {
+      final treino = await _service.buscarLivrePorId(
+        idTreino,
+        identidade: identidade,
+      );
+      return jsonResposta(200, _treinoJson(treino));
     });
   }
 
@@ -421,6 +435,8 @@ class TreinoController {
       for (final e in treino.exercicios)
         treinoExercicioToPublicJson(
           idExercicio: e.idExercicio,
+          nome: e.nome,
+          dificuldade: e.dificuldade,
           ordem: e.ordem,
           series: e.series,
           repeticoes: e.repeticoes,

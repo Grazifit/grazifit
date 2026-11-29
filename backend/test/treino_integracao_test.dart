@@ -218,6 +218,10 @@ void main() {
         expect(ex.map((e) => e['id_exercicio']), [idEx1, idEx2]);
         expect(ex[1]['series'], 4);
         expect(ex[0]['carga'], '20kg');
+        // Leitura junta nome e dificuldade do exercicio.
+        expect(ex[0]['nome'], '$_prefixo supino');
+        expect(ex[1]['nome'], '$_prefixo agachamento');
+        expect(ex.map((e) => e['dificuldade']), ['iniciante', 'iniciante']);
       },
     );
 
@@ -546,6 +550,79 @@ void main() {
       final r = await chamar('GET', '/treinos/livres', identidade: alunoX);
       expect(r.statusCode, 200);
       expect((await json(r))['itens'], isNotEmpty);
+    });
+  });
+
+  group('detalhe do treino livre (GET /treinos/livres/{id})', () {
+    test('qualquer perfil le o livre, com nome e dificuldade', () async {
+      final livre = await criarLivre();
+      final id = livre['id_treino'];
+
+      for (final quem in [admin, profA, profB, alunoX, alunoY]) {
+        final r = await chamar('GET', '/treinos/livres/$id', identidade: quem);
+        expect(r.statusCode, 200, reason: '${quem.papel}');
+        final t = await json(r);
+        expect(t['id_treino'], id);
+        expect(t['id_admin'], admin.id);
+        final ex = (t['exercicios'] as List).cast<Map<String, dynamic>>();
+        expect(ex.map((e) => e['id_exercicio']), [idEx1, idEx2]);
+        expect(ex.map((e) => e['nome']), [
+          '$_prefixo supino',
+          '$_prefixo agachamento',
+        ]);
+        expect(ex.map((e) => e['ordem']), [1, 2]);
+        expect(ex[0]['dificuldade'], 'iniciante');
+        expect(ex[1]['series'], 4);
+        expect(ex[0]['carga'], '20kg');
+      }
+    });
+
+    test(
+      'personalizado nao e achado por esta rota: 404 ate para o admin',
+      () async {
+        final doX = await criarDoX();
+        for (final quem in [admin, profA, alunoX]) {
+          await esperaErro(
+            await chamar(
+              'GET',
+              '/treinos/livres/${doX['id_treino']}',
+              identidade: quem,
+            ),
+            404,
+            'REGISTRO_NAO_ENCONTRADO',
+          );
+        }
+      },
+    );
+
+    test('inexistente 404, id invalido 400 e sem token 401', () async {
+      await esperaErro(
+        await chamar('GET', '/treinos/livres/2147483000', identidade: admin),
+        404,
+        'REGISTRO_NAO_ENCONTRADO',
+      );
+      await esperaErro(
+        await chamar('GET', '/treinos/livres/abc', identidade: admin),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'id',
+      );
+      await esperaErro(
+        await chamar('GET', '/treinos/livres/1'),
+        401,
+        'TOKEN_INVALIDO',
+      );
+    });
+
+    test('o treino sem exercicios devolve a lista vazia', () async {
+      final vazio = await criar(admin, exercicios: <Map<String, dynamic>>[]);
+      final r = await chamar(
+        'GET',
+        '/treinos/livres/${vazio['id_treino']}',
+        identidade: alunoX,
+      );
+      expect(r.statusCode, 200);
+      expect((await json(r))['exercicios'], isEmpty);
     });
   });
 
