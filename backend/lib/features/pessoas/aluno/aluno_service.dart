@@ -1,6 +1,7 @@
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 
-import '../../../database/database.dart' show AlunoData;
+import '../../../database/database.dart' show AlunoData, EnderecoData;
 import '../../../shared/autorizacao/identidade.dart';
 import '../../auth/validacoes.dart';
 import '../../../shared/erros/aluno_exception.dart';
@@ -15,6 +16,8 @@ class AlunoService {
 
   AlunoService(this._repository, {required this.hash});
 
+  /// [endereco] chega validado pelo controller e e gravado na mesma
+  /// transacao do aluno.
   Future<AlunoData> criar({
     required Identidade identidade,
     required String cpf,
@@ -24,9 +27,7 @@ class AlunoService {
     required String telefone,
     required String email,
     int? idAdminCriador,
-    int? idEndereco,
-    String? restricaoMedica,
-    String? observacaoSaude,
+    EnderecoDto? endereco,
   }) async {
     exigirAdmin(identidade);
 
@@ -70,9 +71,7 @@ class AlunoService {
       telefone: telefone.trim(),
       email: emailNormalizado,
       idAdminCriador: idAdminCriador,
-      idEndereco: idEndereco,
-      restricaoMedica: _textoOuNulo(restricaoMedica),
-      observacaoSaude: _textoOuNulo(observacaoSaude),
+      endereco: endereco,
     );
   }
 
@@ -92,15 +91,6 @@ class AlunoService {
     return nascimento.isBefore(hoje);
   }
 
-  /// Campo clinico opcional em branco e ausencia, nao string vazia.
-  ///
-  /// A tela precisa distinguir "nao informado" de valor
-  /// (`docs/arquitetura.md` §5.1, D21); `''` no banco nao permite isso.
-  String? _textoOuNulo(String? valor) {
-    final limpo = valor?.trim();
-    return (limpo == null || limpo.isEmpty) ? null : limpo;
-  }
-
   /// Id que nunca existe: nao precisa ir ao banco.
   static void _exigirIdPossivel(int idAluno) {
     if (idAluno <= 0) {
@@ -112,7 +102,7 @@ class AlunoService {
     int idAluno, {
     required Identidade identidade,
   }) async {
-    _exigirAdminOuDono(identidade, idAluno);
+    exigirAdminOuDono(identidade, idAluno);
     _exigirIdPossivel(idAluno);
 
     final aluno = await _repository.buscarAlunoPorId(idAluno);
@@ -122,56 +112,126 @@ class AlunoService {
     return aluno;
   }
 
-  /// `limit` e `offset` chegam ja validados pelo controller.
+  /// Aluno e endereco ligado a ele, para o perfil do proprio aluno. Sem
+  /// `id_endereco`, o endereco e `null` e o banco nao e consultado.
+  Future<({AlunoData aluno, EnderecoData? endereco})> buscarPerfilProprio(
+    int idAluno, {
+    required Identidade identidade,
+  }) async {
+    final aluno = await buscarAlunoPorId(idAluno, identidade: identidade);
+    return (aluno: aluno, endereco: await _enderecoDe(aluno));
+  }
+
+  /// Cadastro lido pelo admin: aluno e endereco ligado a ele.
+  Future<({AlunoData aluno, EnderecoData? endereco})> buscarCadastro(
+    int idAluno, {
+    required Identidade identidade,
+  }) async {
+    exigirAdmin(identidade);
+    final aluno = await buscarAlunoPorId(idAluno, identidade: identidade);
+    return (aluno: aluno, endereco: await _enderecoDe(aluno));
+  }
+
+  Future<EnderecoData?> _enderecoDe(AlunoData aluno) {
+    final idEndereco = aluno.idEndereco;
+    return idEndereco == null
+        ? Future.value(null)
+        : _repository.buscarEndereco(idEndereco);
+  }
+
+  /// `limit`, `offset` e `ativo` chegam ja validados pelo controller. Nulo
+  /// em `ativo` lista todos; a mesma situacao vale para itens e total.
   Future<({List<AlunoData> itens, int total})> buscarAlunos({
     required Identidade identidade,
     required int limit,
     required int offset,
+    bool? ativo,
   }) async {
     exigirAdmin(identidade);
-    final itens = await _repository.buscarAlunos(limit: limit, offset: offset);
-    final total = await _repository.countAlunos();
+    final itens = await _repository.buscarAlunos(
+      limit: limit,
+      offset: offset,
+      ativo: ativo,
+    );
+    final total = await _repository.countAlunos(ativo: ativo);
     return (itens: itens, total: total);
   }
 
-  /// Edita nome, telefone e e-mail. Campo nulo fica como esta.
+  /// Admin edita nome, telefone, e-mail, CPF, nascimento e endereco. O
+  /// proprio aluno edita telefone, endereco e saude; saude so do proprio
+  /// aluno. Campo nulo fica como esta; saude `''` limpa o campo.
+  /// [removerEndereco] desliga e apaga o endereco do aluno (admin ou dono);
+  /// nunca vem junto de [endereco].
   ///
   /// A forma (tamanho, presenca) ja foi conferida pelo controller; aqui
-  /// fica a regra: existencia, formato de e-mail e unicidade entre perfis
-  /// (`docs/arquitetura.md` §6.3, D61). A existencia vem primeiro, para
-  /// que id inexistente seja sempre 404.
+  /// fica a regra: existencia, formato de CPF e e-mail, nascimento anterior
+  /// a hoje e unicidade. A existencia vem primeiro, para que id inexistente
+  /// seja sempre 404.
   Future<AlunoData> atualizar(
     int idAluno, {
     required Identidade identidade,
     String? nome,
     String? telefone,
     String? email,
+    String? cpf,
+    DateTime? dataNascimento,
+    EnderecoDto? endereco,
+    bool removerEndereco = false,
+    String? restricaoMedica,
+    String? observacaoSaude,
   }) async {
-    _exigirAdminOuDono(identidade, idAluno);
+    exigirAdminOuDono(identidade, idAluno);
     _exigirIdPossivel(idAluno);
+    if (identidade.papel != Papel.admin &&
+        (nome != null ||
+            email != null ||
+            cpf != null ||
+            dataNascimento != null)) {
+      throw const AcessoNegado();
+    }
+    if (identidade.papel == Papel.admin &&
+        (restricaoMedica != null || observacaoSaude != null)) {
+      throw const AcessoNegado();
+    }
     if (await _repository.buscarAlunoPorId(idAluno) == null) {
       throw const AlunoNotFoundException();
     }
 
+    final cpfNormalizado = cpf?.replaceAll(RegExp(r'[^0-9]'), '');
     final emailNormalizado = email?.trim().toLowerCase();
 
-    if (emailNormalizado != null) {
-      if (!Validacoes.emailValido(emailNormalizado)) {
-        throw const AlunoValidationException(
-          CodigoErro.emailInvalido,
-          campo: 'email',
-        );
-      }
+    if (cpfNormalizado != null && !Validacoes.cpfValido(cpfNormalizado)) {
+      throw const AlunoValidationException(
+        CodigoErro.cpfInvalido,
+        campo: 'cpf',
+      );
+    }
 
-      if (await _repository.emailEmUso(
-        emailNormalizado,
-        excetoIdAluno: idAluno,
-      )) {
-        throw const AlunoConflictException(
-          CodigoErro.emailEmUso,
-          campo: 'email',
-        );
-      }
+    if (emailNormalizado != null && !Validacoes.emailValido(emailNormalizado)) {
+      throw const AlunoValidationException(
+        CodigoErro.emailInvalido,
+        campo: 'email',
+      );
+    }
+
+    if (dataNascimento != null && !_anteriorAHoje(dataNascimento)) {
+      throw const AlunoValidationException(
+        CodigoErro.dataNascimentoInvalida,
+        campo: 'data_nascimento',
+      );
+    }
+
+    if (cpfNormalizado != null &&
+        await _repository.cpfEmUso(cpfNormalizado, excetoIdAluno: idAluno)) {
+      throw const AlunoConflictException(CodigoErro.cpfEmUso, campo: 'cpf');
+    }
+
+    if (emailNormalizado != null &&
+        await _repository.emailEmUso(
+          emailNormalizado,
+          excetoIdAluno: idAluno,
+        )) {
+      throw const AlunoConflictException(CodigoErro.emailEmUso, campo: 'email');
     }
 
     final aluno = await _repository.atualizar(
@@ -179,11 +239,31 @@ class AlunoService {
       nome: nome?.trim(),
       telefone: telefone?.trim(),
       email: emailNormalizado,
+      cpf: cpfNormalizado,
+      dataNascimento: dataNascimento,
+      endereco: endereco,
+      removerEndereco: removerEndereco,
+      restricaoMedica: restricaoMedica,
+      observacaoSaude: observacaoSaude,
     );
     if (aluno == null) {
       throw const AlunoNotFoundException();
     }
     return aluno;
+  }
+
+  /// Troca a senha do aluno pelo hash do cadastro. A senha chega validada
+  /// pelo controller e nao e devolvida nem registrada.
+  Future<void> redefinirSenha(
+    int idAluno, {
+    required Identidade identidade,
+    required String senha,
+  }) async {
+    exigirAdmin(identidade);
+    _exigirIdPossivel(idAluno);
+    if (!await _repository.atualizarSenha(idAluno, senhaHash: hash(senha))) {
+      throw const AlunoNotFoundException();
+    }
   }
 
   /// `false` inativa e preserva o historico; `true` reativa.
@@ -209,7 +289,8 @@ class AlunoService {
     }
   }
 
-  static void _exigirAdminOuDono(Identidade identidade, int idAluno) {
+  /// Admin, ou aluno com o proprio id. Os demais recebem [AcessoNegado].
+  static void exigirAdminOuDono(Identidade identidade, int idAluno) {
     final admin = identidade.papel == Papel.admin;
     final dono = identidade.papel == Papel.aluno && identidade.id == idAluno;
     if (!admin && !dono) throw const AcessoNegado();

@@ -23,6 +23,10 @@ class PerfilAluno {
   final String? restricaoMedica;
   final String? observacoesSaude;
 
+  /// Endereço atual, no formato das colunas de `endereco` (o mesmo corpo de
+  /// `EnderecoController.toJson`). Nulo se o aluno não tem endereço.
+  final Map<String, dynamic>? endereco;
+
   const PerfilAluno({
     required this.nome,
     required this.desde,
@@ -32,6 +36,7 @@ class PerfilAluno {
     required this.nascimento,
     this.restricaoMedica,
     this.observacoesSaude,
+    this.endereco,
   });
 
   factory PerfilAluno.fromJson(Map<String, dynamic> json) {
@@ -44,6 +49,7 @@ class PerfilAluno {
       nascimento: json['nascimento'] as String,
       restricaoMedica: json['restricaoMedica'] as String?,
       observacoesSaude: json['observacoesSaude'] as String?,
+      endereco: json['endereco'] as Map<String, dynamic>?,
     );
   }
 }

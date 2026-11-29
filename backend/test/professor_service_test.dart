@@ -6,6 +6,7 @@ import 'package:grazifit_backend/features/pessoas/professor/professor_repository
 import 'package:grazifit_backend/features/pessoas/professor/professor_service.dart';
 import 'package:grazifit_backend/shared/erros/professor_exception.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:test/test.dart';
 
@@ -15,6 +16,8 @@ class _RepositorioFalso implements ProfessorRepository {
   bool emailOcupado = false;
   String? emailConsultado;
   int? idIgnorado;
+  EnderecoDto? enderecoCriacao;
+  EnderecoDto? enderecoAtualizacao;
 
   @override
   Future<ProfessorData> create({
@@ -24,16 +27,20 @@ class _RepositorioFalso implements ProfessorRepository {
     required String telefone,
     required String email,
     int? idAdminCriador,
-  }) async => registro = ProfessorData(
-    idProfessor: 1,
-    idAdminCriador: idAdminCriador,
-    cpf: cpf,
-    senhaHash: senhaHash,
-    nome: nome,
-    telefone: telefone,
-    email: email,
-    status: true,
-  );
+    EnderecoDto? endereco,
+  }) async {
+    enderecoCriacao = endereco;
+    return registro = ProfessorData(
+      idProfessor: 1,
+      idAdminCriador: idAdminCriador,
+      cpf: cpf,
+      senhaHash: senhaHash,
+      nome: nome,
+      telefone: telefone,
+      email: email,
+      status: true,
+    );
+  }
 
   @override
   Future<ProfessorData?> buscarPorId(int idProfessor) async =>
@@ -47,7 +54,9 @@ class _RepositorioFalso implements ProfessorRepository {
     String? telefone,
     String? senhaHash,
     bool? status,
+    EnderecoDto? endereco,
   }) async {
+    enderecoAtualizacao = endereco;
     final anterior = await buscarPorId(idProfessor);
     if (anterior == null) return null;
     return registro = ProfessorData(
@@ -71,6 +80,28 @@ class _RepositorioFalso implements ProfessorRepository {
 
   @override
   Future<bool> cpfEmUso(String cpf) async => cpfOcupado;
+
+  /// Professores para a listagem. A ordem segue a do repositorio real.
+  final List<ProfessorData> lista = [];
+
+  @override
+  Future<List<ProfessorData>> buscarProfessores({
+    required int limit,
+    required int offset,
+    bool? ativo,
+  }) async => _filtrados(ativo).skip(offset).take(limit).toList();
+
+  @override
+  Future<int> countProfessores({bool? ativo}) async => _filtrados(ativo).length;
+
+  List<ProfessorData> _filtrados(bool? ativo) =>
+      lista.where((p) => ativo == null || p.status == ativo).toList()..sort((
+        a,
+        b,
+      ) {
+        final porNome = a.nome.compareTo(b.nome);
+        return porNome != 0 ? porNome : a.idProfessor.compareTo(b.idProfessor);
+      });
 
   @override
   Future<bool> emailEmUso(String email, {int? ignorarIdProfessor}) async {
@@ -205,6 +236,74 @@ void main() {
     );
   });
 
+  group('ProfessorService.buscarProfessores', () {
+    ProfessorData professor(int id, String nome, {bool ativo = true}) =>
+        ProfessorData(
+          idProfessor: id,
+          cpf: '5299822472$id',
+          senhaHash: 'hash-nao-publico',
+          nome: nome,
+          telefone: '11999998888',
+          email: 'professor$id@exemplo.com',
+          status: ativo,
+        );
+
+    test('devolve a pagina pedida e o total da colecao', () async {
+      repository.lista.addAll([
+        professor(1, 'Diego'),
+        professor(2, 'Ana'),
+        professor(3, 'Caio'),
+        professor(4, 'Bruna'),
+        professor(5, 'Elisa'),
+      ]);
+
+      final pagina = await service.buscarProfessores(
+        admin,
+        limit: 2,
+        offset: 2,
+      );
+
+      // Ordem: Ana(2), Bruna(4), Caio(3), Diego(1), Elisa(5).
+      expect(pagina.itens.map((p) => p.idProfessor), [3, 1]);
+      expect(pagina.total, 5);
+    });
+
+    test('filtro de situacao vale para itens e total', () async {
+      repository.lista.addAll([
+        professor(1, 'Ana'),
+        professor(2, 'Bruna', ativo: false),
+        professor(3, 'Caio'),
+      ]);
+
+      final ativos = await service.buscarProfessores(
+        admin,
+        limit: 20,
+        offset: 0,
+        ativo: true,
+      );
+      final inativos = await service.buscarProfessores(
+        admin,
+        limit: 20,
+        offset: 0,
+        ativo: false,
+      );
+
+      expect(ativos.itens.map((p) => p.idProfessor), [1, 3]);
+      expect(ativos.total, 2);
+      expect(inativos.itens.map((p) => p.idProfessor), [2]);
+      expect(inativos.total, 1);
+    });
+
+    test('nao admin recebe AcessoNegado', () async {
+      repository.lista.add(professor(1, 'Ana'));
+
+      await expectLater(
+        service.buscarProfessores(aluno, limit: 20, offset: 0),
+        throwsA(isA<AcessoNegado>()),
+      );
+    });
+  });
+
   test('somente administrador pode executar o CRUD', () async {
     await expectLater(
       () => service.criar(
@@ -221,5 +320,52 @@ void main() {
       () => service.buscarPorId(aluno, 1),
       throwsA(isA<AcessoNegado>()),
     );
+  });
+
+  group('endereco do professor', () {
+    const endereco = EnderecoDto(
+      rua: 'Rua das Flores',
+      numero: '120',
+      bairro: 'Centro',
+      cidade: 'Cascavel',
+      uf: 'PR',
+      cep: '85800000',
+    );
+
+    Future<ProfessorData> criar({EnderecoDto? endereco}) => service.criar(
+      identidade: admin,
+      cpf: '52998224725',
+      senha: 'Senha#123',
+      nome: 'Professor',
+      telefone: '11999998888',
+      email: 'professor@exemplo.com',
+      endereco: endereco,
+    );
+
+    test('criar repassa o endereco ao repository', () async {
+      await criar(endereco: endereco);
+
+      expect(repository.enderecoCriacao?.rua, 'Rua das Flores');
+      expect(repository.enderecoCriacao?.cep, '85800000');
+    });
+
+    test('criar sem endereco repassa null ao repository', () async {
+      final professor = await criar();
+
+      expect(repository.enderecoCriacao, isNull);
+      expect(professor.idProfessor, 1);
+    });
+
+    test('atualizar repassa o endereco ao repository', () async {
+      final criado = await criar();
+
+      await service.atualizar(
+        identidade: admin,
+        idProfessor: criado.idProfessor,
+        endereco: endereco,
+      );
+
+      expect(repository.enderecoAtualizacao?.uf, 'PR');
+    });
   });
 }

@@ -1,4 +1,5 @@
 import 'package:grazifit_backend/features/auth/validacoes.dart';
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../database/database.dart' show ProfessorData;
@@ -20,6 +21,7 @@ class ProfessorService {
     required String nome,
     required String telefone,
     required String email,
+    EnderecoDto? endereco,
   }) async {
     exigirAdmin(identidade);
     final cpfNormalizado = cpf.replaceAll(RegExp(r'[^0-9]'), '');
@@ -57,6 +59,7 @@ class ProfessorService {
       telefone: telefone.trim(),
       email: emailNormalizado,
       idAdminCriador: identidade.id,
+      endereco: endereco,
     );
   }
 
@@ -72,6 +75,24 @@ class ProfessorService {
     return professor;
   }
 
+  /// `limit`, `offset` e `ativo` chegam validados pelo controller. Nulo em
+  /// `ativo` lista todos; itens e total usam o mesmo filtro.
+  Future<({List<ProfessorData> itens, int total})> buscarProfessores(
+    Identidade identidade, {
+    required int limit,
+    required int offset,
+    bool? ativo,
+  }) async {
+    exigirAdmin(identidade);
+    final itens = await _repository.buscarProfessores(
+      limit: limit,
+      offset: offset,
+      ativo: ativo,
+    );
+    final total = await _repository.countProfessores(ativo: ativo);
+    return (itens: itens, total: total);
+  }
+
   Future<ProfessorData> atualizar({
     required Identidade identidade,
     required int idProfessor,
@@ -80,6 +101,7 @@ class ProfessorService {
     String? telefone,
     String? senha,
     bool? status,
+    EnderecoDto? endereco,
   }) async {
     exigirAdmin(identidade);
     final emailNormalizado = email?.trim().toLowerCase();
@@ -110,6 +132,7 @@ class ProfessorService {
       telefone: telefone?.trim(),
       senhaHash: senha != null ? _senhaHasher.gerarHash(senha) : null,
       status: status,
+      endereco: endereco,
     );
 
     if (atualizado == null) {

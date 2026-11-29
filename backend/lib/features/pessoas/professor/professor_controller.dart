@@ -1,8 +1,12 @@
 import 'dart:convert';
 
 import 'package:postgres/postgres.dart' as pg;
+import 'package:shared/dtos/endereco_dto.dart';
+import 'package:shared/dtos/pagina_serializer.dart';
 import 'package:shared/dtos/professor_serializer.dart';
 import 'package:shared/erros/codigo_erro.dart';
+import 'package:shared/validacoes/senha.dart';
+import 'package:shared/validacoes/telefone.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
@@ -23,9 +27,13 @@ class ProfessorController {
 
   ProfessorController(this._service);
 
+  static const int _limitPadrao = 20;
+  static const int _limitMaximo = 100;
+
   Router get router {
     final router = Router();
     router.post('/professor', _criar);
+    router.get('/professor', _listar);
     router.get('/professor/<id>', _buscarPorId);
     router.patch('/professor/<id>', _atualizar);
     router.delete('/professor/<id>', _deletar);
@@ -37,8 +45,14 @@ class ProfessorController {
   Future<Response> _criar(Request request) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final payload = await _lerCorpo(request);
     if (payload == null) return _erroDeForma('JSON inválido.');
+
+    if (payload.containsKey('id_endereco')) {
+      return _campoInvalido('id_endereco', 'Envie o objeto endereco.');
+    }
 
     final cpf = _texto(payload['cpf']);
     final senha = _texto(payload['senha']);
@@ -64,9 +78,15 @@ class ProfessorController {
     if (telefone!.trim().length > 20) {
       return _erroDeForma('Campo "telefone" deve ter até 20 caracteres.');
     }
-    if (senha!.length < 8 || senha.length > 12) {
-      return _erroDeForma('Campo "senha" deve ter de 8 a 12 caracteres.');
+    if (!RegraTelefone.valido(telefone)) {
+      return _erroDeForma(
+        'Campo "telefone" deve ter de 10 a 11 dígitos, com DDD.',
+      );
     }
+    final motivoSenha = RegraSenha.validar(senha!);
+    if (motivoSenha != null) return _erroDeForma(motivoSenha.mensagem);
+
+    final endereco = EnderecoDto.doCorpo(payload[EnderecoDto.chave]);
 
     try {
       final professor = await _service.criar(
@@ -76,8 +96,63 @@ class ProfessorController {
         nome: nome,
         telefone: telefone,
         email: email!,
+        endereco: endereco,
       );
       return _json(201, _paraJson(professor));
+    } on ProfessorException catch (e) {
+      return _tratarProfessor(e);
+    } on AcessoNegado {
+      return _envelope(403, CodigoErro.acessoNegado);
+    } on pg.ServerException catch (e, st) {
+      return _tratarBanco(e, st);
+    } catch (e, st) {
+      return _erroInterno(e, st);
+    }
+  }
+
+  /// Listagem paginada, em ordem alfabetica. Mesmo contrato de `GET /aluno`.
+  Future<Response> _listar(Request request) async {
+    final identidade = identidadeDaRequisicao(request);
+    if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
+
+    final parametros = request.url.queryParameters;
+    final limit = _parametroInteiro(parametros['limit'], padrao: _limitPadrao);
+    if (limit == null || limit < 1 || limit > _limitMaximo) {
+      return _campoInvalido(
+        'limit',
+        'Deve ser um inteiro de 1 a $_limitMaximo.',
+      );
+    }
+
+    final offset = _parametroInteiro(parametros['offset'], padrao: 0);
+    if (offset == null || offset < 0) {
+      return _campoInvalido('offset', 'Deve ser um inteiro >= 0.');
+    }
+
+    final status = parametros['status'];
+    if (status != null && status != 'ativo' && status != 'inativo') {
+      return _campoInvalido('status', 'Deve ser ativo ou inativo.');
+    }
+    final ativo = status == null ? null : status == 'ativo';
+
+    try {
+      final pagina = await _service.buscarProfessores(
+        identidade,
+        limit: limit,
+        offset: offset,
+        ativo: ativo,
+      );
+      return _json(
+        200,
+        paginaToJson(
+          itens: pagina.itens.map(_paraJson).toList(),
+          limit: limit,
+          offset: offset,
+          total: pagina.total,
+        ),
+      );
     } on ProfessorException catch (e) {
       return _tratarProfessor(e);
     } on AcessoNegado {
@@ -112,6 +187,8 @@ class ProfessorController {
   Future<Response> _atualizar(Request request, String id) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final idProfessor = int.tryParse(id);
     if (idProfessor == null) return _erroDeForma('Id inválido.');
 
@@ -120,6 +197,11 @@ class ProfessorController {
 
     final erroDeForma = _validarFormaAtualizacao(payload);
     if (erroDeForma != null) return _erroDeForma(erroDeForma);
+
+    if (payload.containsKey('id_endereco')) {
+      return _campoInvalido('id_endereco', 'Envie o objeto endereco.');
+    }
+    final endereco = _enderecoDaAtualizacao(payload);
 
     try {
       final professor = await _service.atualizar(
@@ -130,6 +212,7 @@ class ProfessorController {
         telefone: _texto(payload['telefone']),
         senha: _texto(payload['senha']),
         status: payload['status'] as bool?,
+        endereco: endereco,
       );
       return _json(200, _paraJson(professor));
     } on ProfessorException catch (e) {
@@ -165,6 +248,17 @@ class ProfessorController {
 
   // ------------------------------------------------------------------ forma
 
+  /// Papel checado antes de ler o corpo, para que quem nao e admin receba 403
+  /// mesmo com corpo invalido. A regra continua em `exigirAdmin`.
+  Response? _negarSeNaoAdmin(Identidade identidade) {
+    try {
+      exigirAdmin(identidade);
+      return null;
+    } on AcessoNegado {
+      return _envelope(403, CodigoErro.acessoNegado);
+    }
+  }
+
   Future<Map<String, dynamic>?> _lerCorpo(Request request) async {
     try {
       final corpo = jsonDecode(await request.readAsString());
@@ -187,15 +281,18 @@ class ProfessorController {
       if (telefone == null || telefone.trim().length > 20) {
         return 'Campo "telefone" deve ter de 1 a 20 caracteres.';
       }
+      if (!RegraTelefone.valido(telefone)) {
+        return 'Campo "telefone" deve ter de 10 a 11 dígitos, com DDD.';
+      }
     }
     if (p.containsKey('email') && _texto(p['email']) == null) {
       return 'Campo "email" deve ser um texto não vazio.';
     }
     if (p.containsKey('senha')) {
       final senha = _texto(p['senha']);
-      if (senha == null || senha.length < 8 || senha.length > 12) {
-        return 'Campo "senha" deve ter de 8 a 12 caracteres.';
-      }
+      if (senha == null) return 'Campo "senha" deve ser um texto não vazio.';
+      final motivo = RegraSenha.validar(senha);
+      if (motivo != null) return motivo.mensagem;
     }
     if (p.containsKey('status') && p['status'] is! bool) {
       return 'Campo "status" deve ser verdadeiro ou falso.';
@@ -207,6 +304,10 @@ class ProfessorController {
     if (valor is! String) return null;
     return valor.trim().isEmpty ? null : valor;
   }
+
+  /// Ausente vira [padrao]; presente e nao inteiro vira `null` (400).
+  int? _parametroInteiro(String? bruto, {required int padrao}) =>
+      bruto == null ? padrao : int.tryParse(bruto);
 
   Map<String, dynamic> _paraJson(ProfessorData p) => professorToPublicJson(
     idProfessor: p.idProfessor,
@@ -245,14 +346,37 @@ class ProfessorController {
     headers: {'Content-Type': 'application/json'},
   );
 
-  Response _envelope(int status, CodigoErro codigo, {String? campo}) =>
-      _json(status, {
-        'codigo': codigo.valor,
-        'mensagem': _mensagemDeApoio(codigo),
-        'campo': ?campo,
-      });
+  Response _envelope(
+    int status,
+    CodigoErro codigo, {
+    String? campo,
+    String? mensagem,
+  }) => _json(status, {
+    'codigo': codigo.valor,
+    'mensagem': mensagem ?? _mensagemDeApoio(codigo),
+    'campo': ?campo,
+  });
 
   Response _erroDeForma(String mensagem) => _json(400, {'erro': mensagem});
+
+  Response _campoInvalido(String campo, String mensagem) => _envelope(
+    400,
+    CodigoErro.campoInvalido,
+    campo: campo,
+    mensagem: mensagem,
+  );
+
+  /// No PATCH, `endereco: null` e recusado: a rota nao remove endereco.
+  EnderecoDto? _enderecoDaAtualizacao(Map<String, dynamic> p) {
+    if (p.containsKey(EnderecoDto.chave) && p[EnderecoDto.chave] == null) {
+      throw const EnderecoInvalido(
+        CodigoErro.campoInvalido,
+        EnderecoDto.chave,
+        'Deve ser um objeto.',
+      );
+    }
+    return EnderecoDto.doCorpo(p[EnderecoDto.chave]);
+  }
 
   String _mensagemDeApoio(CodigoErro codigo) => switch (codigo) {
     CodigoErro.cpfInvalido => 'CPF em formato inválido.',
