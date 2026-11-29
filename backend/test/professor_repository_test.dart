@@ -135,6 +135,160 @@ void main() {
     );
   });
 
+  group('listagem paginada e filtro de situacao', () {
+    Future<T> numaFotoDoBanco<T>(Future<T> Function() consultas) =>
+        db.transaction(() async {
+          await db.customStatement(
+            'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ',
+          );
+          return consultas();
+        });
+
+    /// Ids na ordem que o proprio banco define: nome, depois id.
+    Future<List<int>> ordemDoBanco({bool? ativo}) async {
+      final filtro = switch (ativo) {
+        null => '',
+        true => 'WHERE status = TRUE',
+        false => 'WHERE status = FALSE',
+      };
+      final linhas = await db
+          .customSelect(
+            'SELECT id_professor FROM professor $filtro '
+            'ORDER BY nome ASC, id_professor ASC',
+          )
+          .get();
+      return linhas.map((l) => l.read<int>('id_professor')).toList();
+    }
+
+    Future<int> novoProfessor(String nome, {bool ativo = true}) async {
+      contador++;
+      final criado = await repository.create(
+        cpf: (92000000000 + contador).toString(),
+        senhaHash: 'hash-de-teste',
+        nome: nome,
+        telefone: '11900000000',
+        email: 'listagem.professor$contador@exemplo.test',
+      );
+      if (!ativo) {
+        await repository.atualizar(
+          idProfessor: criado.idProfessor,
+          status: false,
+        );
+      }
+      return criado.idProfessor;
+    }
+
+    /// Le todas as paginas de 2 em 2, com filtro opcional.
+    Future<List<ProfessorData>> paginar({
+      required int total,
+      bool? ativo,
+    }) async {
+      final todos = <ProfessorData>[];
+      for (var offset = 0; offset < total; offset += 2) {
+        todos.addAll(
+          await repository.buscarProfessores(
+            limit: 2,
+            offset: offset,
+            ativo: ativo,
+          ),
+        );
+      }
+      return todos;
+    }
+
+    test('paginas seguem a ordem do banco, sem repetir nem perder', () async {
+      // Mesmo nome em tres linhas: o desempate pelo id decide a ordem.
+      final empates = [
+        await novoProfessor('Professor Listagem Empate'),
+        await novoProfessor('Professor Listagem Empate'),
+        await novoProfessor('Professor Listagem Empate'),
+      ];
+      final bianca = await novoProfessor('Professor Listagem Bianca');
+      final abel = await novoProfessor('Professor Listagem Abel');
+
+      final leitura = await numaFotoDoBanco(() async {
+        final total = await repository.countProfessores();
+        final paginado = await paginar(total: total);
+        return (
+          total: total,
+          esperado: await ordemDoBanco(),
+          paginado: paginado.map((p) => p.idProfessor).toList(),
+        );
+      });
+
+      expect(leitura.total, leitura.esperado.length);
+      expect(leitura.paginado, leitura.esperado, reason: 'repetido ou perdido');
+      expect(leitura.paginado.toSet(), hasLength(leitura.total));
+      expect(empates.every(leitura.paginado.contains), isTrue);
+      // Abel antes de Bianca, Bianca antes dos empates (nomes so ASCII).
+      expect(
+        leitura.paginado.indexOf(abel) < leitura.paginado.indexOf(bianca),
+        isTrue,
+      );
+      expect(
+        leitura.paginado.indexOf(bianca) <
+            leitura.paginado.indexOf(empates.first),
+        isTrue,
+      );
+      expect(
+        empates.map(leitura.paginado.indexOf).toList()..sort(),
+        equals([
+          leitura.paginado.indexOf(empates.first),
+          leitura.paginado.indexOf(empates.first) + 1,
+          leitura.paginado.indexOf(empates.first) + 2,
+        ]),
+        reason: 'empates devem ficar juntos e na ordem do id',
+      );
+    });
+
+    test('filtro de situacao: total e paginas so trazem o filtro', () async {
+      final ativos = [
+        for (var i = 0; i < 3; i++)
+          await novoProfessor('Filtro Listagem Ativo $i'),
+      ];
+      final inativos = [
+        for (var i = 0; i < 2; i++)
+          await novoProfessor('Filtro Listagem Inativo $i', ativo: false),
+      ];
+
+      final leitura = await numaFotoDoBanco(() async {
+        final totalAtivos = await repository.countProfessores(ativo: true);
+        final totalInativos = await repository.countProfessores(ativo: false);
+        return (
+          totalGeral: await repository.countProfessores(),
+          totalAtivos: totalAtivos,
+          totalInativos: totalInativos,
+          paginaAtivos: await paginar(total: totalAtivos, ativo: true),
+          paginaInativos: await paginar(total: totalInativos, ativo: false),
+          refAtivos: await ordemDoBanco(ativo: true),
+          refInativos: await ordemDoBanco(ativo: false),
+        );
+      });
+
+      expect(leitura.totalAtivos, leitura.refAtivos.length);
+      expect(leitura.totalInativos, leitura.refInativos.length);
+      expect(leitura.totalGeral, leitura.totalAtivos + leitura.totalInativos);
+      expect(leitura.paginaAtivos.map((p) => p.idProfessor), leitura.refAtivos);
+      expect(leitura.paginaAtivos.every((p) => p.status), isTrue);
+      expect(
+        leitura.paginaInativos.map((p) => p.idProfessor),
+        leitura.refInativos,
+      );
+      expect(leitura.paginaInativos.every((p) => !p.status), isTrue);
+      expect(ativos.every(leitura.refAtivos.contains), isTrue);
+      expect(inativos.every(leitura.refInativos.contains), isTrue);
+    });
+
+    test('offset alem do fim devolve lista vazia', () async {
+      final pagina = await numaFotoDoBanco(() async {
+        final total = await repository.countProfessores();
+        return repository.buscarProfessores(limit: 20, offset: total + 10);
+      });
+
+      expect(pagina, isEmpty);
+    });
+  });
+
   group('endereco gravado na mesma transacao do professor', () {
     test('grava endereco e professor ligados por id_endereco', () async {
       final rua = '$marca principal';
@@ -206,48 +360,58 @@ void main() {
       expect(await enderecosCom(ruaAnterior), isEmpty);
     });
 
-    test('sem endereco anterior, cria o endereco e liga ao professor', () async {
-      final rua = '$marca sem anterior';
-      final criado = await gravarProfessor();
-      expect(criado.idEndereco, isNull);
+    test(
+      'sem endereco anterior, cria o endereco e liga ao professor',
+      () async {
+        final rua = '$marca sem anterior';
+        final criado = await gravarProfessor();
+        expect(criado.idEndereco, isNull);
 
-      final atualizado = await repository.atualizar(
-        idProfessor: criado.idProfessor,
-        endereco: endereco(rua),
-      );
-
-      final gravados = await enderecosCom(rua);
-      expect(gravados, hasLength(1));
-      expect(atualizado?.idEndereco, isNotNull);
-      expect(atualizado?.idEndereco, gravados.single.idEndereco);
-    });
-
-    test('falha ao gravar o professor na edicao mantem o endereco anterior', () async {
-      final ruaOriginal = '$marca original';
-      final ruaNova = '$marca nova';
-      final ocupante = await gravarProfessor();
-      final criado = await gravarProfessor(endereco: endereco(ruaOriginal));
-
-      await expectLater(
-        () => repository.atualizar(
+        final atualizado = await repository.atualizar(
           idProfessor: criado.idProfessor,
-          email: ocupante.email,
-          endereco: endereco(ruaNova),
-        ),
-        throwsA(
-          isA<pg.ServerException>().having(
-            (e) => e.constraintName,
-            'constraintName',
-            'uq_conta_email',
-          ),
-        ),
-      );
+          endereco: endereco(rua),
+        );
 
-      expect(await enderecosCom(ruaNova), isEmpty, reason: 'troca nao desfeita');
-      expect(await enderecosCom(ruaOriginal), hasLength(1));
-      final depois = await repository.buscarPorId(criado.idProfessor);
-      expect(depois?.idEndereco, criado.idEndereco);
-    });
+        final gravados = await enderecosCom(rua);
+        expect(gravados, hasLength(1));
+        expect(atualizado?.idEndereco, isNotNull);
+        expect(atualizado?.idEndereco, gravados.single.idEndereco);
+      },
+    );
+
+    test(
+      'falha ao gravar o professor na edicao mantem o endereco anterior',
+      () async {
+        final ruaOriginal = '$marca original';
+        final ruaNova = '$marca nova';
+        final ocupante = await gravarProfessor();
+        final criado = await gravarProfessor(endereco: endereco(ruaOriginal));
+
+        await expectLater(
+          () => repository.atualizar(
+            idProfessor: criado.idProfessor,
+            email: ocupante.email,
+            endereco: endereco(ruaNova),
+          ),
+          throwsA(
+            isA<pg.ServerException>().having(
+              (e) => e.constraintName,
+              'constraintName',
+              'uq_conta_email',
+            ),
+          ),
+        );
+
+        expect(
+          await enderecosCom(ruaNova),
+          isEmpty,
+          reason: 'troca nao desfeita',
+        );
+        expect(await enderecosCom(ruaOriginal), hasLength(1));
+        final depois = await repository.buscarPorId(criado.idProfessor);
+        expect(depois?.idEndereco, criado.idEndereco);
+      },
+    );
 
     test('id inexistente devolve null sem gravar endereco', () async {
       final rua = '$marca inexistente';

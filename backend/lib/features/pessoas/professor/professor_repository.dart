@@ -14,7 +14,6 @@ class ProfessorRepository {
 
   ProfessorRepository(this._db) : _enderecos = EnderecoRepository(_db);
 
-
   /// Grava [endereco] (se houver) e o professor na mesma transação: falha
   /// no professor desfaz o endereço.
   Future<ProfessorData> create({
@@ -50,6 +49,39 @@ class ProfessorRepository {
     return (_db.select(
       _db.professor,
     )..where((t) => t.idProfessor.equals(idProfessor))).getSingleOrNull();
+  }
+
+  /// Uma pagina de professores, em ordem alfabetica. Com [ativo], so os de
+  /// essa situacao; nulo traz todos.
+  ///
+  /// O desempate por `idProfessor` evita que dois professores com o mesmo
+  /// nome troquem de lugar entre consultas e sumam de uma pagina.
+  Future<List<ProfessorData>> buscarProfessores({
+    required int limit,
+    required int offset,
+    bool? ativo,
+  }) {
+    return (_db.select(_db.professor)
+          ..where(
+            (t) =>
+                ativo == null ? const Constant(true) : t.status.equals(ativo),
+          )
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.nome),
+            (t) => OrderingTerm.asc(t.idProfessor),
+          ])
+          ..limit(limit, offset: offset))
+        .get();
+  }
+
+  /// Total com a mesma situacao usada por [buscarProfessores].
+  Future<int> countProfessores({bool? ativo}) async {
+    final total = _db.professor.idProfessor.count();
+    final consulta = _db.selectOnly(_db.professor)..addColumns([total]);
+    if (ativo != null) {
+      consulta.where(_db.professor.status.equals(ativo));
+    }
+    return (await consulta.getSingle()).read(total)!;
   }
 
   /// Devolve `null` se o id não existe, sem gravar nada. Com [endereco],

@@ -75,6 +75,24 @@ class ProfessorService {
     return professor;
   }
 
+  /// `limit`, `offset` e `ativo` chegam validados pelo controller. Nulo em
+  /// `ativo` lista todos; itens e total usam o mesmo filtro.
+  Future<({List<ProfessorData> itens, int total})> buscarProfessores(
+    Identidade identidade, {
+    required int limit,
+    required int offset,
+    bool? ativo,
+  }) async {
+    exigirAdmin(identidade);
+    final itens = await _repository.buscarProfessores(
+      limit: limit,
+      offset: offset,
+      ativo: ativo,
+    );
+    final total = await _repository.countProfessores(ativo: ativo);
+    return (itens: itens, total: total);
+  }
+
   Future<ProfessorData> atualizar({
     required Identidade identidade,
     required int idProfessor,

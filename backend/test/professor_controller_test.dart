@@ -48,6 +48,36 @@ class _ServicoFalso implements ProfessorService {
     );
   });
 
+  /// Professores do fake para a listagem, por id.
+  final Map<int, ProfessorData> existentes = {};
+  ({int limit, int offset})? paginaPedida;
+  bool? filtroAtivoPedido;
+
+  @override
+  Future<({List<ProfessorData> itens, int total})> buscarProfessores(
+    Identidade identidade, {
+    required int limit,
+    required int offset,
+    bool? ativo,
+  }) => _responder(() {
+    paginaPedida = (limit: limit, offset: offset);
+    filtroAtivoPedido = ativo;
+    final todos =
+        existentes.values
+            .where((p) => ativo == null || p.status == ativo)
+            .toList()
+          ..sort((a, b) {
+            final porNome = a.nome.compareTo(b.nome);
+            return porNome != 0
+                ? porNome
+                : a.idProfessor.compareTo(b.idProfessor);
+          });
+    return (
+      itens: todos.skip(offset).take(limit).toList(),
+      total: todos.length,
+    );
+  });
+
   @override
   Future<ProfessorData> buscarPorId(Identidade identidade, int idProfessor) =>
       _responder(() {
@@ -297,6 +327,187 @@ void main() {
     expect(json['codigo'], 'PROFESSOR_NAO_ENCONTRADO');
   });
 
+  group('GET /professor — pagina e filtro', () {
+    Future<Map<String, dynamic>> corpoDe(Response resposta) async =>
+        jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+
+    /// Corpo JSON de uma listagem feita como admin.
+    Future<Map<String, dynamic>> corpoDeResposta(String caminho) async =>
+        corpoDe(await _requisitar(controller, 'GET', caminho));
+
+    List<Object?> idsDe(Map<String, dynamic> corpo) => (corpo['itens'] as List)
+        .map((p) => (p as Map<String, dynamic>)['id_professor'])
+        .toList();
+
+    ProfessorData professor(int id, String nome, {bool ativo = true}) =>
+        ProfessorData(
+          idProfessor: id,
+          cpf: '5299822472$id',
+          senhaHash: 'hash-nao-publico',
+          nome: nome,
+          telefone: '11999998888',
+          email: 'professor$id@exemplo.com',
+          status: ativo,
+        );
+
+    setUp(() {
+      // Ordem alfabetica: Ana(2), Bruna(4), Caio(3), Diego(1), Elisa(5).
+      service.existentes[1] = professor(1, 'Diego');
+      service.existentes[2] = professor(2, 'Ana');
+      service.existentes[3] = professor(3, 'Caio', ativo: false);
+      service.existentes[4] = professor(4, 'Bruna');
+      service.existentes[5] = professor(5, 'Elisa');
+    });
+
+    test('admin recebe pagina padrao em ordem alfabetica', () async {
+      final resposta = await _requisitar(controller, 'GET', '/professor');
+
+      expect(resposta.statusCode, 200);
+      expect(service.paginaPedida, (limit: 20, offset: 0));
+      final corpo = await corpoDe(resposta);
+      expect(idsDe(corpo), [2, 4, 3, 1, 5]);
+      expect(corpo['limit'], 20);
+      expect(corpo['offset'], 0);
+      expect(corpo['total'], 5);
+    });
+
+    test('offset e limit fatiam; total e a colecao inteira', () async {
+      final corpo = await corpoDeResposta('/professor?limit=2&offset=2');
+
+      expect(idsDe(corpo), [3, 1]);
+      expect(corpo['limit'], 2);
+      expect(corpo['offset'], 2);
+      expect(corpo['total'], 5);
+    });
+
+    test('itens so com os campos publicos', () async {
+      final corpo = await corpoDeResposta('/professor?limit=1');
+
+      final item = (corpo['itens'] as List).single as Map<String, dynamic>;
+      expect(item.keys.toSet(), {
+        'id_professor',
+        'nome',
+        'email',
+        'telefone',
+        'status',
+      });
+      expect(item, isNot(contains('cpf')));
+      expect(item, isNot(contains('senha_hash')));
+      expect(item, isNot(contains('senha')));
+    });
+
+    test('status=ativo lista so ativos e total conta so ativos', () async {
+      final resposta = await _requisitar(
+        controller,
+        'GET',
+        '/professor?status=ativo',
+      );
+
+      expect(resposta.statusCode, 200);
+      expect(service.filtroAtivoPedido, isTrue);
+      final corpo = await corpoDe(resposta);
+      expect(idsDe(corpo), [2, 4, 1, 5]);
+      expect(corpo['total'], 4);
+    });
+
+    test(
+      'status=inativo lista so inativos e total conta so inativos',
+      () async {
+        final corpo = await corpoDeResposta('/professor?status=inativo');
+
+        expect(service.filtroAtivoPedido, isFalse);
+        expect(idsDe(corpo), [3]);
+        expect(corpo['total'], 1);
+      },
+    );
+
+    test('sem status nao filtra', () async {
+      await _requisitar(controller, 'GET', '/professor');
+
+      expect(service.filtroAtivoPedido, isNull);
+    });
+
+    test('paginar com filtro devolve so itens do filtro', () async {
+      final segunda = await corpoDeResposta(
+        '/professor?status=ativo&limit=2&offset=2',
+      );
+
+      expect(idsDe(segunda), [1, 5]);
+      expect(segunda['total'], 4);
+    });
+
+    test('limit=100 e o teto, e passa', () async {
+      final resposta = await _requisitar(
+        controller,
+        'GET',
+        '/professor?limit=100',
+      );
+
+      expect(resposta.statusCode, 200);
+      expect(service.paginaPedida?.limit, 100);
+    });
+
+    for (final consulta in const [
+      'limit=101',
+      'limit=0',
+      'limit=-1',
+      'limit=abc',
+      'limit=',
+      'limit=2.5',
+      'offset=-1',
+      'offset=abc',
+      'offset=',
+      'status=todos',
+      'status=Ativo',
+      'status=true',
+      'status=',
+    ]) {
+      test(
+        '400 CAMPO_INVALIDO para ?$consulta, sem chegar ao service',
+        () async {
+          final resposta = await _requisitar(
+            controller,
+            'GET',
+            '/professor?$consulta',
+          );
+
+          expect(resposta.statusCode, 400);
+          final json = await corpoDe(resposta);
+          expect(json['codigo'], 'CAMPO_INVALIDO');
+          expect(json['campo'], consulta.split('=').first);
+          expect(service.paginaPedida, isNull);
+        },
+      );
+    }
+
+    test('aluno e professor recebem 403, mesmo com query invalida', () async {
+      for (final papel in [Papel.aluno, Papel.professor]) {
+        final resposta = await _requisitar(
+          controller,
+          'GET',
+          '/professor?limit=abc',
+          identidade: Identidade(id: 3, papel: papel),
+        );
+
+        expect(resposta.statusCode, 403, reason: papel.name);
+        expect((await corpoDe(resposta))['codigo'], 'ACESSO_NEGADO');
+      }
+      expect(service.paginaPedida, isNull);
+    });
+
+    test('sem token responde 401 TOKEN_INVALIDO', () async {
+      final resposta = await _requisitar(
+        controller,
+        'GET',
+        '/professor',
+        identidade: null,
+      );
+
+      expect(resposta.statusCode, 401);
+      expect((await corpoDe(resposta))['codigo'], 'TOKEN_INVALIDO');
+    });
+  });
+
   test('rejeita requisicao sem identidade', () async {
     final resposta = await _requisitar(
       controller,
@@ -457,44 +668,50 @@ void main() {
       expect(service.enderecoRecebido, isNull);
     });
 
-    test('cep ou uf invalidos respondem 400 com o campo, sem chegar ao service', () async {
-      final casos = <String, Map<String, Object?>>{
-        'cep': {...enderecoValido(), 'cep': '85800-000'},
-        'uf': {...enderecoValido(), 'uf': 'XX'},
-      };
+    test(
+      'cep ou uf invalidos respondem 400 com o campo, sem chegar ao service',
+      () async {
+        final casos = <String, Map<String, Object?>>{
+          'cep': {...enderecoValido(), 'cep': '85800-000'},
+          'uf': {...enderecoValido(), 'uf': 'XX'},
+        };
 
-      for (final caso in casos.entries) {
-        service.chamadas = 0;
+        for (final caso in casos.entries) {
+          service.chamadas = 0;
+          final resposta = await _requisitar(
+            controller,
+            'POST',
+            '/professor',
+            corpo: corpoCriacao(extra: {'endereco': caso.value}),
+          );
+          final json = await lerJson(resposta);
+
+          expect(resposta.statusCode, 400, reason: caso.key);
+          expect(json['codigo'], 'CAMPO_INVALIDO', reason: caso.key);
+          expect(json['campo'], 'endereco.${caso.key}');
+          expect(service.chamadas, 0);
+        }
+      },
+    );
+
+    test(
+      'endereco sem rua responde 400 com o campo, sem chegar ao service',
+      () async {
+        final semRua = enderecoValido()..remove('rua');
         final resposta = await _requisitar(
           controller,
           'POST',
           '/professor',
-          corpo: corpoCriacao(extra: {'endereco': caso.value}),
+          corpo: corpoCriacao(extra: {'endereco': semRua}),
         );
         final json = await lerJson(resposta);
 
-        expect(resposta.statusCode, 400, reason: caso.key);
-        expect(json['codigo'], 'CAMPO_INVALIDO', reason: caso.key);
-        expect(json['campo'], 'endereco.${caso.key}');
+        expect(resposta.statusCode, 400);
+        expect(json['codigo'], 'CAMPO_OBRIGATORIO');
+        expect(json['campo'], 'endereco.rua');
         expect(service.chamadas, 0);
-      }
-    });
-
-    test('endereco sem rua responde 400 com o campo, sem chegar ao service', () async {
-      final semRua = enderecoValido()..remove('rua');
-      final resposta = await _requisitar(
-        controller,
-        'POST',
-        '/professor',
-        corpo: corpoCriacao(extra: {'endereco': semRua}),
-      );
-      final json = await lerJson(resposta);
-
-      expect(resposta.statusCode, 400);
-      expect(json['codigo'], 'CAMPO_OBRIGATORIO');
-      expect(json['campo'], 'endereco.rua');
-      expect(service.chamadas, 0);
-    });
+      },
+    );
 
     test('id_endereco solto no POST responde 400 CAMPO_INVALIDO sem chegar ao service', () async {
       for (final valor in <Object?>[3, '3', null]) {
@@ -559,54 +776,60 @@ void main() {
       expect(service.enderecoAtualizacao, isNull);
     });
 
-    test('PATCH recusa id_endereco e endereco nulo sem chegar ao service', () async {
-      await _requisitar(
-        controller,
-        'POST',
-        '/professor',
-        corpo: corpoCriacao(),
-      );
+    test(
+      'PATCH recusa id_endereco e endereco nulo sem chegar ao service',
+      () async {
+        await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCriacao(),
+        );
 
-      for (final corpo in <Map<String, Object?>>[
-        {'id_endereco': 3},
-        {'endereco': null},
-      ]) {
+        for (final corpo in <Map<String, Object?>>[
+          {'id_endereco': 3},
+          {'endereco': null},
+        ]) {
+          service.chamadas = 0;
+          final resposta = await _requisitar(
+            controller,
+            'PATCH',
+            '/professor/1',
+            corpo: corpo,
+          );
+
+          expect(resposta.statusCode, 400, reason: '$corpo');
+          expect(service.chamadas, 0, reason: '$corpo');
+        }
+      },
+    );
+
+    test(
+      'PATCH de nao admin com endereco responde 403 sem ler o corpo',
+      () async {
+        await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCriacao(),
+        );
         service.chamadas = 0;
+
         final resposta = await _requisitar(
           controller,
           'PATCH',
           '/professor/1',
-          corpo: corpo,
+          corpo: {
+            'endereco': {...enderecoValido(), 'uf': 'XX'},
+          },
+          identidade: const Identidade(id: 3, papel: Papel.aluno),
         );
+        final json = await lerJson(resposta);
 
-        expect(resposta.statusCode, 400, reason: '$corpo');
-        expect(service.chamadas, 0, reason: '$corpo');
-      }
-    });
-
-    test('PATCH de nao admin com endereco responde 403 sem ler o corpo', () async {
-      await _requisitar(
-        controller,
-        'POST',
-        '/professor',
-        corpo: corpoCriacao(),
-      );
-      service.chamadas = 0;
-
-      final resposta = await _requisitar(
-        controller,
-        'PATCH',
-        '/professor/1',
-        corpo: {
-          'endereco': {...enderecoValido(), 'uf': 'XX'},
-        },
-        identidade: const Identidade(id: 3, papel: Papel.aluno),
-      );
-      final json = await lerJson(resposta);
-
-      expect(resposta.statusCode, 403);
-      expect(json['codigo'], 'ACESSO_NEGADO');
-      expect(service.chamadas, 0);
-    });
+        expect(resposta.statusCode, 403);
+        expect(json['codigo'], 'ACESSO_NEGADO');
+        expect(service.chamadas, 0);
+      },
+    );
   });
 }

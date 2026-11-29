@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/endereco_dto.dart';
+import 'package:shared/dtos/pagina_serializer.dart';
 import 'package:shared/dtos/professor_serializer.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:shared/validacoes/senha.dart';
@@ -26,9 +27,13 @@ class ProfessorController {
 
   ProfessorController(this._service);
 
+  static const int _limitPadrao = 20;
+  static const int _limitMaximo = 100;
+
   Router get router {
     final router = Router();
     router.post('/professor', _criar);
+    router.get('/professor', _listar);
     router.get('/professor/<id>', _buscarPorId);
     router.patch('/professor/<id>', _atualizar);
     router.delete('/professor/<id>', _deletar);
@@ -74,7 +79,9 @@ class ProfessorController {
       return _erroDeForma('Campo "telefone" deve ter até 20 caracteres.');
     }
     if (!RegraTelefone.valido(telefone)) {
-      return _erroDeForma('Campo "telefone" deve ter de 10 a 11 dígitos, com DDD.');
+      return _erroDeForma(
+        'Campo "telefone" deve ter de 10 a 11 dígitos, com DDD.',
+      );
     }
     final motivoSenha = RegraSenha.validar(senha!);
     if (motivoSenha != null) return _erroDeForma(motivoSenha.mensagem);
@@ -92,6 +99,60 @@ class ProfessorController {
         endereco: endereco,
       );
       return _json(201, _paraJson(professor));
+    } on ProfessorException catch (e) {
+      return _tratarProfessor(e);
+    } on AcessoNegado {
+      return _envelope(403, CodigoErro.acessoNegado);
+    } on pg.ServerException catch (e, st) {
+      return _tratarBanco(e, st);
+    } catch (e, st) {
+      return _erroInterno(e, st);
+    }
+  }
+
+  /// Listagem paginada, em ordem alfabetica. Mesmo contrato de `GET /aluno`.
+  Future<Response> _listar(Request request) async {
+    final identidade = identidadeDaRequisicao(request);
+    if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
+
+    final parametros = request.url.queryParameters;
+    final limit = _parametroInteiro(parametros['limit'], padrao: _limitPadrao);
+    if (limit == null || limit < 1 || limit > _limitMaximo) {
+      return _campoInvalido(
+        'limit',
+        'Deve ser um inteiro de 1 a $_limitMaximo.',
+      );
+    }
+
+    final offset = _parametroInteiro(parametros['offset'], padrao: 0);
+    if (offset == null || offset < 0) {
+      return _campoInvalido('offset', 'Deve ser um inteiro >= 0.');
+    }
+
+    final status = parametros['status'];
+    if (status != null && status != 'ativo' && status != 'inativo') {
+      return _campoInvalido('status', 'Deve ser ativo ou inativo.');
+    }
+    final ativo = status == null ? null : status == 'ativo';
+
+    try {
+      final pagina = await _service.buscarProfessores(
+        identidade,
+        limit: limit,
+        offset: offset,
+        ativo: ativo,
+      );
+      return _json(
+        200,
+        paginaToJson(
+          itens: pagina.itens.map(_paraJson).toList(),
+          limit: limit,
+          offset: offset,
+          total: pagina.total,
+        ),
+      );
     } on ProfessorException catch (e) {
       return _tratarProfessor(e);
     } on AcessoNegado {
@@ -243,6 +304,10 @@ class ProfessorController {
     if (valor is! String) return null;
     return valor.trim().isEmpty ? null : valor;
   }
+
+  /// Ausente vira [padrao]; presente e nao inteiro vira `null` (400).
+  int? _parametroInteiro(String? bruto, {required int padrao}) =>
+      bruto == null ? padrao : int.tryParse(bruto);
 
   Map<String, dynamic> _paraJson(ProfessorData p) => professorToPublicJson(
     idProfessor: p.idProfessor,

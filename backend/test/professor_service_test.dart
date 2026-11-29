@@ -81,6 +81,28 @@ class _RepositorioFalso implements ProfessorRepository {
   @override
   Future<bool> cpfEmUso(String cpf) async => cpfOcupado;
 
+  /// Professores para a listagem. A ordem segue a do repositorio real.
+  final List<ProfessorData> lista = [];
+
+  @override
+  Future<List<ProfessorData>> buscarProfessores({
+    required int limit,
+    required int offset,
+    bool? ativo,
+  }) async => _filtrados(ativo).skip(offset).take(limit).toList();
+
+  @override
+  Future<int> countProfessores({bool? ativo}) async => _filtrados(ativo).length;
+
+  List<ProfessorData> _filtrados(bool? ativo) =>
+      lista.where((p) => ativo == null || p.status == ativo).toList()..sort((
+        a,
+        b,
+      ) {
+        final porNome = a.nome.compareTo(b.nome);
+        return porNome != 0 ? porNome : a.idProfessor.compareTo(b.idProfessor);
+      });
+
   @override
   Future<bool> emailEmUso(String email, {int? ignorarIdProfessor}) async {
     emailConsultado = email;
@@ -212,6 +234,74 @@ void main() {
       () => service.deletar(admin, criado.idProfessor),
       throwsA(isA<ProfessorNotFoundException>()),
     );
+  });
+
+  group('ProfessorService.buscarProfessores', () {
+    ProfessorData professor(int id, String nome, {bool ativo = true}) =>
+        ProfessorData(
+          idProfessor: id,
+          cpf: '5299822472$id',
+          senhaHash: 'hash-nao-publico',
+          nome: nome,
+          telefone: '11999998888',
+          email: 'professor$id@exemplo.com',
+          status: ativo,
+        );
+
+    test('devolve a pagina pedida e o total da colecao', () async {
+      repository.lista.addAll([
+        professor(1, 'Diego'),
+        professor(2, 'Ana'),
+        professor(3, 'Caio'),
+        professor(4, 'Bruna'),
+        professor(5, 'Elisa'),
+      ]);
+
+      final pagina = await service.buscarProfessores(
+        admin,
+        limit: 2,
+        offset: 2,
+      );
+
+      // Ordem: Ana(2), Bruna(4), Caio(3), Diego(1), Elisa(5).
+      expect(pagina.itens.map((p) => p.idProfessor), [3, 1]);
+      expect(pagina.total, 5);
+    });
+
+    test('filtro de situacao vale para itens e total', () async {
+      repository.lista.addAll([
+        professor(1, 'Ana'),
+        professor(2, 'Bruna', ativo: false),
+        professor(3, 'Caio'),
+      ]);
+
+      final ativos = await service.buscarProfessores(
+        admin,
+        limit: 20,
+        offset: 0,
+        ativo: true,
+      );
+      final inativos = await service.buscarProfessores(
+        admin,
+        limit: 20,
+        offset: 0,
+        ativo: false,
+      );
+
+      expect(ativos.itens.map((p) => p.idProfessor), [1, 3]);
+      expect(ativos.total, 2);
+      expect(inativos.itens.map((p) => p.idProfessor), [2]);
+      expect(inativos.total, 1);
+    });
+
+    test('nao admin recebe AcessoNegado', () async {
+      repository.lista.add(professor(1, 'Ana'));
+
+      await expectLater(
+        service.buscarProfessores(aluno, limit: 20, offset: 0),
+        throwsA(isA<AcessoNegado>()),
+      );
+    });
   });
 
   test('somente administrador pode executar o CRUD', () async {
