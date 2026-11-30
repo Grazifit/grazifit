@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/paginacao_numerada.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_livres_admin_state.dart';
 import '../widgets/abas_treinos_admin.dart';
@@ -123,7 +124,10 @@ class TreinosLivresAdminScreen extends StatelessWidget {
       case EstadoTreinosLivresAdmin.vazio:
       case EstadoTreinosLivresAdmin.dados:
         if (treinos.isEmpty) return const _ListaVazia();
-        return _ListaTreinos(treinos: treinos, onSelecionar: onAbrirTreino);
+        return _ListaTreinosPaginada(
+          treinos: treinos,
+          onSelecionar: onAbrirTreino,
+        );
     }
   }
 
@@ -160,6 +164,49 @@ class TreinosLivresAdminScreen extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(mensagem)));
+  }
+}
+
+/// Mostra uma página por vez (TreinoLivreAdminItem) e a paginação embaixo. Volta à página 1
+/// quando a lista recebida muda (recarga depois de criar, editar ou excluir).
+class _ListaTreinosPaginada extends StatefulWidget {
+  const _ListaTreinosPaginada({required this.treinos, required this.onSelecionar});
+
+  final List<TreinoLivreAdminItem> treinos;
+  final ValueChanged<TreinoLivreAdminItem>? onSelecionar;
+
+  @override
+  State<_ListaTreinosPaginada> createState() => _ListaTreinosPaginadaState();
+}
+
+class _ListaTreinosPaginadaState extends State<_ListaTreinosPaginada> {
+  int _pagina = 1;
+
+  @override
+  void didUpdateWidget(_ListaTreinosPaginada antigo) {
+    super.didUpdateWidget(antigo);
+    if (!identical(antigo.treinos, widget.treinos)) _pagina = 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = totalDePaginas(widget.treinos.length);
+    return Column(
+      children: [
+        _ListaTreinos(
+          treinos: itensDaPagina(widget.treinos, _pagina),
+          onSelecionar: widget.onSelecionar,
+        ),
+        if (total > 1) ...[
+          const SizedBox(height: 16),
+          PaginacaoNumerada(
+            pagina: _pagina.clamp(1, total),
+            totalPaginas: total,
+            onMudarPagina: (p) => setState(() => _pagina = p),
+          ),
+        ],
+      ],
+    );
   }
 }
 

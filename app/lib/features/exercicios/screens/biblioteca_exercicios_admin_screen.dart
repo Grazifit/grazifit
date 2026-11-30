@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/barra_navegacao_admin.dart';
+import '../../../core/design_system/components/paginacao_numerada.dart';
 
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../treinos/widgets/abas_treinos_admin.dart';
@@ -41,6 +42,25 @@ class _BibliotecaExerciciosAdminScreenState
     extends State<BibliotecaExerciciosAdminScreen> {
   final _buscaController = TextEditingController();
   final _dificuldadesSelecionadas = <String>{};
+
+  // Resultado de busca + filtro, calculado só quando algo muda (não a cada
+  // rebuild), e a página atual dele.
+  List<ExercicioBibliotecaAdminItem> _filtrados = const [];
+  int _pagina = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _refiltrar();
+  }
+
+  @override
+  void didUpdateWidget(BibliotecaExerciciosAdminScreen antigo) {
+    super.didUpdateWidget(antigo);
+    if (!identical(antigo.exercicios, widget.exercicios)) {
+      _refiltrar();
+    }
+  }
 
   @override
   void dispose() {
@@ -137,7 +157,7 @@ class _BibliotecaExerciciosAdminScreenState
   Widget _campoBusca() {
     return TextField(
       controller: _buscaController,
-      onChanged: (_) => setState(() {}),
+      onChanged: (_) => setState(_refiltrar),
       decoration: InputDecoration(
         hintText: 'Buscar exercício',
         hintStyle: const TextStyle(color: Color(0xFF8A9492), fontSize: 14),
@@ -149,7 +169,7 @@ class _BibliotecaExerciciosAdminScreenState
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   _buscaController.clear();
-                  setState(() {});
+                  setState(_refiltrar);
                 },
               ),
         filled: true,
@@ -191,7 +211,7 @@ class _BibliotecaExerciciosAdminScreenState
         );
       case EstadoBibliotecaExerciciosAdmin.vazio:
       case EstadoBibliotecaExerciciosAdmin.dados:
-        final exercicios = _exerciciosFiltrados;
+        final exercicios = _filtrados;
         if (exercicios.isEmpty) {
           final temBusca = _buscaController.text.trim().isNotEmpty ||
               _dificuldadesSelecionadas.isNotEmpty;
@@ -201,23 +221,39 @@ class _BibliotecaExerciciosAdminScreenState
                 : 'Nenhum exercício disponível no momento.',
           );
         }
-        return _ListaExercicios(
-          exercicios: exercicios,
-          onSelecionar: (exercicio) {
-            final callback = widget.onSelecionarExercicio;
-            if (callback != null) {
-              callback(exercicio);
-            } else {
-              _avisar('Detalhes do exercício aguardando integração.');
-            }
-          },
+        final totalPaginas = totalDePaginas(exercicios.length);
+        return Column(
+          children: [
+            _ListaExercicios(
+              exercicios: itensDaPagina(exercicios, _pagina),
+              onSelecionar: (exercicio) {
+                final callback = widget.onSelecionarExercicio;
+                if (callback != null) {
+                  callback(exercicio);
+                } else {
+                  _avisar('Detalhes do exercício aguardando integração.');
+                }
+              },
+            ),
+            if (totalPaginas > 1) ...[
+              const SizedBox(height: 16),
+              PaginacaoNumerada(
+                pagina: _pagina.clamp(1, totalPaginas),
+                totalPaginas: totalPaginas,
+                onMudarPagina: (p) => setState(() => _pagina = p),
+              ),
+            ],
+          ],
         );
     }
   }
 
-  List<ExercicioBibliotecaAdminItem> get _exerciciosFiltrados {
+  /// Recalcula [_filtrados] e volta à página 1. Chamar dentro de `setState`
+  /// (ou no `initState`/`didUpdateWidget`).
+  void _refiltrar() {
+    _pagina = 1;
     final consulta = _buscaController.text.trim().toLowerCase();
-    return widget.exercicios.where((exercicio) {
+    _filtrados = widget.exercicios.where((exercicio) {
       final correspondeBusca =
           consulta.isEmpty || exercicio.nome.toLowerCase().contains(consulta);
       final correspondeDificuldade = _dificuldadesSelecionadas.isEmpty ||
@@ -231,6 +267,7 @@ class _BibliotecaExerciciosAdminScreenState
       if (!_dificuldadesSelecionadas.add(dificuldade)) {
         _dificuldadesSelecionadas.remove(dificuldade);
       }
+      _refiltrar();
     });
   }
 
