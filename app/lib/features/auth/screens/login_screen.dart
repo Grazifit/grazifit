@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/auth_controller.dart';
@@ -22,47 +23,87 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   static const _borda = Color(0xFFBDCECA);
   static const _vermelho = Color(0xFFF21D1D);
   static const _fonte = 'Barlow';
+  static const _erroCredenciais = 'E-mail ou senha inválidos';
 
   final _emailController = TextEditingController();
   final _senhaController = TextEditingController();
+  final _focoEmail = FocusNode();
+  final _focoSenha = FocusNode();
 
-  late bool _credenciaisInvalidas;
+  late String? _mensagemErro;
+  bool _senhaVisivel = false;
 
   @override
   void initState() {
     super.initState();
-    _credenciaisInvalidas = widget.iniciarComErro;
+    _mensagemErro = widget.iniciarComErro ? _erroCredenciais : null;
   }
 
   @override
   void dispose() {
     _emailController.dispose();
     _senhaController.dispose();
+    _focoEmail.dispose();
+    _focoSenha.dispose();
     super.dispose();
   }
 
   void _limparErro() {
-    if (_credenciaisInvalidas) {
-      setState(() => _credenciaisInvalidas = false);
+    if (_mensagemErro != null) {
+      setState(() => _mensagemErro = null);
     }
   }
 
+  KeyEventResult _processarTecla(FocusNode _, KeyEvent evento) {
+    final tecla = evento.logicalKey;
+    if ((!_focoEmail.hasPrimaryFocus && !_focoSenha.hasPrimaryFocus) ||
+        (tecla != LogicalKeyboardKey.enter &&
+            tecla != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    if (evento is KeyDownEvent) _entrar();
+    return KeyEventResult.handled;
+  }
+
   Future<void> _entrar() async {
+    if (ref.read(authControllerProvider).status == AuthStatus.autenticando) {
+      return;
+    }
+
+    final email = _emailController.text;
+    final senha = _senhaController.text;
+    final mensagemCamposVazios = switch ((
+      email.trim().isEmpty,
+      senha.trim().isEmpty,
+    )) {
+      (true, true) => 'Informe o e-mail e a senha.',
+      (true, false) => 'Informe o e-mail.',
+      (false, true) => 'Informe a senha.',
+      (false, false) => null,
+    };
+    if (mensagemCamposVazios != null) {
+      setState(() => _mensagemErro = mensagemCamposVazios);
+      return;
+    }
+
     _limparErro();
 
     final sessao = await ref
         .read(authControllerProvider.notifier)
-        .login(_emailController.text, _senhaController.text);
+        .login(email, senha);
 
     if (!mounted) return;
 
     if (sessao == null) {
-      final credenciaisInvalidas =
-          ref.read(authControllerProvider).status ==
-          AuthStatus.credenciaisInvalidas;
-      if (_credenciaisInvalidas != credenciaisInvalidas) {
-        setState(() => _credenciaisInvalidas = credenciaisInvalidas);
-      }
+      final estado = ref.read(authControllerProvider);
+      setState(() {
+        _mensagemErro = switch (estado.status) {
+          AuthStatus.credenciaisInvalidas => _erroCredenciais,
+          AuthStatus.falha =>
+            estado.erro ?? 'Não foi possível entrar. Tente novamente.',
+          _ => null,
+        };
+      });
       return;
     }
 
@@ -77,7 +118,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         textTheme: tema.textTheme.apply(fontFamily: _fonte),
         primaryTextTheme: tema.primaryTextTheme.apply(fontFamily: _fonte),
       ),
-      child: _tela(context),
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: _processarTecla,
+        child: _tela(context),
+      ),
     );
   }
 
@@ -92,7 +137,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               fit: StackFit.expand,
               children: [
                 const _FundoLogin(),
-                IgnorePointer(child: CustomPaint(painter: _GranulacaoPainter())),
+                const IgnorePointer(
+                  child: Image(
+                    image: ExactAssetImage(
+                      'assets/images/granulacao_login.png',
+                      scale: 2,
+                    ),
+                    repeat: ImageRepeat.repeat,
+                    alignment: Alignment.topLeft,
+                    fit: BoxFit.none,
+                  ),
+                ),
               ],
             ),
           ),
@@ -136,6 +191,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Widget _cartaoLogin(double largura) {
+    final autenticando = ref.watch(
+      authControllerProvider.select(
+        (estado) => estado.status == AuthStatus.autenticando,
+      ),
+    );
+
     return Container(
       width: largura,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
@@ -157,40 +218,52 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _campo(
             rotulo: 'E-mail',
             controller: _emailController,
+            foco: _focoEmail,
             tipoTeclado: TextInputType.emailAddress,
           ),
           const SizedBox(height: 35),
           _campo(
             rotulo: 'Senha',
             controller: _senhaController,
-            ocultarTexto: true,
-            destacarErro: _credenciaisInvalidas,
+            foco: _focoSenha,
+            ocultarTexto: !_senhaVisivel,
+            destacarErro: _mensagemErro == _erroCredenciais,
+            sufixo: IconButton(
+              tooltip: _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
+              onPressed: () => setState(() => _senhaVisivel = !_senhaVisivel),
+              icon: Icon(
+                _senhaVisivel ? Icons.visibility_off : Icons.visibility,
+                size: 20,
+                color: _verde,
+              ),
+            ),
           ),
-          SizedBox(
-            height: 33,
-            child: _credenciaisInvalidas
-                ? const Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 33),
+            child: _mensagemErro == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Semantics(
+                      liveRegion: true,
                       child: Text(
-                        'E-mail ou senha inválidos',
-                        style: TextStyle(
+                        _mensagemErro!,
+                        style: const TextStyle(
                           color: _vermelho,
                           fontSize: 12,
                           height: 1.1,
                         ),
                       ),
                     ),
-                  )
-                : null,
+                  ),
           ),
           SizedBox(
             height: 48,
             child: ElevatedButton(
-              onPressed: _entrar,
+              onPressed: autenticando ? null : _entrar,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _verde,
+                disabledBackgroundColor: _verde,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: EdgeInsets.zero,
@@ -198,30 +271,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text(
-                'Entrar',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 48,
-            child: Center(
-              child: TextButton(
-                // A recuperação de senha está fora do escopo F-01.
-                onPressed: () {},
-                style: TextButton.styleFrom(
-                  foregroundColor: _verde,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Esqueci minha senha',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-              ),
+              child: autenticando
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                        semanticsLabel: 'Entrando na conta',
+                      ),
+                    )
+                  : const Text(
+                      'Entrar',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -232,9 +297,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _campo({
     required String rotulo,
     required TextEditingController controller,
+    required FocusNode foco,
     TextInputType? tipoTeclado,
     bool ocultarTexto = false,
     bool destacarErro = false,
+    Widget? sufixo,
   }) {
     final corBorda = destacarErro ? _vermelho : _borda;
 
@@ -254,10 +321,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           height: 48,
           child: TextField(
             controller: controller,
+            focusNode: foco,
             keyboardType: tipoTeclado,
+            textInputAction: TextInputAction.go,
             obscureText: ocultarTexto,
             autocorrect: false,
-            enableSuggestions: !ocultarTexto,
+            enableSuggestions: sufixo == null,
             textAlignVertical: TextAlignVertical.center,
             style: const TextStyle(
               fontSize: 14,
@@ -265,10 +334,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               color: Color(0xFF2D3836),
             ),
             onChanged: (_) => _limparErro(),
+            onSubmitted: (_) => _entrar(),
             decoration: InputDecoration(
               isDense: true,
               filled: true,
               fillColor: Colors.white,
+              suffixIcon: sufixo,
               // O TextField afrouxa a altura imposta pelo SizedBox; a altura de 48
               // vem daqui: linha de 14 x 1,2 = 16,8 + 2 x 15,6 de respiro.
               contentPadding: const EdgeInsets.symmetric(
@@ -301,41 +372,81 @@ class _FundoLogin extends StatelessWidget {
   const _FundoLogin();
 
   static const _esquerda = [
-    Color(0xFF47437A), Color(0xFF4B4579), Color(0xFF5A4875),
-    Color(0xFF7A516B), Color(0xFFA15D5F), Color(0xFFC06757),
-    Color(0xFFCF6A53), Color(0xFFD46C51), Color(0xFFD66D51),
-    Color(0xFFD76F4E), Color(0xFFD7704A), Color(0xFFD17246),
-    Color(0xFFC17344), Color(0xFFA57447), Color(0xFF7F734A),
-    Color(0xFF5C714E), Color(0xFF437052), Color(0xFF377054),
-    Color(0xFF357054), Color(0xFF3B7053), Color(0xFF477051),
+    Color(0xFF47437A),
+    Color(0xFF4B4579),
+    Color(0xFF5A4875),
+    Color(0xFF7A516B),
+    Color(0xFFA15D5F),
+    Color(0xFFC06757),
+    Color(0xFFCF6A53),
+    Color(0xFFD46C51),
+    Color(0xFFD66D51),
+    Color(0xFFD76F4E),
+    Color(0xFFD7704A),
+    Color(0xFFD17246),
+    Color(0xFFC17344),
+    Color(0xFFA57447),
+    Color(0xFF7F734A),
+    Color(0xFF5C714E),
+    Color(0xFF437052),
+    Color(0xFF377054),
+    Color(0xFF357054),
+    Color(0xFF3B7053),
+    Color(0xFF477051),
   ];
 
   static const _centro = [
-    Color(0xFFCA9C6A), Color(0xFFC7986A), Color(0xFFBD8967),
-    Color(0xFFB27C64), Color(0xFFC27A5A), Color(0xFFCF7752),
-    Color(0xFFD6764F), Color(0xFFD97A4F), Color(0xFFDB7E51),
-    Color(0xFFDD8250), Color(0xFFDD834E), Color(0xFFDA844C),
-    Color(0xFFD0824A), Color(0xFFB97E4A), Color(0xFF95784B),
-    Color(0xFF6E714F), Color(0xFF506D54), Color(0xFF416C57),
-    Color(0xFF3B6B58), Color(0xFF2F6B58), Color(0xFF346C57),
+    Color(0xFFCA9C6A),
+    Color(0xFFC7986A),
+    Color(0xFFBD8967),
+    Color(0xFFB27C64),
+    Color(0xFFC27A5A),
+    Color(0xFFCF7752),
+    Color(0xFFD6764F),
+    Color(0xFFD97A4F),
+    Color(0xFFDB7E51),
+    Color(0xFFDD8250),
+    Color(0xFFDD834E),
+    Color(0xFFDA844C),
+    Color(0xFFD0824A),
+    Color(0xFFB97E4A),
+    Color(0xFF95784B),
+    Color(0xFF6E714F),
+    Color(0xFF506D54),
+    Color(0xFF416C57),
+    Color(0xFF3B6B58),
+    Color(0xFF2F6B58),
+    Color(0xFF346C57),
   ];
 
   static const _direita = [
-    Color(0xFFF0B664), Color(0xFFF0B664), Color(0xFFEEB161),
-    Color(0xFFEAA75D), Color(0xFFE39756), Color(0xFFDE884E),
-    Color(0xFFDD824C), Color(0xFFDF884E), Color(0xFFE18F51),
-    Color(0xFFE49553), Color(0xFFE49653), Color(0xFFE49653),
-    Color(0xFFDF9250), Color(0xFFCD894E), Color(0xFFAB7D4D),
-    Color(0xFF817150), Color(0xFF5D6B56), Color(0xFF4B695A),
-    Color(0xFF42675C), Color(0xFF43675C), Color(0xFF46675A),
+    Color(0xFFF0B664),
+    Color(0xFFF0B664),
+    Color(0xFFEEB161),
+    Color(0xFFEAA75D),
+    Color(0xFFE39756),
+    Color(0xFFDE884E),
+    Color(0xFFDD824C),
+    Color(0xFFDF884E),
+    Color(0xFFE18F51),
+    Color(0xFFE49553),
+    Color(0xFFE49653),
+    Color(0xFFE49653),
+    Color(0xFFDF9250),
+    Color(0xFFCD894E),
+    Color(0xFFAB7D4D),
+    Color(0xFF817150),
+    Color(0xFF5D6B56),
+    Color(0xFF4B695A),
+    Color(0xFF42675C),
+    Color(0xFF43675C),
+    Color(0xFF46675A),
   ];
 
   @override
   Widget build(BuildContext context) {
     return const SizedBox.expand(
-      child: CustomPaint(
-        painter: _MalhaPainter(_esquerda, _centro, _direita),
-      ),
+      child: CustomPaint(painter: _MalhaPainter(_esquerda, _centro, _direita)),
     );
   }
 }
@@ -382,34 +493,4 @@ class _MalhaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MalhaPainter oldDelegate) => false;
-}
-
-class _GranulacaoPainter extends CustomPainter {
-  _GranulacaoPainter() : _aleatorio = math.Random(42);
-
-  final math.Random _aleatorio;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final tinta = Paint();
-    final quantidade = (size.width * size.height / 40).round();
-
-    for (var i = 0; i < quantidade; i++) {
-      final claro = _aleatorio.nextBool();
-      tinta.color = claro
-          ? Colors.white.withValues(alpha: 0.025)
-          : Colors.black.withValues(alpha: 0.02);
-      canvas.drawCircle(
-        Offset(
-          _aleatorio.nextDouble() * size.width,
-          _aleatorio.nextDouble() * size.height,
-        ),
-        _aleatorio.nextDouble() * 0.65,
-        tinta,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _GranulacaoPainter oldDelegate) => false;
 }

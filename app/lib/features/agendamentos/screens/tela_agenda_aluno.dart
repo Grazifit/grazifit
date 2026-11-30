@@ -28,7 +28,14 @@ class TelaAgendaAluno extends StatefulWidget {
   /// Relógio da tela (dia de hoje). Padrão: o relógio do aparelho.
   final DateTime Function()? agora;
 
-  const TelaAgendaAluno({super.key, this.repository, this.agora});
+  final bool mostrarNavegacaoInferior;
+
+  const TelaAgendaAluno({
+    super.key,
+    this.repository,
+    this.agora,
+    this.mostrarNavegacaoInferior = true,
+  });
 
   @override
   State<TelaAgendaAluno> createState() => _TelaAgendaAlunoState();
@@ -124,7 +131,9 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildNavInferior(),
+      bottomNavigationBar: widget.mostrarNavegacaoInferior
+          ? _buildNavInferior()
+          : null,
     );
   }
 
@@ -194,7 +203,7 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       itemCount: aulas.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final aula = aulas[index];
         return GestureDetector(
@@ -206,7 +215,10 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
   }
 
   Future<void> _abrirDetalhe(Aula aula) async {
-    final agendou = await Navigator.of(context).push<bool>(
+    final agendou = await Navigator.of(
+      context,
+      rootNavigator: !widget.mostrarNavegacaoInferior,
+    ).push<bool>(
       MaterialPageRoute(
         builder: (_) => TelaDetalheAula(aula: aula, repository: _repo),
       ),
@@ -221,6 +233,7 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
           builder: (_) => TelaMeusAgendamentosAluno(
             repository: _repo,
             agora: widget.agora,
+            mostrarNavegacaoInferior: widget.mostrarNavegacaoInferior,
           ),
         ),
       );
@@ -411,7 +424,7 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         itemCount: categoriasAula.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final codigo = categoriasAula.elementAt(index);
           final selecionada = _categoria == codigo;
@@ -458,7 +471,7 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),

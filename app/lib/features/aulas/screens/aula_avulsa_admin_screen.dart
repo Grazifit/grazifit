@@ -50,7 +50,6 @@ class AulaAvulsaAdminScreen extends StatefulWidget {
 }
 
 class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
-  static const _verde = Color(0xFF005B50);
   static const _laranja = Color(0xFFE97542);
   static const _cinza = Color(0xFF78827F);
   // Cores e fonte do manual de marca, usadas só nos seletores de data e hora.
@@ -161,7 +160,7 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<int>(
-          value: _professorId,
+          initialValue: _professorId,
           decoration: const InputDecoration(
             labelText: 'Professor',
             filled: true,

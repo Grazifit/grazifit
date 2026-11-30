@@ -31,7 +31,13 @@ class MinhaAgendaScreen extends ConsumerWidget {
   /// Relógio da tela (dia de hoje). Padrão: o relógio do aparelho.
   final DateTime Function()? agora;
 
-  const MinhaAgendaScreen({super.key, this.agora});
+  final bool mostrarNavegacaoInferior;
+
+  const MinhaAgendaScreen({
+    super.key,
+    this.agora,
+    this.mostrarNavegacaoInferior = true,
+  });
 
   DateTime _hoje() {
     final a = agora?.call() ?? DateTime.now();
@@ -144,7 +150,9 @@ class MinhaAgendaScreen extends ConsumerWidget {
             ],
           ),
         ),
-        bottomNavigationBar: const BarraNavegacao(indiceAtual: 0),
+        bottomNavigationBar: mostrarNavegacaoInferior
+            ? const BarraNavegacao(indiceAtual: 0)
+            : null,
       );
   }
 

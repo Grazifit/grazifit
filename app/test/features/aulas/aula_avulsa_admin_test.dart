@@ -233,6 +233,9 @@ class _AdminFalso implements AdminRepository {
   @override
   Future<UsuariosAdminData> buscarProfessores({int pagina = 1, bool? ativo}) =>
       throw UnimplementedError();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {

@@ -9,8 +9,9 @@ enum AuthStatus {
 }
 
 class AuthState {
-  const AuthState({this.status = AuthStatus.inicial, this.sessao});
+  const AuthState({this.status = AuthStatus.inicial, this.sessao, this.erro});
 
   final AuthStatus status;
   final LoginResponseDto? sessao;
+  final String? erro;
 }

@@ -1,17 +1,16 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../dev/menu_dev_screen.dart';
-import '../../features/agendamentos/screens/tela_agenda_aluno.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/state/auth_controller.dart';
 import '../../features/auth/state/auth_state.dart';
-import '../../features/aulas/screens/minha_agenda_screen.dart';
 import '../../features/pessoas/screens/boas_vindas_alunos.dart';
 import '../data/repositorios.dart';
 import 'admin_shell_screen.dart';
+import 'aluno_shell_screen.dart';
+import 'professor_shell_screen.dart';
 import 'rotas.dart';
 
 class _SessaoListenable extends ChangeNotifier {
@@ -20,7 +19,7 @@ class _SessaoListenable extends ChangeNotifier {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final aviso = _SessaoListenable();
-  ref.listen<AuthState>(authControllerProvider, (_, __) => aviso.avisar());
+  ref.listen<AuthState>(authControllerProvider, (_, _) => aviso.avisar());
   ref.onDispose(aviso.dispose);
 
   final router = GoRouter(
@@ -52,10 +51,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       return local == inicio ? null : inicio;
     },
     routes: [
-      GoRoute(path: Rotas.login, builder: (_, __) => const LoginScreen()),
+      GoRoute(path: Rotas.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: Rotas.aluno,
-        builder: (_, __) => const TelaAgendaAluno(),
+        builder: (_, _) => const AlunoShellScreen(),
       ),
       GoRoute(
         path: Rotas.boasVindasAluno,
@@ -70,13 +69,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Rotas.professor,
-        builder: (_, __) => const MinhaAgendaScreen(),
+        builder: (_, _) => const ProfessorShellScreen(),
       ),
       GoRoute(
         path: Rotas.admin,
-        builder: (_, __) => const AdminShellScreen(),
+        builder: (_, _) => const AdminShellScreen(),
       ),
-      GoRoute(path: Rotas.dev, builder: (_, __) => const MenuDevScreen()),
+      GoRoute(path: Rotas.dev, builder: (_, _) => const MenuDevScreen()),
     ],
   );
   ref.onDispose(router.dispose);

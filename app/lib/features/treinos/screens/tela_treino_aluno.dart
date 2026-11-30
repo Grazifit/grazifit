@@ -16,8 +16,13 @@ import '../../../core/design_system/components/botao_sair.dart';
 /// definido em `core/data/repositorios.dart`.
 class TelaTreinosAluno extends StatefulWidget {
   final TreinosRepository? repository;
+  final bool mostrarNavegacaoInferior;
 
-  const TelaTreinosAluno({super.key, this.repository});
+  const TelaTreinosAluno({
+    super.key,
+    this.repository,
+    this.mostrarNavegacaoInferior = true,
+  });
 
   @override
   State<TelaTreinosAluno> createState() => _TelaTreinosAlunoState();
@@ -109,7 +114,8 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildNavInferior(),
+      bottomNavigationBar:
+          widget.mostrarNavegacaoInferior ? _buildNavInferior() : null,
     );
   }
 

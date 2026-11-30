@@ -218,8 +218,57 @@ void main() {
   });
 
   group('AdminShellScreen', () {
-    int abaDaCasca(WidgetTester tester) =>
-        tester.widget<IndexedStack>(find.byType(IndexedStack)).index!;
+    int abaDaCasca(WidgetTester tester) => tester
+        .widget<BarraNavegacaoAdmin>(find.byType(BarraNavegacaoAdmin))
+        .destinoAtual;
+
+    testWidgets('anima a entrada da aba e o deslocamento do indicador', (
+      tester,
+    ) async {
+      Repositorios.admin = _AdminFalso();
+      telaGrande(tester);
+      await tester.pumpWidget(
+        const ProviderScope(child: MaterialApp(home: AdminShellScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      final indicador = find.descendant(
+        of: find.byType(BarraNavegacaoAdmin),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.constraints?.maxWidth == 28 &&
+              widget.constraints?.maxHeight == 3 &&
+              (widget.decoration as BoxDecoration?)?.color == Colors.white,
+        ),
+      );
+      final inicio = tester.getCenter(indicador).dx;
+      final destino = tester.getCenter(noRodape('Treinos')).dx;
+      await tester.tap(noRodape('Treinos'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final posicao = tester.getCenter(indicador).dx;
+      expect(posicao, greaterThan(inicio));
+      expect(posicao, lessThan(destino));
+
+      final transicao = find.ancestor(
+        of: find.byType(PaginaTreinosLivresAdmin),
+        matching: find.byType(FadeTransition),
+      );
+      expect(
+        tester
+            .widgetList<FadeTransition>(transicao)
+            .any(
+              (widget) => widget.opacity.value > 0 && widget.opacity.value < 1,
+            ),
+        isTrue,
+      );
+
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(indicador).dx, closeTo(destino, 0.01));
+      expect(abaDaCasca(tester), 3);
+    });
 
     testWidgets(
       'da biblioteca, tocar em Pessoas leva direto para Pessoas (nao para Treinos)',

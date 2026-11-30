@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 
+import 'barra_abas_animada.dart';
+
 /// Rodapé de navegação da área Admin (Início, Pessoas, Aulas e Treinos).
 ///
 /// É o rodapé da casca do Admin (`AdminShellScreen`), extraído para ser
@@ -28,62 +30,10 @@ class BarraNavegacaoAdmin extends StatelessWidget {
   static const Color cor = Color(0xFF005B50);
 
   @override
-  Widget build(BuildContext context) {
-    final altura = (84 - MediaQuery.of(context).viewPadding.bottom)
-        .clamp(60.0, 84.0)
-        .toDouble();
-    return Container(
-      color: cor,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: altura,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              for (var i = 0; i < destinos.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onSelecionar(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 3,
-                          margin: const EdgeInsets.only(bottom: 5),
-                          decoration: BoxDecoration(
-                            color: destinoAtual == i
-                                ? Colors.white
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        Icon(
-                          destinos[i].$1,
-                          size: 22,
-                          color: destinoAtual == i
-                              ? Colors.white
-                              : Colors.white70,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          destinos[i].$2,
-                          style: TextStyle(
-                            color: destinoAtual == i
-                                ? Colors.white
-                                : Colors.white70,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BarraAbasAnimada(
+    indiceAtual: destinoAtual,
+    destinos: destinos,
+    onSelecionar: onSelecionar,
+    cor: cor,
+  );
 }

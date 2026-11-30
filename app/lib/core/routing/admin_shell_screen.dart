@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../features/inicio/screens/paginas_admin.dart';
-import '../../features/inicio/screens/tela_inicio_admin.dart';
-import '../../features/pessoas/screens/tela_usuarios_admin.dart';
 import '../design_system/components/barra_navegacao_admin.dart';
 import '../design_system/components/botao_sair.dart';
+import 'navegacao_abas.dart';
 
 enum _DestinoAdmin { inicio, pessoas, aulas, treinos }
 
@@ -21,42 +20,39 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          IndexedStack(
-        index: _destino.index,
-        children: [
-          PaginaInicioAdmin(
-            mostrarNavegacaoInferior: false,
-            onNavegar: (destino) => _selecionar(_DestinoAdmin.values[destino.index]),
-          ),
-          PaginaUsuariosAdmin(
-            mostrarNavegacaoInferior: false,
-            onNavegar: (destino) => _selecionar(_DestinoAdmin.values[destino.index]),
-          ),
-          const PaginaAulasAdmin(),
-          PaginaTreinosLivresAdmin(
-            onNavegar: (indice) =>
-                _selecionar(_DestinoAdmin.values[indice]),
-          ),
-        ],
-      ),
-          const Positioned(
-            top: 0,
-            right: 4,
-            child: SafeArea(child: BotaoSair()),
-          ),
-        ],
-      ),
-      bottomNavigationBar: BarraNavegacaoAdmin(
+    return NavegacaoAbas(
+      indiceAtual: _destino.index,
+      totalAbas: _DestinoAdmin.values.length,
+      pagina: (indice) => _pagina(_DestinoAdmin.values[indice]),
+      barraInferior: BarraNavegacaoAdmin(
         destinoAtual: _destino.index,
         onSelecionar: (i) => _selecionar(_DestinoAdmin.values[i]),
+      ),
+      sobreposicao: const Positioned(
+        top: 0,
+        right: 4,
+        child: SafeArea(child: BotaoSair()),
       ),
     );
   }
 
+  Widget _pagina(_DestinoAdmin aba) => switch (aba) {
+    _DestinoAdmin.inicio => PaginaInicioAdmin(
+      mostrarNavegacaoInferior: false,
+      onNavegar: (destino) => _selecionar(_DestinoAdmin.values[destino.index]),
+    ),
+    _DestinoAdmin.pessoas => PaginaUsuariosAdmin(
+      mostrarNavegacaoInferior: false,
+      onNavegar: (destino) => _selecionar(_DestinoAdmin.values[destino.index]),
+    ),
+    _DestinoAdmin.aulas => const PaginaAulasAdmin(),
+    _DestinoAdmin.treinos => PaginaTreinosLivresAdmin(
+      onNavegar: (indice) => _selecionar(_DestinoAdmin.values[indice]),
+    ),
+  };
+
   void _selecionar(_DestinoAdmin destino) {
+    if (destino == _destino) return;
     setState(() => _destino = destino);
   }
 }

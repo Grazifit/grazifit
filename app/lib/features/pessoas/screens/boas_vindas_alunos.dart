@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../agendamentos/screens/tela_agenda_aluno.dart';
+import '../../../core/routing/aluno_shell_screen.dart';
 import '../data/perfil_repository.dart';
 import '../widgets/limite_saude.dart';
 
@@ -65,7 +65,7 @@ class _TelaBoasVindasAlunoState extends State<TelaBoasVindasAluno> {
     }
     // pushReplacement: o botão voltar não retorna para as boas-vindas.
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const TelaAgendaAluno()),
+      MaterialPageRoute(builder: (_) => const AlunoShellScreen()),
     );
   }
 

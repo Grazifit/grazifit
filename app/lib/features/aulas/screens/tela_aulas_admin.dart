@@ -83,6 +83,7 @@ class TelaAulasAdmin extends StatelessWidget {
       floatingActionButton: onNovaAulaAvulsa == null
           ? null
           : FloatingActionButton.extended(
+              heroTag: 'nova-aula-avulsa-admin',
               onPressed: onNovaAulaAvulsa,
               backgroundColor: _verde,
               foregroundColor: Colors.white,

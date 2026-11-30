@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared/erros/codigo_erro.dart';
 
-import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../aulas/data/aula_avulsa_admin_data.dart';
-import '../../../core/network/mensagem_erro.dart';
 import '../../aulas/data/aulas_admin_data.dart';
 import '../../aulas/data/aulas_professor_repository.dart';
 import '../../aulas/screens/aula_avulsa_admin_screen.dart';

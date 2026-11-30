@@ -252,6 +252,11 @@ class AdminRepositoryHttp implements AdminRepository {
         .map((p) => ProfessorAulaAvulsaOpcao(
               id: p['id_professor'] as int,
               nome: p['nome'] as String,
+            ))
+        .toList();
+  }
+
+  @override
   Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id) async =>
       _detalheDoTreino(await _api.get('/treinos/livres/$id'));
 
@@ -306,13 +311,6 @@ class AdminRepositoryHttp implements AdminRepository {
   }
 
   @override
-  Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id) async {
-    // TODO(backend): GET /treinos/livres/:id ainda não existe. Resposta
-    // esperada: { id_treino, nome, tipo, exercicios: [{ id_exercicio, nome,
-    // dificuldade, ordem, series, repeticoes, carga }] } (carga é texto).
-    // Quando existir, trocar o throw por _api.get('/treinos/livres/$id') e
-    // montar TreinoLivreDetalheAdminData com esses campos.
-    throw const ApiException.pendente();
   Future<List<PessoaAdminItem>> buscarAlunosParaSelecao() =>
       _todasAsPessoas('/aluno', 'id_aluno');
 

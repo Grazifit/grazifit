@@ -30,7 +30,14 @@ class TelaMeusAgendamentosAluno extends StatefulWidget {
   /// Relógio da tela, para a janela de cancelamento. Padrão: o do aparelho.
   final DateTime Function()? agora;
 
-  const TelaMeusAgendamentosAluno({super.key, this.repository, this.agora});
+  final bool mostrarNavegacaoInferior;
+
+  const TelaMeusAgendamentosAluno({
+    super.key,
+    this.repository,
+    this.agora,
+    this.mostrarNavegacaoInferior = true,
+  });
 
   @override
   State<TelaMeusAgendamentosAluno> createState() =>
@@ -167,10 +174,9 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
           ),
         ),
       ),
-      bottomNavigationBar: _BarraInferior(
-        indexAtual: _navIndex,
-        onTap: _selecionarNav,
-      ),
+      bottomNavigationBar: widget.mostrarNavegacaoInferior
+          ? _BarraInferior(indexAtual: _navIndex, onTap: _selecionarNav)
+          : null,
     );
   }
 

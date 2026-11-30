@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/state/busca_com_debounce.dart';
+
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_busca.dart';
@@ -34,9 +36,8 @@ class VinculosAdminScreen extends StatefulWidget {
 }
 
 class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
-  final _buscaController = TextEditingController();
+  final _buscaController = BuscaComDebounce();
   FiltroVinculosAdmin _filtro = FiltroVinculosAdmin.ativos;
-  String _busca = '';
 
   @override
   void dispose() {
@@ -47,61 +48,64 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: appBarInterna(context, 'Vínculos'),
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CampoBusca(
-                      controller: _buscaController,
-                      hint: 'Buscar aluno',
-                      onChanged: (valor) => setState(() => _busca = valor),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        _FiltroChip(
-                          texto: 'Ativos',
-                          selecionado: _filtro == FiltroVinculosAdmin.ativos,
-                          onTap: () => _selecionar(FiltroVinculosAdmin.ativos),
-                        ),
-                        const SizedBox(width: 8),
-                        _FiltroChip(
-                          texto: 'Encerrados',
-                          selecionado:
-                              _filtro == FiltroVinculosAdmin.encerrados,
-                          onTap: () =>
-                              _selecionar(FiltroVinculosAdmin.encerrados),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+      appBar: appBarInterna(context, 'Vínculos'),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CampoBusca(
+                    controller: _buscaController,
+                    hint: 'Buscar aluno',
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _FiltroChip(
+                        texto: 'Ativos',
+                        selecionado: _filtro == FiltroVinculosAdmin.ativos,
+                        onTap: () => _selecionar(FiltroVinculosAdmin.ativos),
+                      ),
+                      const SizedBox(width: 8),
+                      _FiltroChip(
+                        texto: 'Encerrados',
+                        selecionado: _filtro == FiltroVinculosAdmin.encerrados,
+                        onTap: () =>
+                            _selecionar(FiltroVinculosAdmin.encerrados),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              Expanded(child: _conteudo()),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: TextoApoio(
-                  'Cada aluno pode ter no máximo um professor ativo.',
-                ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ValueListenableBuilder<String>(
+                valueListenable: _buscaController.termo,
+                builder: (context, termo, child) => _conteudo(termo),
               ),
-            ],
-          ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: TextoApoio(
+                'Cada aluno pode ter no máximo um professor ativo.',
+              ),
+            ),
+          ],
         ),
-        bottomNavigationBar: BarraAcaoInferior(
-          texto: 'Novo vínculo',
-          onPressed: _abrirNovoVinculo,
-        ),
-      );
+      ),
+      bottomNavigationBar: BarraAcaoInferior(
+        texto: 'Novo vínculo',
+        onPressed: _abrirNovoVinculo,
+      ),
+    );
   }
 
-  Widget _conteudo() {
+  Widget _conteudo(String termo) {
     return switch (widget.estado) {
       EstadoVinculosAdmin.carregando => const Center(
         child: CircularProgressIndicator(color: Color(0xFF005B50)),
@@ -117,15 +121,14 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
         Icons.cloud_off,
         'Sem conexão. Confira sua internet e tente novamente.',
       ),
-      EstadoVinculosAdmin.dados => _lista(),
+      EstadoVinculosAdmin.dados => _lista(termo),
     };
   }
 
-  Widget _lista() {
+  Widget _lista(String termo) {
     final itens = _filtro == FiltroVinculosAdmin.ativos
         ? widget.dados.ativos
         : widget.dados.encerrados;
-    final termo = _busca.trim().toLowerCase();
     final filtrados = itens
         .where((vinculo) => vinculo.alunoNome.toLowerCase().contains(termo))
         .toList(growable: false);
@@ -139,25 +142,24 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
       return _EstadoListaVinculos(mensagem: mensagem);
     }
 
-    return SingleChildScrollView(
+    return CartaoListaVirtualizado(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: CartaoLista(
-        itens: [
-          for (final vinculo in filtrados)
-            ItemLista(
-              titulo: vinculo.alunoNome,
-              trailing: _filtro == FiltroVinculosAdmin.ativos
-                  ? TextButton(
-                      onPressed: () => _confirmarEncerramento(vinculo),
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF005B50),
-                      ),
-                      child: const Text('Encerrar'),
-                    )
-                  : null,
-            ),
-        ],
-      ),
+      quantidade: filtrados.length,
+      construirItem: (context, index) {
+        final vinculo = filtrados[index];
+        return ItemLista(
+          titulo: vinculo.alunoNome,
+          trailing: _filtro == FiltroVinculosAdmin.ativos
+              ? TextButton(
+                  onPressed: () => _confirmarEncerramento(vinculo),
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF005B50),
+                  ),
+                  child: const Text('Encerrar'),
+                )
+              : null,
+        );
+      },
     );
   }
 
@@ -236,7 +238,6 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
     if (_filtro == filtro) return;
     setState(() {
       _filtro = filtro;
-      _busca = '';
       _buscaController.clear();
     });
   }

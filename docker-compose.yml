@@ -110,14 +110,14 @@ services:
       TOKEN_SIGNING_KEY: ${TOKEN_SIGNING_KEY:?defina TOKEN_SIGNING_KEY no .env (veja .env.example)}
       # Fixo: dentro do container o servidor precisa ouvir em todas as
       # interfaces do container para a porta publicada alcanca-lo. A
-      # exposicao para fora continua limitada a 127.0.0.1 em "ports".
+      # publicacao no host usa BACKEND_BIND_IP, com loopback por padrao.
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: ${SERVER_PORT:-8080}
       CORS_ORIGIN: ${CORS_ORIGIN:?defina CORS_ORIGIN no .env (veja .env.example)}
       # Horario de Brasilia (sem isto o container roda em UTC).
       TZ: America/Sao_Paulo
     ports:
-      - "127.0.0.1:${BACKEND_PUBLIC_PORT:-8080}:${SERVER_PORT:-8080}"
+      - "${BACKEND_BIND_IP:-127.0.0.1}:${BACKEND_PUBLIC_PORT:-8080}:${SERVER_PORT:-8080}"
     # /health responde 200 so se o banco atende um SELECT 1.
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:$${SERVER_PORT}/health || exit 1"]

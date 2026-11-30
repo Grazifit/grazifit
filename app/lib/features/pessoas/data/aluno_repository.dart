@@ -47,8 +47,7 @@ class AlunoRepository {
       'data_nascimento': dataNascimento,
       if (removerEndereco)
         'endereco': null
-      else if (endereco != null)
-        'endereco': endereco,
+      else 'endereco': ?endereco,
     });
   }
 
