@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/barra_navegacao_admin.dart';
+
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/biblioteca_exercicios_admin_state.dart';
 
@@ -129,7 +131,8 @@ class _BibliotecaExerciciosAdminScreenState
                 ],
               ),
             ),
-            bottomNavigationBar: _NavegacaoAdmin(
+            bottomNavigationBar: BarraNavegacaoAdmin(
+              destinoAtual: 3,
               onSelecionar: _navegar,
             ),
           ),
@@ -247,7 +250,11 @@ class _BibliotecaExerciciosAdminScreenState
   }
 
   void _navegar(int indice) {
-    if (indice == 3) return;
+    // Treinos é a área em que a biblioteca vive: volta para a lista.
+    if (indice == 3) {
+      _abrirTreinosLivres();
+      return;
+    }
     final callback = widget.onNavegar;
     if (callback != null) {
       callback(indice);
@@ -446,65 +453,6 @@ class _EstadoBiblioteca extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _NavegacaoAdmin extends StatelessWidget {
-  const _NavegacaoAdmin({required this.onSelecionar});
-
-  final ValueChanged<int> onSelecionar;
-
-  static const _itens = [
-    (Icons.home_outlined, 'Início'),
-    (Icons.people_outline, 'Pessoas'),
-    (Icons.directions_run, 'Aulas'),
-    (Icons.fitness_center, 'Treinos'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: corInstitucional,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              for (var indice = 0; indice < _itens.length; indice++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onSelecionar(indice),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 3,
-                          color: indice == 3 ? Colors.white : Colors.transparent,
-                        ),
-                        const SizedBox(height: 7),
-                        Icon(
-                          _itens[indice].$1,
-                          size: 22,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _itens[indice].$2,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

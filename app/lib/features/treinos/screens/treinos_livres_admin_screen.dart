@@ -38,6 +38,9 @@ class TreinosLivresAdminScreen extends StatelessWidget {
             floatingActionButton: onNovoTreino == null
                 ? null
                 : FloatingActionButton.extended(
+                    // Tag própria: a casca do Admin já tem outro botão flutuante
+                    // (Pessoas) e a tag padrão repetida quebra a animação de rota.
+                    heroTag: 'novo-treino-livre',
                     onPressed: onNovoTreino,
                     backgroundColor: corInstitucional,
                     foregroundColor: Colors.white,

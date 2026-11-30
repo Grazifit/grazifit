@@ -215,7 +215,11 @@ class PaginaAulasAdmin extends ConsumerWidget {
 /// Liga a aba "Treinos" do admin (treinos livres) ao repositório. Tocar num
 /// treino abre o detalhe; "Exercícios" abre a biblioteca.
 class PaginaTreinosLivresAdmin extends ConsumerWidget {
-  const PaginaTreinosLivresAdmin({super.key});
+  const PaginaTreinosLivresAdmin({super.key, this.onNavegar});
+
+  /// Troca de aba na casca quando o Admin sai da biblioteca de exercícios
+  /// pelo rodapé (0 Início, 1 Pessoas, 2 Aulas).
+  final ValueChanged<int>? onNavegar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -239,11 +243,14 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
           builder: (_) => PaginaTreinoLivreDetalheAdmin(id: treino.id),
         ),
       ),
-      onAbrirExercicios: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => const PaginaBibliotecaExerciciosAdmin(),
-        ),
-      ),
+      onAbrirExercicios: () async {
+        final destino = await Navigator.of(context).push<int>(
+          MaterialPageRoute(
+            builder: (_) => const PaginaBibliotecaExerciciosAdmin(),
+          ),
+        );
+        if (destino != null) onNavegar?.call(destino);
+      },
       onNovoTreino: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => const PaginaMontarTreinoLivreAdmin(),
@@ -282,7 +289,11 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
       exercicios: v.valueOrNull ?? const [],
       // Já estamos dentro da aba Treinos: voltar leva à lista de treinos.
       onAbrirTreinosLivres: () => Navigator.of(context).maybePop(),
-      onNavegar: (_) => Navigator.of(context).maybePop(),
+      // Outra aba do rodapé: fecha devolvendo o destino, e a casca troca de
+      // aba. Na seleção de exercício (montar treino), só cancela.
+      onNavegar: (indice) => modoSelecao
+          ? Navigator.of(context).maybePop()
+          : Navigator.of(context).pop<int>(indice),
       onSelecionarExercicio: (exercicio) => modoSelecao
           ? Navigator.of(context).pop(exercicio)
           : Navigator.of(context).push(

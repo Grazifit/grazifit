@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../features/inicio/screens/paginas_admin.dart';
 import '../../features/inicio/screens/tela_inicio_admin.dart';
 import '../../features/pessoas/screens/tela_usuarios_admin.dart';
+import '../design_system/components/barra_navegacao_admin.dart';
 import '../design_system/components/botao_sair.dart';
 
 enum _DestinoAdmin { inicio, pessoas, aulas, treinos }
@@ -35,7 +36,10 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             onNavegar: (destino) => _selecionar(_DestinoAdmin.values[destino.index]),
           ),
           const PaginaAulasAdmin(),
-          const PaginaTreinosLivresAdmin(),
+          PaginaTreinosLivresAdmin(
+            onNavegar: (indice) =>
+                _selecionar(_DestinoAdmin.values[indice]),
+          ),
         ],
       ),
           const Positioned(
@@ -45,71 +49,9 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: _barraNavegacao(),
-    );
-  }
-
-  Widget _barraNavegacao() {
-    const destinos = [
-      (Icons.home_outlined, 'Início'),
-      (Icons.people_outline, 'Pessoas'),
-      (Icons.directions_run, 'Aulas'),
-      (Icons.fitness_center, 'Treinos'),
-    ];
-    final altura = (84 - MediaQuery.of(context).viewPadding.bottom)
-        .clamp(60.0, 84.0)
-        .toDouble();
-    return Container(
-      color: const Color(0xFF005B50),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: altura,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              for (var i = 0; i < destinos.length; i++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => _selecionar(_DestinoAdmin.values[i]),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 3,
-                          margin: const EdgeInsets.only(bottom: 5),
-                          decoration: BoxDecoration(
-                            color: _destino.index == i
-                                ? Colors.white
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                        Icon(
-                          destinos[i].$1,
-                          size: 22,
-                          color: _destino.index == i
-                              ? Colors.white
-                              : Colors.white70,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          destinos[i].$2,
-                          style: TextStyle(
-                            color: _destino.index == i
-                                ? Colors.white
-                                : Colors.white70,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+      bottomNavigationBar: BarraNavegacaoAdmin(
+        destinoAtual: _destino.index,
+        onSelecionar: (i) => _selecionar(_DestinoAdmin.values[i]),
       ),
     );
   }
