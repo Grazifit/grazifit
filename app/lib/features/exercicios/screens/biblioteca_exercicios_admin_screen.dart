@@ -108,6 +108,12 @@ class _BibliotecaExerciciosAdminScreenState
                               onTap: () => _alternarDificuldade('iniciante'),
                             ),
                             _FiltroDificuldade(
+                              rotulo: 'Intermediário',
+                              selecionado: _dificuldadesSelecionadas
+                                  .contains('intermediario'),
+                              onTap: () => _alternarDificuldade('intermediario'),
+                            ),
+                            _FiltroDificuldade(
                               rotulo: 'Avançado',
                               selecionado: _dificuldadesSelecionadas
                                   .contains('avancado'),
