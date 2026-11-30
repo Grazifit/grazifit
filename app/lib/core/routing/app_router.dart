@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,7 +19,7 @@ class _SessaoListenable extends ChangeNotifier {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final aviso = _SessaoListenable();
-  ref.listen<AuthState>(authControllerProvider, (_, __) => aviso.avisar());
+  ref.listen<AuthState>(authControllerProvider, (_, _) => aviso.avisar());
   ref.onDispose(aviso.dispose);
 
   final router = GoRouter(
@@ -52,7 +51,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return local == inicio ? null : inicio;
     },
     routes: [
-      GoRoute(path: Rotas.login, builder: (_, __) => const LoginScreen()),
+      GoRoute(path: Rotas.login, builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: Rotas.aluno,
         builder: (_, _) => const AlunoShellScreen(),
@@ -74,9 +73,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Rotas.admin,
-        builder: (_, __) => const AdminShellScreen(),
+        builder: (_, _) => const AdminShellScreen(),
       ),
-      GoRoute(path: Rotas.dev, builder: (_, __) => const MenuDevScreen()),
+      GoRoute(path: Rotas.dev, builder: (_, _) => const MenuDevScreen()),
     ],
   );
   ref.onDispose(router.dispose);

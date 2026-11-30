@@ -98,7 +98,7 @@ class _FormCronogramaAdminScreenState extends State<FormCronogramaAdminScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<CategoriaCronogramaAdmin>(
-          value: _categoria,
+          initialValue: _categoria,
           decoration: const InputDecoration(
             labelText: 'Categoria',
             filled: true,
@@ -126,7 +126,7 @@ class _FormCronogramaAdminScreenState extends State<FormCronogramaAdminScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<int>(
-          value: _professorId,
+          initialValue: _professorId,
           decoration: const InputDecoration(
             labelText: 'Professor',
             filled: true,

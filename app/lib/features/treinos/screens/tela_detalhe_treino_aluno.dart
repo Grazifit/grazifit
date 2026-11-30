@@ -192,7 +192,7 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.verde,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: AppColors.verde.withOpacity(0.6),
+                  disabledBackgroundColor: AppColors.verde.withValues(alpha: 0.6),
                   disabledForegroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),

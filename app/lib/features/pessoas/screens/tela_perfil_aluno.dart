@@ -214,7 +214,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
       decoration: BoxDecoration(
         color: kHeader,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.15), width: 1),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 1),
       ),
       child: Row(
         children: [
@@ -240,7 +240,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
                       ? 'Aluno(a)'
                       : 'Aluno(a) desde ${perfil.desde}',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.75),
+                    color: Colors.white.withValues(alpha: 0.75),
                     fontSize: 12.5,
                   ),
                 ),
@@ -261,7 +261,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 4,
             offset: const Offset(0, 1),
           ),

@@ -179,7 +179,7 @@ class _TelaRegistrarMedidaAlunoState extends State<TelaRegistrarMedidaAluno> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: kGreen,
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: kGreen.withOpacity(0.6),
+                    disabledBackgroundColor: kGreen.withValues(alpha: 0.6),
                     disabledForegroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),

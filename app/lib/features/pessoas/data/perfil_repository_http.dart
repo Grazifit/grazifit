@@ -53,8 +53,7 @@ class PerfilRepositoryHttp implements PerfilRepository {
       'telefone': telefone.trim(),
       if (removerEndereco)
         'endereco': null
-      else if (endereco != null)
-        'endereco': endereco,
+      else 'endereco': ?endereco,
       'restricao_medica': ?restricaoMedica,
       'observacao_saude': ?observacaoSaude,
     });

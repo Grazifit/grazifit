@@ -69,7 +69,7 @@ class ProfessorRepository {
       // TODO(backend): POST /professor ainda não lê `endereco` (só aluno aceita
       // id_endereco). Colunas iguais às da tabela endereco. Ver
       // docs/integracao-frontend.md, lacuna I-2.
-      if (endereco != null) 'endereco': endereco,
+      'endereco': ?endereco,
     });
     return Professor.fromJson(json);
   }

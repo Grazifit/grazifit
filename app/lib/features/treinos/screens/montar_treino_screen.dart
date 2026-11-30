@@ -47,7 +47,6 @@ class _MontarTreinoScreenState extends ConsumerState<MontarTreinoScreen> {
 
   void _reordenar(int antigo, int novo) {
     setState(() {
-      if (novo > antigo) novo -= 1;
       final item = _exercicios.removeAt(antigo);
       _exercicios.insert(novo, item);
     });
@@ -133,7 +132,7 @@ class _MontarTreinoScreenState extends ConsumerState<MontarTreinoScreen> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
-                onReorder: _reordenar,
+                onReorderItem: _reordenar,
                 children: [
                   for (var i = 0; i < _exercicios.length; i++)
                     _LinhaExercicio(

@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../features/inicio/screens/paginas_admin.dart';
-import '../../features/inicio/screens/tela_inicio_admin.dart';
-import '../../features/pessoas/screens/tela_usuarios_admin.dart';
 import '../design_system/components/barra_navegacao_admin.dart';
 import '../design_system/components/botao_sair.dart';
 

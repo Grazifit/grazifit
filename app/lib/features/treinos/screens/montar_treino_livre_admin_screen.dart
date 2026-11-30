@@ -204,7 +204,6 @@ class _MontarTreinoLivreAdminScreenState
 
   void _reordenar(int indiceAntigo, int indiceNovo) {
     setState(() {
-      if (indiceNovo > indiceAntigo) indiceNovo -= 1;
       final item = _itens.removeAt(indiceAntigo);
       _itens.insert(indiceNovo, item);
     });
@@ -400,7 +399,7 @@ class _MontarTreinoLivreAdminScreenState
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         buildDefaultDragHandles: false,
-                        onReorder: _reordenar,
+                        onReorderItem: _reordenar,
                         children: [
                           for (var indice = 0; indice < _itens.length; indice++)
                             _LinhaExercicioAdmin(
