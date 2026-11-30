@@ -124,12 +124,8 @@ void main() {
       }
     }
 
-    Finder campoDoDialogo(int indice) => find
-        .descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextFormField),
-        )
-        .at(indice);
+    Finder campoDoFormulario(int indice) =>
+        find.byType(TextFormField).at(indice);
 
     testWidgets('escolhe da biblioteca, informa series/reps/carga e salva', (
       tester,
@@ -147,21 +143,26 @@ void main() {
       await tester.tap(find.text('Supino reto'));
       await avancar(tester);
 
-      // Dialogo: a API exige series, repeticoes e carga.
-      expect(find.byType(AlertDialog), findsOneWidget);
-      await tester.tap(find.text('Adicionar'));
+      // Tela de dados: a API exige series, repeticoes e carga.
+      expect(find.text('Adicionar exercício'), findsOneWidget);
+      expect(find.text('Adicionar ao treino'), findsOneWidget);
+      await tester.tap(find.text('Adicionar ao treino'));
       await avancar(tester);
-      expect(find.byType(AlertDialog), findsOneWidget, reason: 'campos vazios');
+      expect(
+        find.text('Adicionar ao treino'),
+        findsOneWidget,
+        reason: 'campos vazios: continua na tela',
+      );
       expect(find.text('Informe um número maior que 0'), findsNWidgets(2));
       expect(find.text('Informe a carga'), findsOneWidget);
 
-      await tester.enterText(campoDoDialogo(0), '3');
-      await tester.enterText(campoDoDialogo(1), '10');
-      await tester.enterText(campoDoDialogo(2), '20 kg');
-      await tester.tap(find.text('Adicionar'));
+      await tester.enterText(campoDoFormulario(0), '3');
+      await tester.enterText(campoDoFormulario(1), '10');
+      await tester.enterText(campoDoFormulario(2), '20 kg');
+      await tester.tap(find.text('Adicionar ao treino'));
       await avancar(tester);
 
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Adicionar ao treino'), findsNothing);
       expect(find.text('Supino reto'), findsOneWidget);
       expect(find.text('3 × 10 · 20 kg'), findsOneWidget);
 
@@ -180,17 +181,17 @@ void main() {
       expect(find.text('Treino livre salvo.'), findsOneWidget);
     });
 
-    testWidgets('cancelar o dialogo nao adiciona o exercicio', (tester) async {
+    testWidgets('voltar pela seta nao adiciona o exercicio', (tester) async {
       await abrir(tester);
 
       await tester.tap(find.text('Adicionar exercício'));
       await avancar(tester);
       await tester.tap(find.text('Agachamento'));
       await avancar(tester);
-      await tester.tap(find.text('Cancelar'));
+      await tester.tap(find.byIcon(Icons.chevron_left));
       await avancar(tester);
 
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Adicionar ao treino'), findsNothing);
       expect(find.text('Nenhum exercício adicionado.'), findsOneWidget);
     });
   });

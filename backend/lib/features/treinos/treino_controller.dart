@@ -35,7 +35,13 @@ class TreinoController {
     'id_professor',
     'exercicios',
   ];
-  static const List<String> _camposEdicao = ['nome', 'tipo', 'exercicios'];
+  static const List<String> _camposEdicao = [
+    'nome',
+    'tipo',
+    'id_aluno',
+    'id_professor',
+    'exercicios',
+  ];
   static const List<String> _camposExercicio = [
     'id_exercicio',
     'series',
@@ -47,6 +53,7 @@ class TreinoController {
   /// de registro, e "livres" nao e um id.
   Router get router => Router()
     ..get('/treinos/livres', _listarLivres)
+    ..get('/treinos/livres/<id>', _buscarLivrePorId)
     ..post('/treinos', _criar)
     ..get('/treinos', _listar)
     ..get('/treinos/<id>', _buscarPorId)
@@ -143,11 +150,16 @@ class TreinoController {
     if (p['id_aluno'] != null && (idAluno == null || idAluno < 1)) {
       return campoInvalido('id_aluno', 'Deve ser um numero inteiro positivo.');
     }
+    final origem = p['origem'];
+    if (origem != null && origem != 'livre' && origem != 'personalizado') {
+      return campoInvalido('origem', 'Deve ser livre ou personalizado.');
+    }
 
     return _executar(() async {
       final pagina = await _service.listar(
         identidade: identidade,
         idAluno: idAluno,
+        origem: origem,
         limit: limit,
         offset: offset,
       );
@@ -160,6 +172,19 @@ class TreinoController {
           total: pagina.total,
         ),
       );
+    });
+  }
+
+  /// Detalhe de um treino livre. Personalizado nao e achado por aqui (404).
+  Future<Response> _buscarLivrePorId(Request req, String id) {
+    final identidade = identidadeDaRequisicao(req);
+    if (identidade == null) return Future.value(_semToken());
+    return _comId(id, (idTreino) async {
+      final treino = await _service.buscarLivrePorId(
+        idTreino,
+        identidade: identidade,
+      );
+      return jsonResposta(200, _treinoJson(treino));
     });
   }
 
@@ -198,7 +223,7 @@ class TreinoController {
         }
       }
 
-      final formaInvalida = _validarNomeTipo(payload);
+      final formaInvalida = _validarNomeTipo(payload) ?? _validarIds(payload);
       if (formaInvalida != null) return formaInvalida;
 
       List<EntradaExercicio>? itens;
@@ -213,6 +238,8 @@ class TreinoController {
         identidade: identidade,
         nome: payload['nome'] as String?,
         tipo: payload['tipo'] as String?,
+        idAluno: payload['id_aluno'] as int?,
+        idProfessor: payload['id_professor'] as int?,
         exercicios: itens,
       );
       return jsonResposta(200, _treinoJson(treino));
@@ -415,12 +442,16 @@ class TreinoController {
     idAdmin: treino.idAdmin,
     idAluno: treino.idAluno,
     idProfessor: treino.idProfessor,
+    alunoNome: treino.alunoNome,
+    professorNome: treino.professorNome,
     nome: treino.nome,
     tipo: treino.tipo,
     exercicios: [
       for (final e in treino.exercicios)
         treinoExercicioToPublicJson(
           idExercicio: e.idExercicio,
+          nome: e.nome,
+          dificuldade: e.dificuldade,
           ordem: e.ordem,
           series: e.series,
           repeticoes: e.repeticoes,

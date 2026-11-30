@@ -1,22 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/exercicio_detalhe_admin_state.dart';
 
-/// Detalhe de um exercício da biblioteca, na área Admin (somente leitura).
-/// Os dados e o "tentar novamente" vêm da composição em `paginas_admin.dart`.
+/// Detalhe de um exercício da biblioteca, na área Admin. Os dados, o "tentar
+/// novamente" e a edição vêm da composição em `paginas_admin.dart`.
 class ExercicioDetalheAdminScreen extends StatelessWidget {
   const ExercicioDetalheAdminScreen({
     super.key,
     this.estado = EstadoExercicioDetalheAdmin.carregando,
     this.exercicio,
     this.onTentarNovamente,
+    this.onEditar,
   });
 
   final EstadoExercicioDetalheAdmin estado;
   final ExercicioDetalheAdminItem? exercicio;
   final VoidCallback? onTentarNovamente;
+
+  /// Quando informado (e há dados), mostra o botão "Editar exercício".
+  final VoidCallback? onEditar;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +31,12 @@ class ExercicioDetalheAdminScreen extends StatelessWidget {
         child: Scaffold(
           appBar: appBarInterna(context, 'Exercício'),
           body: SafeArea(child: _conteudo()),
+          bottomNavigationBar:
+              onEditar != null &&
+                  estado == EstadoExercicioDetalheAdmin.dados &&
+                  exercicio != null
+              ? BarraAcaoInferior(texto: 'Editar exercício', onPressed: onEditar)
+              : null,
         ),
       ),
     );

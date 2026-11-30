@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/erros/codigo_erro.dart';
 
 import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../aulas/data/aula_avulsa_admin_data.dart';
 import '../../../core/network/mensagem_erro.dart';
@@ -25,6 +27,8 @@ import '../../pessoas/screens/criar_cadastro_aluno.dart';
 import '../../pessoas/screens/editar_professor_admin_screen.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
 import '../../treinos/screens/treino_livre_detalhe_admin_screen.dart';
+import '../../treinos/screens/pagina_montar_treino_livre_admin.dart';
+import '../../treinos/screens/pagina_treinos_personalizados_admin.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
 import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
@@ -370,7 +374,11 @@ String mensagemDoErroEdicaoAula(ApiException erro) =>
 /// Liga a aba "Treinos" do admin (treinos livres) ao repositório. Tocar num
 /// treino abre o detalhe; "Exercícios" abre a biblioteca.
 class PaginaTreinosLivresAdmin extends ConsumerWidget {
-  const PaginaTreinosLivresAdmin({super.key});
+  const PaginaTreinosLivresAdmin({super.key, this.onNavegar});
+
+  /// Troca de aba na casca quando o Admin sai da biblioteca de exercícios
+  /// pelo rodapé (0 Início, 1 Pessoas, 2 Aulas).
+  final ValueChanged<int>? onNavegar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -396,7 +404,17 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
       ),
       onAbrirExercicios: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => const PaginaBibliotecaExerciciosAdmin(),
+          builder: (_) => PaginaBibliotecaExerciciosAdmin(onNavegar: onNavegar),
+        ),
+      ),
+      onAbrirPersonalizados: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
+        ),
+      ),
+      onNovoTreino: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const PaginaMontarTreinoLivreAdmin(),
         ),
       ),
       onTentarNovamente: () => ref.invalidate(treinosLivresAdminProvider),
@@ -410,9 +428,17 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
 /// Com [modoSelecao] (usado ao montar um treino), tocar num exercício fecha a
 /// página devolvendo o item, e o botão de novo exercício não aparece.
 class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
-  const PaginaBibliotecaExerciciosAdmin({super.key, this.modoSelecao = false});
+  const PaginaBibliotecaExerciciosAdmin({
+    super.key,
+    this.modoSelecao = false,
+    this.onNavegar,
+  });
 
   final bool modoSelecao;
+
+  /// Troca de aba na casca quando o Admin sai pelo rodapé (0 Início, 1 Pessoas,
+  /// 2 Aulas). Sem ele, o rodapé só fecha a página.
+  final ValueChanged<int>? onNavegar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -432,7 +458,18 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
       exercicios: v.valueOrNull ?? const [],
       // Já estamos dentro da aba Treinos: voltar leva à lista de treinos.
       onAbrirTreinosLivres: () => Navigator.of(context).maybePop(),
-      onNavegar: (_) => Navigator.of(context).maybePop(),
+      onAbrirPersonalizados: () => Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
+        ),
+      ),
+      // Outra aba do rodapé: a casca troca de aba e as telas abertas por cima
+      // dela se fecham. Na seleção de exercício (montar treino), só cancela.
+      onNavegar: (indice) => navegarPeloRodape(
+        context,
+        indice,
+        onNavegar: modoSelecao ? null : onNavegar,
+      ),
       onSelecionarExercicio: (exercicio) => modoSelecao
           ? Navigator.of(context).pop(exercicio)
           : Navigator.of(context).push(
@@ -469,10 +506,25 @@ class PaginaExercicioDetalheAdmin extends ConsumerWidget {
                 : EstadoExercicioDetalheAdmin.erro)
             : EstadoExercicioDetalheAdmin.dados;
 
+    final exercicio = v.valueOrNull;
     return ExercicioDetalheAdminScreen(
       estado: estado,
-      exercicio: v.valueOrNull,
+      exercicio: exercicio,
       onTentarNovamente: () => ref.invalidate(exercicioDetalheAdminProvider(id)),
+      onEditar: exercicio == null
+          ? null
+          : () async {
+              final navigator = Navigator.of(context);
+              final resultado = await navigator.push<_ResultadoEdicaoExercicio>(
+                MaterialPageRoute(
+                  builder: (_) => PaginaEditarExercicioAdmin(exercicio: exercicio),
+                ),
+              );
+              // Excluído: o detalhe não tem mais o que mostrar.
+              if (resultado == _ResultadoEdicaoExercicio.excluido) {
+                navigator.pop();
+              }
+            },
     );
   }
 }
@@ -495,9 +547,24 @@ class PaginaTreinoLivreDetalheAdmin extends ConsumerWidget {
                 : EstadoTreinoLivreDetalheAdmin.erro)
             : EstadoTreinoLivreDetalheAdmin.dados;
 
+    final treino = v.valueOrNull;
     return TreinoLivreDetalheAdminScreen(
       estado: estado,
-      treino: v.valueOrNull,
+      treino: treino,
+      onEditar: treino == null
+          ? null
+          : () async {
+              final navigator = Navigator.of(context);
+              final resultado = await navigator.push<ResultadoEdicaoTreinoLivre>(
+                MaterialPageRoute(
+                  builder: (_) => PaginaEditarTreinoLivreAdmin(treino: treino),
+                ),
+              );
+              // Excluído: o detalhe não tem mais o que mostrar.
+              if (resultado == ResultadoEdicaoTreinoLivre.excluido) {
+                navigator.pop();
+              }
+            },
       onAbrirExercicio: (exercicio) => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),
@@ -546,5 +613,138 @@ class _PaginaNovoExercicioAdminState
   @override
   Widget build(BuildContext context) {
     return NovoExercicioAdminScreen(salvando: _salvando, onSalvar: _salvar);
+  }
+}
+
+/// Sai de uma tela aberta por cima da casca do Admin pelo rodapé: avisa a casca
+/// (que troca de aba) e fecha as telas empilhadas até chegar a ela. Sem
+/// [onNavegar], só fecha a tela atual.
+void navegarPeloRodape(
+  BuildContext context,
+  int indice, {
+  ValueChanged<int>? onNavegar,
+}) {
+  if (onNavegar == null) {
+    Navigator.of(context).maybePop();
+    return;
+  }
+  onNavegar(indice);
+  Navigator.of(context).popUntil((rota) => rota.isFirst);
+}
+
+enum _ResultadoEdicaoExercicio { salvo, excluido }
+
+/// Edição de exercício (Admin): `PATCH /exercicio/:id` e `DELETE
+/// /exercicio/:id`. Mostra o erro pelo `codigo`; ao salvar, atualiza o detalhe
+/// e a biblioteca e volta. Ao excluir (com confirmação), a página fecha
+/// avisando o detalhe, que também fecha.
+class PaginaEditarExercicioAdmin extends ConsumerStatefulWidget {
+  const PaginaEditarExercicioAdmin({super.key, required this.exercicio});
+
+  final ExercicioDetalheAdminItem exercicio;
+
+  @override
+  ConsumerState<PaginaEditarExercicioAdmin> createState() =>
+      _PaginaEditarExercicioAdminState();
+}
+
+class _PaginaEditarExercicioAdminState
+    extends ConsumerState<PaginaEditarExercicioAdmin> {
+  bool _salvando = false;
+  bool _excluindo = false;
+
+  void _avisar(String mensagem) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensagem)));
+  }
+
+  void _atualizarListas() {
+    ref.invalidate(exercicioDetalheAdminProvider(widget.exercicio.id));
+    ref.invalidate(exerciciosAdminProvider);
+    // O nome e a dificuldade aparecem também no detalhe dos treinos livres.
+    ref.invalidate(treinoLivreDetalheAdminProvider);
+  }
+
+  Future<void> _salvar(NovoExercicioAdminInput dados) async {
+    if (_salvando || _excluindo) return;
+    setState(() => _salvando = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await Repositorios.admin.atualizarExercicio(widget.exercicio.id, dados);
+      _atualizarListas();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Exercício atualizado.')));
+      navigator.pop(_ResultadoEdicaoExercicio.salvo);
+    } on ApiException catch (erro) {
+      _avisar(mensagemDoErro(erro));
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  Future<void> _confirmarExclusao() async {
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir o exercício?'),
+        content: Text(
+          'O exercício "${widget.exercicio.nome}" será apagado. '
+          'Esta ação não pode ser desfeita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Voltar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: corErro),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true || !mounted) return;
+
+    setState(() => _excluindo = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await Repositorios.admin.excluirExercicio(widget.exercicio.id);
+      _atualizarListas();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Exercício excluído.')));
+      navigator.pop(_ResultadoEdicaoExercicio.excluido);
+    } on ApiException catch (erro) {
+      _avisar(
+        erro.codigoErro == CodigoErro.registroEmUso
+            ? 'Este exercício está em uso em algum treino e não pode ser '
+                'excluído.'
+            : mensagemDoErro(erro),
+      );
+      if (mounted) setState(() => _excluindo = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.exercicio;
+    return NovoExercicioAdminScreen(
+      titulo: 'Editar exercício',
+      textoBotao: 'Salvar alterações',
+      exercicioInicial: NovoExercicioAdminInput(
+        nome: e.nome,
+        instrucoes: e.instrucoes,
+        descricao: e.descricao,
+        dificuldade: e.dificuldade,
+      ),
+      salvando: _salvando,
+      excluindo: _excluindo,
+      onSalvar: _salvar,
+      onExcluir: _confirmarExclusao,
+    );
   }
 }
