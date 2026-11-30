@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../aulas/data/aulas_admin_data.dart';
 import '../../aulas/screens/tela_aulas_admin.dart';
@@ -317,10 +319,25 @@ class PaginaExercicioDetalheAdmin extends ConsumerWidget {
                 : EstadoExercicioDetalheAdmin.erro)
             : EstadoExercicioDetalheAdmin.dados;
 
+    final exercicio = v.valueOrNull;
     return ExercicioDetalheAdminScreen(
       estado: estado,
-      exercicio: v.valueOrNull,
+      exercicio: exercicio,
       onTentarNovamente: () => ref.invalidate(exercicioDetalheAdminProvider(id)),
+      onEditar: exercicio == null
+          ? null
+          : () async {
+              final navigator = Navigator.of(context);
+              final resultado = await navigator.push<_ResultadoEdicaoExercicio>(
+                MaterialPageRoute(
+                  builder: (_) => PaginaEditarExercicioAdmin(exercicio: exercicio),
+                ),
+              );
+              // Excluído: o detalhe não tem mais o que mostrar.
+              if (resultado == _ResultadoEdicaoExercicio.excluido) {
+                navigator.pop();
+              }
+            },
     );
   }
 }
@@ -394,5 +411,122 @@ class _PaginaNovoExercicioAdminState
   @override
   Widget build(BuildContext context) {
     return NovoExercicioAdminScreen(salvando: _salvando, onSalvar: _salvar);
+  }
+}
+
+enum _ResultadoEdicaoExercicio { salvo, excluido }
+
+/// Edição de exercício (Admin): `PATCH /exercicio/:id` e `DELETE
+/// /exercicio/:id`. Mostra o erro pelo `codigo`; ao salvar, atualiza o detalhe
+/// e a biblioteca e volta. Ao excluir (com confirmação), a página fecha
+/// avisando o detalhe, que também fecha.
+class PaginaEditarExercicioAdmin extends ConsumerStatefulWidget {
+  const PaginaEditarExercicioAdmin({super.key, required this.exercicio});
+
+  final ExercicioDetalheAdminItem exercicio;
+
+  @override
+  ConsumerState<PaginaEditarExercicioAdmin> createState() =>
+      _PaginaEditarExercicioAdminState();
+}
+
+class _PaginaEditarExercicioAdminState
+    extends ConsumerState<PaginaEditarExercicioAdmin> {
+  bool _salvando = false;
+  bool _excluindo = false;
+
+  void _avisar(String mensagem) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensagem)));
+  }
+
+  void _atualizarListas() {
+    ref.invalidate(exercicioDetalheAdminProvider(widget.exercicio.id));
+    ref.invalidate(exerciciosAdminProvider);
+    // O nome e a dificuldade aparecem também no detalhe dos treinos livres.
+    ref.invalidate(treinoLivreDetalheAdminProvider);
+  }
+
+  Future<void> _salvar(NovoExercicioAdminInput dados) async {
+    if (_salvando || _excluindo) return;
+    setState(() => _salvando = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await Repositorios.admin.atualizarExercicio(widget.exercicio.id, dados);
+      _atualizarListas();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Exercício atualizado.')));
+      navigator.pop(_ResultadoEdicaoExercicio.salvo);
+    } on ApiException catch (erro) {
+      _avisar(mensagemDoErro(erro));
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  Future<void> _confirmarExclusao() async {
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Excluir o exercício?'),
+        content: Text(
+          'O exercício "${widget.exercicio.nome}" será apagado. '
+          'Esta ação não pode ser desfeita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Voltar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(foregroundColor: corErro),
+            child: const Text('Excluir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true || !mounted) return;
+
+    setState(() => _excluindo = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await Repositorios.admin.excluirExercicio(widget.exercicio.id);
+      _atualizarListas();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Exercício excluído.')));
+      navigator.pop(_ResultadoEdicaoExercicio.excluido);
+    } on ApiException catch (erro) {
+      _avisar(
+        erro.codigoErro == CodigoErro.registroEmUso
+            ? 'Este exercício está em uso em algum treino e não pode ser '
+                'excluído.'
+            : mensagemDoErro(erro),
+      );
+      if (mounted) setState(() => _excluindo = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.exercicio;
+    return NovoExercicioAdminScreen(
+      titulo: 'Editar exercício',
+      textoBotao: 'Salvar alterações',
+      exercicioInicial: NovoExercicioAdminInput(
+        nome: e.nome,
+        instrucoes: e.instrucoes,
+        descricao: e.descricao,
+        dificuldade: e.dificuldade,
+      ),
+      salvando: _salvando,
+      excluindo: _excluindo,
+      onSalvar: _salvar,
+      onExcluir: _confirmarExclusao,
+    );
   }
 }

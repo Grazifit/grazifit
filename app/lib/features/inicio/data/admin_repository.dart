@@ -46,6 +46,15 @@ abstract class AdminRepository {
   /// Cadastra um exercício (`POST /exercicio`). Lança [ApiException] em erro.
   Future<void> criarExercicio(NovoExercicioAdminInput dados);
 
+  /// Altera um exercício (`PATCH /exercicio/:id`). O backend não aceita campo
+  /// vazio, então uma descrição em branco **não** é enviada: a atual permanece.
+  /// Lança [ApiException] em erro (`NOME_EM_USO`, 404...).
+  Future<void> atualizarExercicio(int id, NovoExercicioAdminInput dados);
+
+  /// Exclui um exercício (`DELETE /exercicio/:id`). Exercício usado em treino
+  /// sobe como [ApiException] `REGISTRO_EM_USO` (409).
+  Future<void> excluirExercicio(int id);
+
   /// Cria um treino livre (`POST /treinos`) com os exercícios na ordem da
   /// lista. Lança [ApiException] em erro.
   Future<void> criarTreinoLivre({
@@ -60,7 +69,8 @@ abstract class AdminRepository {
 /// - Início: `GET /inicio` (aulas de hoje, ocupação e pessoas inativas).
 /// - Aulas: `GET /aulas?data=AAAA-MM-DD`.
 /// - Treinos livres: `GET /treinos/livres` e o detalhe em `GET /treinos/livres/:id`.
-/// - Exercícios: `GET /exercicio`, `GET /exercicio/:id` e `POST /exercicio`.
+/// - Exercícios: `GET /exercicio`, `GET /exercicio/:id`, `POST /exercicio`,
+///   `PATCH /exercicio/:id` e `DELETE /exercicio/:id`.
 /// - Criar treino livre: `POST /treinos`.
 /// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
 ///   por vez, com `status` quando há filtro. Professores ficam vazios: não
@@ -221,6 +231,22 @@ class AdminRepositoryHttp implements AdminRepository {
           },
       ],
     });
+  }
+
+  @override
+  Future<void> atualizarExercicio(int id, NovoExercicioAdminInput dados) async {
+    final descricao = dados.descricao?.trim();
+    await _api.patch('/exercicio/$id', {
+      'nome': dados.nome,
+      'instrucoes': dados.instrucoes,
+      'dificuldade': dados.dificuldade,
+      if (descricao != null && descricao.isNotEmpty) 'descricao': descricao,
+    });
+  }
+
+  @override
+  Future<void> excluirExercicio(int id) async {
+    await _api.delete('/exercicio/$id');
   }
 
   @override
