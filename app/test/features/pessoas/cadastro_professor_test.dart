@@ -36,7 +36,20 @@ class _ProfessorFalso implements ProfessorRepository {
     int idProfessor, {
     required String nome,
     required String telefone,
+    String? email,
+    Map<String, dynamic>? endereco,
   }) => throw UnimplementedError();
+
+  @override
+  Future<void> alterarStatus(int idProfessor, {required bool ativo}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> redefinirSenha(int idProfessor, String senha) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> excluir(int idProfessor) => throw UnimplementedError();
 }
 
 /// Campo de texto logo abaixo do rótulo [rotulo].

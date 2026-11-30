@@ -7,9 +7,13 @@ import '../../../core/design_system/components/campo_texto.dart';
 import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
+import '../../exercicios/state/tipo_exercicio.dart';
 import '../state/treinos_personalizados_admin_state.dart';
 
+/// Tipos do domínio, na ordem dos filtros das listas.
 enum TipoTreinoLivreAdmin {
+  forca('forca', 'Força'),
+  hipertrofia('hipertrofia', 'Hipertrofia'),
   resistencia('resistencia', 'Resistência'),
   cardio('cardio', 'Cardio'),
   mobilidade('mobilidade', 'Mobilidade');
@@ -22,22 +26,41 @@ enum TipoTreinoLivreAdmin {
 
 /// Exercício já selecionado do catálogo. O Admin não cria dados de exercício
 /// nesta tela; a escolha será fornecida pela integração com a biblioteca.
+///
+/// A prescrição tem a forma do [tipo] do exercício: musculação usa [series],
+/// [repeticoes] e [carga]; cardio, [duracaoMinutos]; mobilidade, [series] e
+/// [duracaoSegundos].
 class ExercicioTreinoLivreAdmin {
   const ExercicioTreinoLivreAdmin({
     required this.id,
     required this.nome,
-    required this.series,
-    required this.repeticoes,
-    required this.carga,
+    this.tipo = 'musculacao',
+    this.series,
+    this.repeticoes,
+    this.carga,
+    this.duracaoMinutos,
+    this.duracaoSegundos,
   });
 
   final String id;
   final String nome;
-  final int series;
-  final int repeticoes;
-  final String carga;
 
-  String get resumo => '$series × $repeticoes · $carga';
+  /// musculacao, cardio ou mobilidade.
+  final String tipo;
+  final int? series;
+  final int? repeticoes;
+  final String? carga;
+  final int? duracaoMinutos;
+  final int? duracaoSegundos;
+
+  String get resumo => resumoDaPrescricao(
+        tipo: tipo,
+        series: series,
+        repeticoes: repeticoes,
+        carga: carga,
+        duracaoMinutos: duracaoMinutos,
+        duracaoSegundos: duracaoSegundos,
+      );
 }
 
 /// Dados de apresentação prontos para o callback que será ligado ao backend.
@@ -56,7 +79,7 @@ class TreinoLivreAdminDraft {
   final List<ExercicioTreinoLivreAdmin> exercicios;
 
   /// `true` quando o Admin tocou em um tipo. Na edição de um treino cujo tipo
-  /// não está entre as opções da tela (ex.: criado pela API como `forca`), o
+  /// não está entre as opções da tela (valor fora do domínio conhecido), o
   /// tipo só deve ser enviado se foi escolhido de fato.
   final bool tipoAlterado;
 

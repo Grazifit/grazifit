@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/barra_navegacao_admin.dart';
+import '../../../core/design_system/components/campo_busca_lista.dart';
+import '../../../core/design_system/components/chip_filtro_selecionavel.dart';
+import '../../../core/design_system/components/paginacao_numerada.dart';
 
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../treinos/widgets/abas_treinos_admin.dart';
 import '../state/biblioteca_exercicios_admin_state.dart';
+import '../state/tipo_exercicio.dart';
 
 /// Biblioteca de exercícios da área Admin. Busca e filtros operam somente
 /// sobre os itens recebidos pela integração.
@@ -41,6 +45,26 @@ class _BibliotecaExerciciosAdminScreenState
     extends State<BibliotecaExerciciosAdminScreen> {
   final _buscaController = TextEditingController();
   final _dificuldadesSelecionadas = <String>{};
+  final _tiposSelecionados = <String>{};
+
+  // Resultado de busca + filtro, calculado só quando algo muda (não a cada
+  // rebuild), e a página atual dele.
+  List<ExercicioBibliotecaAdminItem> _filtrados = const [];
+  int _pagina = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _refiltrar();
+  }
+
+  @override
+  void didUpdateWidget(BibliotecaExerciciosAdminScreen antigo) {
+    super.didUpdateWidget(antigo);
+    if (!identical(antigo.exercicios, widget.exercicios)) {
+      _refiltrar();
+    }
+  }
 
   @override
   void dispose() {
@@ -97,19 +121,32 @@ class _BibliotecaExerciciosAdminScreenState
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            _FiltroDificuldade(
+                            for (final (valor, rotulo) in tiposDeExercicio)
+                              ChipFiltroSelecionavel(
+                                rotulo: rotulo,
+                                selecionado: _tiposSelecionados.contains(valor),
+                                onTap: () => _alternarTipo(valor),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ChipFiltroSelecionavel(
                               rotulo: 'Iniciante',
                               selecionado: _dificuldadesSelecionadas
                                   .contains('iniciante'),
                               onTap: () => _alternarDificuldade('iniciante'),
                             ),
-                            _FiltroDificuldade(
+                            ChipFiltroSelecionavel(
                               rotulo: 'Intermediário',
                               selecionado: _dificuldadesSelecionadas
                                   .contains('intermediario'),
                               onTap: () => _alternarDificuldade('intermediario'),
                             ),
-                            _FiltroDificuldade(
+                            ChipFiltroSelecionavel(
                               rotulo: 'Avançado',
                               selecionado: _dificuldadesSelecionadas
                                   .contains('avancado'),
@@ -135,39 +172,14 @@ class _BibliotecaExerciciosAdminScreenState
   }
 
   Widget _campoBusca() {
-    return TextField(
+    return CampoBuscaLista(
       controller: _buscaController,
-      onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        hintText: 'Buscar exercício',
-        hintStyle: const TextStyle(color: Color(0xFF8A9492), fontSize: 14),
-        prefixIcon: const Icon(Icons.search, color: corInstitucional),
-        suffixIcon: _buscaController.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Limpar busca',
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  _buscaController.clear();
-                  setState(() {});
-                },
-              ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: Color(0xFFBECBC8)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: Color(0xFFBECBC8)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: corInstitucional),
-        ),
-      ),
+      hint: 'Buscar exercício',
+      onChanged: (_) => setState(_refiltrar),
+      onLimpar: () {
+        _buscaController.clear();
+        setState(_refiltrar);
+      },
     );
   }
 
@@ -191,39 +203,65 @@ class _BibliotecaExerciciosAdminScreenState
         );
       case EstadoBibliotecaExerciciosAdmin.vazio:
       case EstadoBibliotecaExerciciosAdmin.dados:
-        final exercicios = _exerciciosFiltrados;
+        final exercicios = _filtrados;
         if (exercicios.isEmpty) {
           final temBusca = _buscaController.text.trim().isNotEmpty ||
-              _dificuldadesSelecionadas.isNotEmpty;
+              _dificuldadesSelecionadas.isNotEmpty ||
+              _tiposSelecionados.isNotEmpty;
           return _ListaVazia(
             mensagem: temBusca
                 ? 'Nenhum exercício encontrado para os filtros selecionados.'
                 : 'Nenhum exercício disponível no momento.',
           );
         }
-        return _ListaExercicios(
-          exercicios: exercicios,
-          onSelecionar: (exercicio) {
-            final callback = widget.onSelecionarExercicio;
-            if (callback != null) {
-              callback(exercicio);
-            } else {
-              _avisar('Detalhes do exercício aguardando integração.');
-            }
-          },
+        final totalPaginas = totalDePaginas(exercicios.length);
+        return Column(
+          children: [
+            _ListaExercicios(
+              exercicios: itensDaPagina(exercicios, _pagina),
+              onSelecionar: (exercicio) {
+                final callback = widget.onSelecionarExercicio;
+                if (callback != null) {
+                  callback(exercicio);
+                } else {
+                  _avisar('Detalhes do exercício aguardando integração.');
+                }
+              },
+            ),
+            if (totalPaginas > 1) ...[
+              const SizedBox(height: 16),
+              PaginacaoNumerada(
+                pagina: _pagina.clamp(1, totalPaginas),
+                totalPaginas: totalPaginas,
+                onMudarPagina: (p) => setState(() => _pagina = p),
+              ),
+            ],
+          ],
         );
     }
   }
 
-  List<ExercicioBibliotecaAdminItem> get _exerciciosFiltrados {
+  /// Recalcula [_filtrados] e volta à página 1. Chamar dentro de `setState`
+  /// (ou no `initState`/`didUpdateWidget`).
+  void _refiltrar() {
+    _pagina = 1;
     final consulta = _buscaController.text.trim().toLowerCase();
-    return widget.exercicios.where((exercicio) {
+    _filtrados = widget.exercicios.where((exercicio) {
       final correspondeBusca =
           consulta.isEmpty || exercicio.nome.toLowerCase().contains(consulta);
       final correspondeDificuldade = _dificuldadesSelecionadas.isEmpty ||
           _dificuldadesSelecionadas.contains(exercicio.dificuldade);
-      return correspondeBusca && correspondeDificuldade;
+      final correspondeTipo =
+          _tiposSelecionados.isEmpty || _tiposSelecionados.contains(exercicio.tipo);
+      return correspondeBusca && correspondeDificuldade && correspondeTipo;
     }).toList();
+  }
+
+  void _alternarTipo(String tipo) {
+    setState(() {
+      if (!_tiposSelecionados.add(tipo)) _tiposSelecionados.remove(tipo);
+      _refiltrar();
+    });
   }
 
   void _alternarDificuldade(String dificuldade) {
@@ -231,6 +269,7 @@ class _BibliotecaExerciciosAdminScreenState
       if (!_dificuldadesSelecionadas.add(dificuldade)) {
         _dificuldadesSelecionadas.remove(dificuldade);
       }
+      _refiltrar();
     });
   }
 
@@ -271,41 +310,6 @@ class _BibliotecaExerciciosAdminScreenState
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(mensagem)));
-  }
-}
-
-class _FiltroDificuldade extends StatelessWidget {
-  const _FiltroDificuldade({
-    required this.rotulo,
-    required this.selecionado,
-    required this.onTap,
-  });
-
-  final String rotulo;
-  final bool selecionado;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selecionado ? corInstitucional : corSuperficieSuave,
-      borderRadius: BorderRadius.circular(5),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Text(
-            rotulo,
-            style: TextStyle(
-              color: selecionado ? Colors.white : const Color(0xFF33413F),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

@@ -4,6 +4,7 @@ import '../../../core/design_system/components/barra_navegacao_admin.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_personalizados_admin_state.dart';
 import '../widgets/abas_treinos_admin.dart';
+import '../widgets/lista_treinos_filtravel.dart';
 
 /// Lista de treinos personalizados na área do Admin: cada um é de um aluno e
 /// de um professor. Os dados e a navegação vêm da composição em
@@ -129,7 +130,13 @@ class TreinosPersonalizadosAdminScreen extends StatelessWidget {
       case EstadoTreinosPersonalizadosAdmin.vazio:
       case EstadoTreinosPersonalizadosAdmin.dados:
         if (treinos.isEmpty) return const _ListaVazia();
-        return _ListaTreinos(treinos: treinos, onSelecionar: onAbrirTreino);
+        return ListaTreinosFiltravel<TreinoPersonalizadoAdminItem>(
+          itens: treinos,
+          nomeDe: (t) => t.nome,
+          tipoDe: (t) => t.tipo,
+          construirLista: (daPagina) =>
+              _ListaTreinos(treinos: daPagina, onSelecionar: onAbrirTreino),
+        );
     }
   }
 }

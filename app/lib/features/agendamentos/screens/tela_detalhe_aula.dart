@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
-
 import '../data/agenda_repository.dart';
+import '../data/agendamento.dart' show antecedenciaCancelamento;
 import '../data/aula.dart';
+import '../widgets/icone_modalidade.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
+import '../../../core/utils/datas.dart';
 
 /// Tela de detalhe da aula: resumo da aula, ocupação das vagas
-/// e botão para confirmar o agendamento.
+/// e botão para agendar.
 ///
-/// Recebe a [Aula] já carregada e o [AgendaRepository] usado para confirmar
-/// o agendamento (o mesmo da tela de agenda).
+/// Recebe a [Aula] já carregada e o [AgendaRepository] usado para agendar
+/// (o mesmo da tela de agenda). Ao agendar, a tela mostra "Já agendada" e,
+/// ao voltar, devolve `true` para a agenda recarregar.
 class TelaDetalheAula extends StatefulWidget {
   final Aula aula;
   final AgendaRepository repository;
@@ -27,33 +32,51 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
   static const Color kBackground = Color(0xFFF3F4F6);
 
   bool _confirmando = false;
+  bool _agendou = false;
 
   Aula get _aula => widget.aula;
 
-  bool get _lotada => _aula.status == StatusAula.lotada;
+  bool get _disponivel =>
+      !_agendou && _aula.status == StatusAula.disponivel;
+
+  /// Texto que explica por que o agendamento não está disponível.
+  String? get _motivoIndisponivel {
+    if (_agendou) return null;
+    return switch (_aula.status) {
+      StatusAula.lotada => 'Não há vagas livres nesta aula.',
+      StatusAula.cancelada => 'Esta aula foi cancelada.',
+      StatusAula.disponivel => null,
+    };
+  }
+
+  void _voltar() => Navigator.of(context).pop(_agendou);
 
   Future<void> _confirmar() async {
     setState(() => _confirmando = true);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     try {
       await widget.repository.agendarAula(_aula.id);
       if (!mounted) return;
-      navigator.pop(true);
+      setState(() {
+        _confirmando = false;
+        _agendou = true;
+      });
       messenger.showSnackBar(
         SnackBar(
           backgroundColor: kGreen,
           content: Text(
-            'Aula de ${_aula.modalidade} às ${_aula.horarioInicio} confirmada!',
+            'Aula de ${_aula.rotuloCategoria} às ${_aula.horarioInicio} confirmada!',
           ),
         ),
       );
-    } catch (_) {
+    } catch (erro) {
       if (!mounted) return;
       setState(() => _confirmando = false);
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível confirmar a aula. Tente novamente.'),
+        SnackBar(
+          content: Text(
+            erro is ApiException ? mensagemDoErro(erro) : mensagemErroGeral,
+          ),
         ),
       );
     }
@@ -61,55 +84,61 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: kBackground,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildCabecalho(context),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildCardResumo(),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Vagas',
-                      style: TextStyle(fontSize: 13, color: Colors.black54),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_aula.vagasOcupadas} ocupadas de ${_aula.vagasTotais}',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.black87,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _voltar();
+      },
+      child: Scaffold(
+        backgroundColor: kBackground,
+        body: SafeArea(
+          child: Column(
+            children: [
+              _buildCabecalho(),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildCardResumo(),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Vagas',
+                        style: TextStyle(fontSize: 13, color: Colors.black54),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildGradeVagas(),
-                    const SizedBox(height: 12),
-                    _buildLegenda(),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '${_aula.vagasOcupadas} ocupadas de ${_aula.vagasTotais}',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildGradeVagas(),
+                      const SizedBox(height: 12),
+                      _buildLegenda(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            _buildRodape(),
-          ],
+              _buildRodape(),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildCabecalho(BuildContext context) {
+  Widget _buildCabecalho() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
       child: Row(
         children: [
           IconButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: _voltar,
             icon: const Icon(Icons.chevron_left, size: 30, color: kGreen),
             tooltip: 'Voltar',
           ),
@@ -155,10 +184,10 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
           const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(Icons.fitness_center, size: 15, color: Colors.black54),
+              Icon(iconeDaModalidade(_aula.categoria), size: 15, color: Colors.black54),
               const SizedBox(width: 6),
               Text(
-                _aula.modalidade,
+                _aula.rotuloCategoria,
                 style: const TextStyle(fontSize: 13.5, color: Colors.black87),
               ),
               const SizedBox(width: 8),
@@ -169,15 +198,22 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  _aula.tipo,
+                  _aula.rotuloTipo,
                   style: const TextStyle(fontSize: 11.5, color: Colors.black54),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
+          if (_aula.professor?.isNotEmpty ?? false) ...[
+            Text(
+              _aula.professor!,
+              style: const TextStyle(fontSize: 14, color: Colors.black87),
+            ),
+            const SizedBox(height: 10),
+          ],
           Text(
-            _aula.professor,
+            Datas.porExtenso(_aula.data) ?? _aula.data,
             style: const TextStyle(fontSize: 14, color: Colors.black87),
           ),
           const SizedBox(height: 8),
@@ -262,7 +298,15 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
   }
 
   Widget _buildRodape() {
-    final horas = _aula.antecedenciaCancelamentoHoras;
+    final horas = antecedenciaCancelamento.inHours;
+    final motivo = _motivoIndisponivel;
+    final rotuloBotao = _agendou
+        ? 'Já agendada'
+        : switch (_aula.status) {
+            StatusAula.lotada => 'Aula lotada',
+            StatusAula.cancelada => 'Aula cancelada',
+            StatusAula.disponivel => 'Agendar',
+          };
     return Container(
       color: kBackground,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -273,7 +317,7 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
             width: double.infinity,
             height: 52,
             child: ElevatedButton(
-              onPressed: (_lotada || _confirmando) ? null : _confirmar,
+              onPressed: (!_disponivel || _confirmando) ? null : _confirmar,
               style: ElevatedButton.styleFrom(
                 backgroundColor: kGreen,
                 foregroundColor: Colors.white,
@@ -293,7 +337,7 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
                       ),
                     )
                   : Text(
-                      _lotada ? 'Aula lotada' : 'Confirmar aula',
+                      rotuloBotao,
                       style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -302,6 +346,14 @@ class _TelaDetalheAulaState extends State<TelaDetalheAula> {
             ),
           ),
           const SizedBox(height: 8),
+          if (motivo != null) ...[
+            Text(
+              motivo,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12.5, color: Colors.black54),
+            ),
+            const SizedBox(height: 4),
+          ],
           Text(
             'Cancelamento permitido até $horas ${horas == 1 ? 'hora' : 'horas'} antes da aula',
             textAlign: TextAlign.center,

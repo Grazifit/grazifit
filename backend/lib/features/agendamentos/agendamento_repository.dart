@@ -101,6 +101,32 @@ const _colunasDeRegra = r'''
              EXTRACT(DAY   FROM clock_timestamp() AT TIME ZONE 'America/Sao_Paulo')::int
                AS regra_dia''';
 
+/// Filtro `periodo` de `GET /agendamentos`, pelo fim da aula.
+enum PeriodoAgendamento { futuro, passado }
+
+/// Agendamento do aluno com dados da aula e nome do professor.
+class AgendamentoDoAluno {
+  final AgendamentoData agendamento;
+  final String dataAula;
+  final String horaInicio;
+  final String horaFim;
+  final String tipo;
+  final String categoria;
+  final String professor;
+  final int vagasMaxima;
+
+  const AgendamentoDoAluno({
+    required this.agendamento,
+    required this.dataAula,
+    required this.horaInicio,
+    required this.horaFim,
+    required this.tipo,
+    required this.categoria,
+    required this.professor,
+    required this.vagasMaxima,
+  });
+}
+
 /// Acesso a tabela `agendamento`. Unica classe que escreve nela (regra de
 /// propriedade). Le `aula` (e trava com FOR UPDATE), sem escrever nela.
 class AgendamentoRepository {
@@ -377,24 +403,88 @@ class AgendamentoRepository {
     return gravadas;
   }
 
-  /// Ordem por id, com desempate estavel para paginacao.
-  Future<List<AgendamentoData>> listarDoAluno({
+  /// Ordem por id, com desempate estavel; com `periodo`, pela data da aula.
+  Future<List<AgendamentoDoAluno>> listarDoAluno({
     required int idAluno,
     required int limit,
     required int offset,
-  }) {
-    return (_db.select(_db.agendamento)
-          ..where((t) => t.idAluno.equals(idAluno))
-          ..orderBy([(t) => OrderingTerm.asc(t.idAgendamento)])
-          ..limit(limit, offset: offset))
+    PeriodoAgendamento? periodo,
+  }) async {
+    final linhas = await _db
+        .customSelect(
+          '$_consultaDoAluno${_condicaoPeriodo(periodo)} ORDER BY '
+              '${_ordemDoAluno(periodo)}'
+              r' LIMIT $2 OFFSET $3',
+          variables: [
+            Variable.withInt(idAluno),
+            Variable.withInt(limit),
+            Variable.withInt(offset),
+          ],
+          readsFrom: {_db.agendamento, _db.aula, _db.professor},
+        )
         .get();
+    return [
+      for (final linha in linhas)
+        AgendamentoDoAluno(
+          agendamento: _db.agendamento.map(linha.data),
+          dataAula: linha.read<String>('aula_data'),
+          horaInicio: linha.read<String>('aula_hora_inicio'),
+          horaFim: linha.read<String>('aula_hora_fim'),
+          tipo: linha.read<String>('aula_tipo'),
+          categoria: linha.read<String>('aula_categoria'),
+          professor: linha.read<String>('professor_nome'),
+          vagasMaxima: linha.read<int>('aula_vagas_maxima'),
+        ),
+    ];
   }
 
-  Future<int> contarDoAluno(int idAluno) async {
-    final total = _db.agendamento.idAgendamento.count();
-    final consulta = _db.selectOnly(_db.agendamento)
-      ..addColumns([total])
-      ..where(_db.agendamento.idAluno.equals(idAluno));
-    return (await consulta.getSingle()).read(total)!;
+  /// Total com o mesmo filtro de [listarDoAluno].
+  Future<int> contarDoAluno(int idAluno, {PeriodoAgendamento? periodo}) async {
+    final linha = await _db
+        .customSelect(
+          r'''
+      SELECT COUNT(*)::int AS total
+        FROM agendamento g
+        JOIN aula au ON au.id_aula = g.id_aula
+       WHERE g.id_aluno = $1''' +
+              _condicaoPeriodo(periodo),
+          variables: [Variable.withInt(idAluno)],
+          readsFrom: {_db.agendamento, _db.aula},
+        )
+        .getSingle();
+    return linha.read<int>('total');
   }
+
+  /// Fim da aula, no fuso de Brasilia, contra o relogio do banco.
+  static String _condicaoPeriodo(PeriodoAgendamento? periodo) => switch (periodo) {
+    null => '',
+    PeriodoAgendamento.futuro =>
+      r" AND ((au.data + au.hora_fim) AT TIME ZONE 'America/Sao_Paulo')"
+          r' > clock_timestamp()',
+    PeriodoAgendamento.passado =>
+      r" AND ((au.data + au.hora_fim) AT TIME ZONE 'America/Sao_Paulo')"
+          r' <= clock_timestamp()',
+  };
+
+  static String _ordemDoAluno(PeriodoAgendamento? periodo) => switch (periodo) {
+    null => 'g.id_agendamento ASC',
+    PeriodoAgendamento.futuro =>
+      'au.data ASC, au.hora_inicio ASC, g.id_agendamento ASC',
+    PeriodoAgendamento.passado =>
+      'au.data DESC, au.hora_inicio DESC, g.id_agendamento DESC',
+  };
+
+  static const _consultaDoAluno = r'''
+      SELECT g.*,
+             to_char(au.data, 'YYYY-MM-DD') AS aula_data,
+             to_char(au.hora_inicio, 'HH24:MI') AS aula_hora_inicio,
+             to_char(au.hora_fim, 'HH24:MI') AS aula_hora_fim,
+             au.tipo AS aula_tipo,
+             au.categoria AS aula_categoria,
+             au.vagas_maxima AS aula_vagas_maxima,
+             p.nome AS professor_nome
+        FROM agendamento g
+        JOIN aula au ON au.id_aula = g.id_aula
+        JOIN professor p ON p.id_professor = au.id_professor
+       WHERE g.id_aluno = $1''';
 }

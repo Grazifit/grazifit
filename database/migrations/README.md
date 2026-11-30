@@ -14,7 +14,10 @@ alteração vira um arquivo aqui, e `schema/grazi_db_init_schema.sql` deixa
 de ser editado.
 
 Migrations atuais: `001` cria sessões; `002` garante unicidade global de
-e-mails; `003` corrige o instante de revogação em transações concorrentes.
+e-mails; `003` corrige o instante de revogação em transações concorrentes;
+`004` cria o tipo de exercício (`musculacao`, `cardio`, `mobilidade`) e deixa a
+prescrição de `treino_exercicio` ter a forma do tipo (duração em minutos ou
+segundos; séries, repetições e carga deixam de ser obrigatórias).
 
 A `002` aborta atomicamente se encontrar e-mails duplicados (ignorando
 maiúsculas e espaços nas extremidades). Resolva os cadastros envolvidos

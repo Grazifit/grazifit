@@ -84,13 +84,16 @@ class AulaService {
     );
   }
 
-  Future<AulaData> buscarPorId(Identidade identidade, int idAula) async {
+  /// Professor so le a propria aula; outra responde 404, igual a inexistente.
+  Future<AulaComProfessor> buscarPorId(Identidade identidade, int idAula) async {
     final aula = await _repository.buscarPorId(idAula);
     if (aula == null) throw const AulaNotFoundException();
+    _exigirDonoSeProfessor(identidade, aula.aula);
     return aula;
   }
 
-  Future<({List<AulaData> itens, int total})> listar(
+  /// Professor so lista as proprias aulas: outro `idProfessor` vira 403.
+  Future<({List<AulaComProfessor> itens, int total})> listar(
     Identidade identidade, {
     required int limit,
     required int offset,
@@ -98,6 +101,12 @@ class AulaService {
     String? categoria,
     int? idProfessor,
   }) async {
+    if (identidade.papel == Papel.professor) {
+      if (idProfessor != null && idProfessor != identidade.id) {
+        throw const AcessoNegado();
+      }
+      idProfessor = identidade.id;
+    }
     if (categoria != null && !categoriasAula.contains(categoria)) {
       throw const AulaValidationException(
         CodigoErro.campoInvalido,
@@ -132,7 +141,7 @@ class AulaService {
   }
 
   /// Agendados da aula (sem os cancelados). Admin em qualquer aula;
-  /// professor so na propria; aluno nunca.
+  /// professor so na propria, outra vira 404; aluno nunca.
   Future<({List<AgendadoDaAula> itens, int total})> listarAgendados(
     Identidade identidade,
     int idAula, {
@@ -144,8 +153,8 @@ class AulaService {
     final aula = await _repository.buscarPorId(idAula);
     if (aula == null) throw const AulaNotFoundException();
     if (identidade.papel == Papel.professor &&
-        aula.idProfessor != identidade.id) {
-      throw const AcessoNegado();
+        aula.aula.idProfessor != identidade.id) {
+      throw const AulaNotFoundException();
     }
 
     final itens = await _repository.listarAgendados(
@@ -176,6 +185,12 @@ class AulaService {
       final atual = await _repository.buscarParaAtualizar(idAula);
       if (atual == null) throw const AulaNotFoundException();
 
+      // Antes do status: aula alheia responde 404 mesmo se estiver cancelada.
+      if (identidade.papel == Papel.professor &&
+          atual.idProfessor != identidade.id) {
+        throw const AulaNotFoundException();
+      }
+
       if (!atual.status) {
         throw const AulaConflictException(CodigoErro.aulaInativa);
       }
@@ -192,11 +207,7 @@ class AulaService {
           horaFim != null && horaFim != _paraDuration(atual.horaFim);
 
       if (identidade.papel == Papel.professor) {
-        _exigirRegrasDoProfessor(
-          identidade,
-          atual,
-          mudaProfessor: mudaProfessor,
-        );
+        _exigirRegrasDoProfessor(atual, mudaProfessor: mudaProfessor);
       }
 
       // Apos a autorizacao, para quem nao pode editar receber sempre 403.
@@ -250,9 +261,9 @@ class AulaService {
     });
   }
 
-  /// Admin em qualquer aula; professor so na propria. Na mesma transacao,
-  /// os agendamentos `agendado` sao cancelados com o mesmo instante. Aula
-  /// ja cancelada devolve o estado atual; aula realizada nao cancela.
+  /// Admin em qualquer aula; professor so na propria, outra vira 404. Na
+  /// mesma transacao, os agendamentos `agendado` sao cancelados com o mesmo
+  /// instante. Aula ja cancelada ou realizada nao cancela (409).
   Future<AulaData> cancelar({
     required Identidade identidade,
     required int idAula,
@@ -265,10 +276,12 @@ class AulaService {
 
       if (identidade.papel == Papel.professor &&
           atual.idProfessor != identidade.id) {
-        throw const AcessoNegado();
+        throw const AulaNotFoundException();
       }
 
-      if (!atual.status) return atual;
+      if (!atual.status) {
+        throw const AulaConflictException(CodigoErro.aulaInativa);
+      }
 
       if (_jaRealizada(atual)) {
         throw const AulaConflictException(CodigoErro.aulaDataPassada);
@@ -314,14 +327,15 @@ class AulaService {
 
   void _exigirAnoDeVigencia(int ano) => exigirAnoDeVigencia(ano, _agora());
 
-  /// Professor: so a propria aula, ainda nao realizada, sem trocar o
-  /// professor.
-  void _exigirRegrasDoProfessor(
-    Identidade identidade,
-    AulaData atual, {
-    required bool mudaProfessor,
-  }) {
-    if (atual.idProfessor != identidade.id) throw const AcessoNegado();
+  /// Professor so acessa a propria aula (outra: 404); admin e aluno passam.
+  void _exigirDonoSeProfessor(Identidade identidade, AulaData aula) {
+    if (identidade.papel != Papel.professor) return;
+    if (aula.idProfessor != identidade.id) throw const AulaNotFoundException();
+  }
+
+  /// Professor: ainda nao realizada e sem trocar o professor. O dono ja foi
+  /// conferido antes, com 404.
+  void _exigirRegrasDoProfessor(AulaData atual, {required bool mudaProfessor}) {
     if (_jaRealizada(atual)) throw const AcessoNegado();
     if (mudaProfessor) throw const AcessoNegado();
   }

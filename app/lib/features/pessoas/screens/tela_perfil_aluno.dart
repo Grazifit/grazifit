@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/data/repositorios.dart';
+import '../../../core/design_system/components/dialogo_confirmacao.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatadores.dart';
 import '../../auth/screens/login_screen.dart';
@@ -33,7 +34,8 @@ class TelaPerfilAluno extends StatefulWidget {
 class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
   static const Color kGreen = Color(0xFF1B5E3C);
   static const Color kHeader = Color(0xFF2A327B); // igual ao fundo da logo
-  static const String kLogoAsset = 'lib/features/pessoas/widgets/logo_perfil.png';
+  static const String kLogoAsset =
+      'lib/features/pessoas/widgets/logo_perfil.png';
   static const Color kBackground = Color(0xFFECEBEE);
   static const Color kHint = Color(0xFF9AA0A6);
 
@@ -61,35 +63,21 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
     // certo; aí recarregamos para mostrar os dados atualizados.
     final salvou = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => EditarPerfilAlunoScreen(
-          perfil: perfil,
-          repository: _repo,
-        ),
+        builder: (_) =>
+            EditarPerfilAlunoScreen(perfil: perfil, repository: _repo),
       ),
     );
     if (salvou == true && mounted) _recarregar();
   }
 
   Future<void> _sair() async {
-    final confirmou = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sair da conta?'),
-        content: const Text('Você precisará entrar novamente para acessar o app.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.vermelho),
-            child: const Text('Sair'),
-          ),
-        ],
-      ),
+    final confirmou = await mostrarDialogoConfirmacao(
+      context,
+      titulo: 'Sair da conta?',
+      acao: 'Sair',
+      destrutivo: true,
     );
-    if (confirmou != true || !mounted) return;
+    if (!confirmou || !mounted) return;
 
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -232,12 +220,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
         children: [
           // Proporção da imagem (427 x 242). O fundo dela é o mesmo azul do
           // cabeçalho, então a logo se mistura sem moldura.
-          Image.asset(
-            kLogoAsset,
-            width: 99,
-            height: 56,
-            fit: BoxFit.contain,
-          ),
+          Image.asset(kLogoAsset, width: 99, height: 56, fit: BoxFit.contain),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -253,7 +236,9 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Aluna desde ${perfil.desde}',
+                  perfil.desde.isEmpty
+                      ? 'Aluno(a)'
+                      : 'Aluno(a) desde ${perfil.desde}',
                   style: TextStyle(
                     color: Colors.white.withOpacity(0.75),
                     fontSize: 12.5,
@@ -286,7 +271,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            valor,
+            valor.isEmpty ? '—' : valor,
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -294,10 +279,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            rotulo,
-            style: const TextStyle(fontSize: 11.5, color: kHint),
-          ),
+          Text(rotulo, style: const TextStyle(fontSize: 11.5, color: kHint)),
         ],
       ),
     );
@@ -323,8 +305,10 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
               AnimatedRotation(
                 turns: _saudeAberta ? 0.5 : 0,
                 duration: const Duration(milliseconds: 200),
-                child: const Icon(Icons.keyboard_arrow_down,
-                    color: Colors.black54),
+                child: const Icon(
+                  Icons.keyboard_arrow_down,
+                  color: Colors.black54,
+                ),
               ),
             ],
           ),
@@ -355,7 +339,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
     );
   }
 
-  /// Informado pelo aluno no primeiro acesso; se vazio, mostra "Não informado".
+  /// Informado pelo aluno no primeiro acesso; se vazio, mostra "—".
   Widget _buildLinhaSaude(String rotulo, String? valor) {
     final texto = valor?.trim() ?? '';
     final informado = texto.isNotEmpty;
@@ -365,7 +349,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
         Text(rotulo, style: const TextStyle(fontSize: 11.5, color: kHint)),
         const SizedBox(height: 2),
         Text(
-          informado ? texto : 'Não informado',
+          informado ? texto : '—',
           style: TextStyle(
             fontSize: 13.5,
             height: 1.4,

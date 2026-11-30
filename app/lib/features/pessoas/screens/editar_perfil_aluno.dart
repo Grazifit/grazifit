@@ -4,6 +4,7 @@ import 'package:shared/erros/codigo_erro.dart';
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
+import '../../../core/utils/formatadores.dart';
 import '../data/perfil_aluno.dart';
 import '../data/perfil_repository.dart';
 import '../widgets/endereco_opcional.dart';
@@ -198,7 +199,10 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
             valor: widget.perfil.nome,
           ),
           const SizedBox(height: 16),
-          _buildSomenteLeitura(label: 'CPF', valor: widget.perfil.cpf),
+          _buildSomenteLeitura(
+            label: 'CPF',
+            valor: Formatadores.cpf(widget.perfil.cpf),
+          ),
           const SizedBox(height: 16),
           _buildSomenteLeitura(label: 'E-mail', valor: widget.perfil.email),
           const SizedBox(height: 16),
@@ -377,6 +381,7 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
           onChanged: (_) => setState(() {}),
           style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(
+            hintText: '—',
             filled: true,
             fillColor: kFieldFill,
             contentPadding:

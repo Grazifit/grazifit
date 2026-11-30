@@ -29,24 +29,34 @@ Map<String, dynamic> treinoToPublicJson({
   };
 }
 
-/// Uma linha de `treino_exercicio`, na ordem de execucao. `nome` e
-/// `dificuldade` vem do `exercicio` e so aparecem na leitura.
+/// Uma linha de `treino_exercicio`, na ordem de execucao. `nome`,
+/// `dificuldade` e `tipo` vem do `exercicio` e so aparecem na leitura.
+///
+/// A prescricao tem a forma do `tipo`: musculacao (`series`, `repeticoes`,
+/// `carga`), cardio (`duracao_minutos`) ou mobilidade (`series`,
+/// `duracao_segundos`). O que nao e do tipo vai `null`.
 Map<String, dynamic> treinoExercicioToPublicJson({
   required int idExercicio,
   required String nome,
   required String dificuldade,
+  required String tipo,
   required int ordem,
-  required int series,
-  required int repeticoes,
-  required String carga,
+  int? series,
+  int? repeticoes,
+  String? carga,
+  int? duracaoMinutos,
+  int? duracaoSegundos,
 }) {
   return {
     'id_exercicio': idExercicio,
     'nome': nome,
     'dificuldade': dificuldade,
+    'tipo': tipo,
     'ordem': ordem,
     'series': series,
     'repeticoes': repeticoes,
     'carga': carga,
+    'duracao_minutos': duracaoMinutos,
+    'duracao_segundos': duracaoSegundos,
   };
 }

@@ -13,6 +13,7 @@ import '../../shared/erros/tradutor_erro_banco.dart';
 import '../../shared/http/respostas.dart';
 import '../../shared/limite/limitador_janela.dart';
 import '../../shared/middleware/identidade_middleware.dart';
+import 'agendamento_repository.dart' show AgendamentoDoAluno, PeriodoAgendamento;
 import 'agendamento_service.dart';
 
 /// Valida a forma da requisicao e monta a resposta; regras ficam no service.
@@ -94,16 +95,28 @@ class AgendamentoController {
       return campoInvalido('offset', 'Deve ser um inteiro >= 0.');
     }
 
+    final periodoBruto = parametros['periodo'];
+    final PeriodoAgendamento? periodo;
+    if (periodoBruto == null) {
+      periodo = null;
+    } else {
+      periodo = _periodo(periodoBruto);
+      if (periodo == null) {
+        return campoInvalido('periodo', 'Deve ser futuro ou passado.');
+      }
+    }
+
     return _executar(() async {
       final pagina = await _service.listarDoAluno(
         identidade,
         limit: limit,
         offset: offset,
+        periodo: periodo,
       );
       return jsonResposta(
         200,
         paginaToJson(
-          itens: pagina.itens.map(_agendamentoJson).toList(),
+          itens: pagina.itens.map(_agendamentoDoAlunoJson).toList(),
           limit: limit,
           offset: offset,
           total: pagina.total,
@@ -148,6 +161,12 @@ class AgendamentoController {
 
   int? _parametroInteiro(String? bruto, {required int padrao}) =>
       bruto == null ? padrao : int.tryParse(bruto);
+
+  PeriodoAgendamento? _periodo(String bruto) => switch (bruto) {
+    'futuro' => PeriodoAgendamento.futuro,
+    'passado' => PeriodoAgendamento.passado,
+    _ => null,
+  };
 
   Future<Response> _executar(Future<Response> Function() acao) async {
     try {
@@ -223,4 +242,22 @@ class AgendamentoController {
     dataPresenca: a.dataPresenca?.toDateTime(),
     dataCancelamento: a.dataCancelamento?.toDateTime(),
   );
+
+  Map<String, dynamic> _agendamentoDoAlunoJson(AgendamentoDoAluno d) =>
+      agendamentoToJson(
+        idAgendamento: d.agendamento.idAgendamento,
+        idAluno: d.agendamento.idAluno,
+        idAula: d.agendamento.idAula,
+        dataAgendamento: d.agendamento.dataAgendamento.toDateTime(),
+        status: d.agendamento.status,
+        dataPresenca: d.agendamento.dataPresenca?.toDateTime(),
+        dataCancelamento: d.agendamento.dataCancelamento?.toDateTime(),
+        dataAula: d.dataAula,
+        horaInicio: d.horaInicio,
+        horaFim: d.horaFim,
+        tipo: d.tipo,
+        categoria: d.categoria,
+        professor: d.professor,
+        vagasMaxima: d.vagasMaxima,
+      );
 }

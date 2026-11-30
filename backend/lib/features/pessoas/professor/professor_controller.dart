@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/dtos/pagina_serializer.dart';
@@ -10,7 +11,7 @@ import 'package:shared/validacoes/telefone.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 
-import '../../../database/database.dart' show ProfessorData;
+import '../../../database/database.dart' show EnderecoData, ProfessorData;
 import '../../../shared/autorizacao/identidade.dart';
 import '../../../shared/erros/professor_exception.dart';
 import '../../../shared/erros/status_http.dart';
@@ -36,6 +37,7 @@ class ProfessorController {
     router.get('/professor', _listar);
     router.get('/professor/<id>', _buscarPorId);
     router.patch('/professor/<id>', _atualizar);
+    router.patch('/professor/<id>/senha', _redefinirSenha);
     router.delete('/professor/<id>', _deletar);
     return router;
   }
@@ -164,15 +166,18 @@ class ProfessorController {
     }
   }
 
+  /// Cadastro completo, com CPF e endereco. So admin, checado aqui e no service.
   Future<Response> _buscarPorId(Request request, String id) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final idProfessor = int.tryParse(id);
     if (idProfessor == null) return _erroDeForma('Id inválido.');
 
     try {
-      final professor = await _service.buscarPorId(identidade, idProfessor);
-      return _json(200, _paraJson(professor));
+      final cadastro = await _service.buscarCadastro(identidade, idProfessor);
+      return _json(200, _cadastroJson(cadastro.professor, cadastro.endereco));
     } on ProfessorException catch (e) {
       return _tratarProfessor(e);
     } on AcessoNegado {
@@ -195,6 +200,13 @@ class ProfessorController {
     final payload = await _lerCorpo(request);
     if (payload == null) return _erroDeForma('JSON inválido.');
 
+    if (payload.containsKey('senha')) {
+      return _campoInvalido(
+        'senha',
+        'Use PATCH /professor/<id>/senha para trocar a senha.',
+      );
+    }
+
     final erroDeForma = _validarFormaAtualizacao(payload);
     if (erroDeForma != null) return _erroDeForma(erroDeForma);
 
@@ -210,7 +222,6 @@ class ProfessorController {
         nome: _texto(payload['nome']),
         email: _texto(payload['email']),
         telefone: _texto(payload['telefone']),
-        senha: _texto(payload['senha']),
         status: payload['status'] as bool?,
         endereco: endereco,
       );
@@ -226,9 +237,57 @@ class ProfessorController {
     }
   }
 
+  /// Corpo `{ "senha": "..." }`. Responde 204 sem corpo; a senha nao volta
+  /// nem vai para o log.
+  Future<Response> _redefinirSenha(Request request, String id) async {
+    final identidade = identidadeDaRequisicao(request);
+    if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
+    final idProfessor = int.tryParse(id);
+    if (idProfessor == null) {
+      return _campoInvalido('id', 'Deve ser um numero inteiro.');
+    }
+
+    final payload = await _lerCorpo(request);
+    if (payload == null) return _envelope(400, CodigoErro.jsonInvalido);
+
+    final naoAceita = payload.keys
+        .where((chave) => chave != 'senha')
+        .firstOrNull;
+    if (naoAceita != null) {
+      return _campoInvalido(naoAceita, 'Envie apenas senha.');
+    }
+
+    if (!payload.containsKey('senha')) {
+      return _envelope(400, CodigoErro.campoObrigatorio, campo: 'senha');
+    }
+    final senha = _texto(payload['senha']);
+    if (senha == null) {
+      return _campoInvalido('senha', 'Deve ser um texto não vazio.');
+    }
+    final motivo = RegraSenha.validar(senha);
+    if (motivo != null) return _campoInvalido('senha', motivo.mensagem);
+
+    try {
+      await _service.redefinirSenha(identidade, idProfessor, senha: senha);
+      return Response(204);
+    } on ProfessorException catch (e) {
+      return _tratarProfessor(e);
+    } on AcessoNegado {
+      return _envelope(403, CodigoErro.acessoNegado);
+    } on pg.ServerException catch (e, st) {
+      return _tratarBanco(e, st);
+    } catch (e, st) {
+      return _erroInterno(e, st);
+    }
+  }
+
   Future<Response> _deletar(Request request, String id) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
+    final negado = _negarSeNaoAdmin(identidade);
+    if (negado != null) return negado;
     final idProfessor = int.tryParse(id);
     if (idProfessor == null) return _erroDeForma('Id inválido.');
 
@@ -288,12 +347,6 @@ class ProfessorController {
     if (p.containsKey('email') && _texto(p['email']) == null) {
       return 'Campo "email" deve ser um texto não vazio.';
     }
-    if (p.containsKey('senha')) {
-      final senha = _texto(p['senha']);
-      if (senha == null) return 'Campo "senha" deve ser um texto não vazio.';
-      final motivo = RegraSenha.validar(senha);
-      if (motivo != null) return motivo.mensagem;
-    }
     if (p.containsKey('status') && p['status'] is! bool) {
       return 'Campo "status" deve ser verdadeiro ou falso.';
     }
@@ -315,6 +368,37 @@ class ProfessorController {
     email: p.email,
     telefone: p.telefone,
     status: p.status,
+    dataCadastro: _dataIso(p.dataCadastro),
+  );
+
+  Map<String, dynamic> _cadastroJson(ProfessorData p, EnderecoData? endereco) =>
+      professorCadastroToJson(
+        idProfessor: p.idProfessor,
+        nome: p.nome,
+        email: p.email,
+        telefone: p.telefone,
+        status: p.status,
+        cpf: p.cpf,
+        dataCadastro: _dataIso(p.dataCadastro),
+        endereco: endereco == null ? null : _enderecoDto(endereco),
+      );
+
+  /// `AAAA-MM-DD`, o formato do corpo de criacao.
+  static String _dataIso(PgDate data) =>
+      '${data.year.toString().padLeft(4, '0')}-'
+      '${data.month.toString().padLeft(2, '0')}-'
+      '${data.day.toString().padLeft(2, '0')}';
+
+  /// Colunas de `endereco` na forma do `EnderecoDto` do cadastro.
+  static EnderecoDto _enderecoDto(EnderecoData endereco) => EnderecoDto(
+    rua: endereco.rua,
+    numero: endereco.numero,
+    complemento: endereco.complemento,
+    bairro: endereco.bairro,
+    cidade: endereco.cidade,
+    uf: endereco.uf,
+    cep: endereco.cep,
+    pais: endereco.pais,
   );
 
   // ------------------------------------------------------------------ erros
@@ -334,9 +418,7 @@ class ProfessorController {
 
   Response _erroInterno(Object erro, StackTrace st) {
     // ignore: avoid_print
-    print('Erro em professor: $erro');
-    // ignore: avoid_print
-    print(st);
+    print(resumoDaFalhaProfessorParaLog(erro));
     return _json(500, {'erro': 'Erro interno.'});
   }
 
@@ -396,4 +478,16 @@ class ProfessorController {
     CodigoErro.emailEmUso || CodigoErro.emailInvalido => 'email',
     _ => null,
   };
+}
+
+/// Tipo do erro e, se houver, sqlstate e constraint: sem mensagem nem parâmetros.
+String resumoDaFalhaProfessorParaLog(Object erro) {
+  final partes = <String>['Erro em /professor', 'tipo=${erro.runtimeType}'];
+  if (erro is pg.ServerException) {
+    if (erro.code != null) partes.add('sqlstate=${erro.code}');
+    if (erro.constraintName != null) {
+      partes.add('constraint=${erro.constraintName}');
+    }
+  }
+  return partes.join(' ');
 }

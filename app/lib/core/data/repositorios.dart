@@ -51,7 +51,7 @@ class Repositorios {
     perfil = PerfilRepositoryHttp(api, idUsuario, aoSair);
     vinculos = VinculosRepositoryHttp(api);
     treinosProfessor = TreinosProfessorRepositoryHttp(api);
-    aulasProfessor = AulasProfessorRepositoryHttp(api);
+    aulasProfessor = AulasProfessorRepositoryHttp(api, idUsuario);
     professores = ProfessorRepository(api);
     admin = AdminRepositoryHttp(api);
   }

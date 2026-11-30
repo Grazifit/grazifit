@@ -153,9 +153,11 @@ void main() {
     expect(criada.idCronograma, isNull);
     expect(criada.idAdminCriador, idAdmin);
 
-    final lida = await repository.buscarPorId(criada.idAula);
-    expect(lida, isNotNull);
-    expect(lida!.data, dia1);
+    final lidaComProfessor = await repository.buscarPorId(criada.idAula);
+    expect(lidaComProfessor, isNotNull);
+    expect(lidaComProfessor!.professor, 'Professor Aula');
+    final lida = lidaComProfessor.aula;
+    expect(lida.data, dia1);
     expect(lida.horaInicio, pg.Time(7, 5));
     expect(lida.horaFim, pg.Time(18, 30));
     expect(lida.tipo, 'individual');
@@ -194,7 +196,8 @@ void main() {
         offset: 0,
         idProfessor: idProfessor,
       );
-      expect(todas.map((a) => a.idAula), [
+      expect(todas.map((a) => a.professor).toSet(), {'Professor Aula'});
+      expect(todas.map((a) => a.aula.idAula), [
         manha.idAula,
         tarde.idAula,
         outroDia.idAula,
@@ -207,7 +210,7 @@ void main() {
         data: dia1,
         idProfessor: idProfessor,
       );
-      expect(doDia1.single.idAula, tarde.idAula);
+      expect(doDia1.single.aula.idAula, tarde.idAula);
       expect(await repository.contar(data: dia1, idProfessor: idProfessor), 2);
 
       expect(

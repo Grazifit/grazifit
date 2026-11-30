@@ -295,7 +295,7 @@ void main() {
       await service.reservar(identidade: outroAluno, idAula: 1);
       final pagina = await service.listarDoAluno(aluno, limit: 20, offset: 0);
       expect(pagina.total, 1);
-      expect(pagina.itens.map((a) => a.idAluno), everyElement(5));
+      expect(pagina.itens.map((a) => a.agendamento.idAluno), everyElement(5));
     });
 
     test('professor e admin nao listam: AcessoNegado', () async {

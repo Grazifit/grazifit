@@ -47,6 +47,17 @@ class TreinoController {
     'series',
     'repeticoes',
     'carga',
+    'duracao_minutos',
+    'duracao_segundos',
+  ];
+
+  /// Campos inteiros da prescricao. Quais sao obrigatorios depende do tipo do
+  /// exercicio: isso e conferido no service.
+  static const List<String> _inteirosExercicio = [
+    'series',
+    'repeticoes',
+    'duracao_minutos',
+    'duracao_segundos',
   ];
 
   /// `/treinos/livres` vem antes de `/treinos/<id>`: o roteador casa na ordem
@@ -292,8 +303,9 @@ class TreinoController {
     return null;
   }
 
-  /// `exercicios`: lista de objetos `{id_exercicio, series, repeticoes,
-  /// carga}`. O primeiro item culpado vira `exercicios[i].campo`.
+  /// `exercicios`: lista de objetos `{id_exercicio, ...prescricao}`. So
+  /// `id_exercicio` e sempre obrigatorio; a prescricao tem a forma do tipo do
+  /// exercicio (service). O primeiro item culpado vira `exercicios[i].campo`.
   ({List<EntradaExercicio>? itens, Response? erro}) _lerExercicios(
     Object? bruto,
   ) {
@@ -324,19 +336,19 @@ class TreinoController {
           ),
         );
       }
-      for (final campo in _camposExercicio) {
-        if (item[campo] == null) {
-          return (
-            itens: null,
-            erro: _envelope(
-              CodigoErro.campoObrigatorio,
-              campo: 'exercicios[$i].$campo',
-            ),
-          );
-        }
+      if (item['id_exercicio'] == null) {
+        return (
+          itens: null,
+          erro: _envelope(
+            CodigoErro.campoObrigatorio,
+            campo: 'exercicios[$i].id_exercicio',
+          ),
+        );
       }
-      for (final campo in ['id_exercicio', 'series', 'repeticoes']) {
+      // Campo ausente e `null` valem o mesmo: nao informado.
+      for (final campo in ['id_exercicio', ..._inteirosExercicio]) {
         final valor = item[campo];
+        if (valor == null) continue;
         if (valor is! int || valor < 1 || valor > _int4Max) {
           return (
             itens: null,
@@ -348,9 +360,10 @@ class TreinoController {
         }
       }
       final carga = item['carga'];
-      if (carga is! String ||
-          carga.trim().isEmpty ||
-          carga.trim().length > _cargaMax) {
+      if (carga != null &&
+          (carga is! String ||
+              carga.trim().isEmpty ||
+              carga.trim().length > _cargaMax)) {
         return (
           itens: null,
           erro: campoInvalido(
@@ -362,9 +375,11 @@ class TreinoController {
       itens.add(
         EntradaExercicio(
           idExercicio: item['id_exercicio'] as int,
-          series: item['series'] as int,
-          repeticoes: item['repeticoes'] as int,
-          carga: carga.trim(),
+          series: item['series'] as int?,
+          repeticoes: item['repeticoes'] as int?,
+          carga: carga == null ? null : (carga as String).trim(),
+          duracaoMinutos: item['duracao_minutos'] as int?,
+          duracaoSegundos: item['duracao_segundos'] as int?,
         ),
       );
     }
@@ -452,10 +467,13 @@ class TreinoController {
           idExercicio: e.idExercicio,
           nome: e.nome,
           dificuldade: e.dificuldade,
+          tipo: e.tipo,
           ordem: e.ordem,
           series: e.series,
           repeticoes: e.repeticoes,
           carga: e.carga,
+          duracaoMinutos: e.duracaoMinutos,
+          duracaoSegundos: e.duracaoSegundos,
         ),
     ],
   );

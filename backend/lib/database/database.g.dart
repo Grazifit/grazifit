@@ -1386,6 +1386,18 @@ class $ProfessorTable extends Professor
     ),
     defaultValue: const Constant(true),
   );
+  static const VerificationMeta _dataCadastroMeta = const VerificationMeta(
+    'dataCadastro',
+  );
+  @override
+  late final GeneratedColumn<PgDate> dataCadastro = GeneratedColumn<PgDate>(
+    'data_cadastro',
+    aliasedName,
+    false,
+    type: PgTypes.date,
+    requiredDuringInsert: false,
+    defaultValue: const CustomExpression<PgDate>('CURRENT_DATE'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     idProfessor,
@@ -1397,6 +1409,7 @@ class $ProfessorTable extends Professor
     telefone,
     email,
     status,
+    dataCadastro,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1480,6 +1493,15 @@ class $ProfessorTable extends Professor
         status.isAcceptableOrUnknown(data['status']!, _statusMeta),
       );
     }
+    if (data.containsKey('data_cadastro')) {
+      context.handle(
+        _dataCadastroMeta,
+        dataCadastro.isAcceptableOrUnknown(
+          data['data_cadastro']!,
+          _dataCadastroMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1525,6 +1547,10 @@ class $ProfessorTable extends Professor
         DriftSqlType.bool,
         data['${effectivePrefix}status'],
       )!,
+      dataCadastro: attachedDatabase.typeMapping.read(
+        PgTypes.date,
+        data['${effectivePrefix}data_cadastro'],
+      )!,
     );
   }
 
@@ -1544,6 +1570,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
   final String telefone;
   final String email;
   final bool status;
+  final PgDate dataCadastro;
   const ProfessorData({
     required this.idProfessor,
     this.idAdminCriador,
@@ -1554,6 +1581,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     required this.telefone,
     required this.email,
     required this.status,
+    required this.dataCadastro,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1571,6 +1599,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     map['telefone'] = Variable<String>(telefone);
     map['email'] = Variable<String>(email);
     map['status'] = Variable<bool>(status);
+    map['data_cadastro'] = Variable<PgDate>(dataCadastro, PgTypes.date);
     return map;
   }
 
@@ -1589,6 +1618,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
       telefone: Value(telefone),
       email: Value(email),
       status: Value(status),
+      dataCadastro: Value(dataCadastro),
     );
   }
 
@@ -1607,6 +1637,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
       telefone: serializer.fromJson<String>(json['telefone']),
       email: serializer.fromJson<String>(json['email']),
       status: serializer.fromJson<bool>(json['status']),
+      dataCadastro: serializer.fromJson<PgDate>(json['dataCadastro']),
     );
   }
   @override
@@ -1622,6 +1653,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
       'telefone': serializer.toJson<String>(telefone),
       'email': serializer.toJson<String>(email),
       'status': serializer.toJson<bool>(status),
+      'dataCadastro': serializer.toJson<PgDate>(dataCadastro),
     };
   }
 
@@ -1635,6 +1667,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     String? telefone,
     String? email,
     bool? status,
+    PgDate? dataCadastro,
   }) => ProfessorData(
     idProfessor: idProfessor ?? this.idProfessor,
     idAdminCriador: idAdminCriador.present
@@ -1647,6 +1680,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     telefone: telefone ?? this.telefone,
     email: email ?? this.email,
     status: status ?? this.status,
+    dataCadastro: dataCadastro ?? this.dataCadastro,
   );
   ProfessorData copyWithCompanion(ProfessorCompanion data) {
     return ProfessorData(
@@ -1665,6 +1699,9 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
       telefone: data.telefone.present ? data.telefone.value : this.telefone,
       email: data.email.present ? data.email.value : this.email,
       status: data.status.present ? data.status.value : this.status,
+      dataCadastro: data.dataCadastro.present
+          ? data.dataCadastro.value
+          : this.dataCadastro,
     );
   }
 
@@ -1679,7 +1716,8 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
           ..write('nome: $nome, ')
           ..write('telefone: $telefone, ')
           ..write('email: $email, ')
-          ..write('status: $status')
+          ..write('status: $status, ')
+          ..write('dataCadastro: $dataCadastro')
           ..write(')'))
         .toString();
   }
@@ -1695,6 +1733,7 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
     telefone,
     email,
     status,
+    dataCadastro,
   );
   @override
   bool operator ==(Object other) =>
@@ -1708,7 +1747,8 @@ class ProfessorData extends DataClass implements Insertable<ProfessorData> {
           other.nome == this.nome &&
           other.telefone == this.telefone &&
           other.email == this.email &&
-          other.status == this.status);
+          other.status == this.status &&
+          other.dataCadastro == this.dataCadastro);
 }
 
 class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
@@ -1721,6 +1761,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
   final Value<String> telefone;
   final Value<String> email;
   final Value<bool> status;
+  final Value<PgDate> dataCadastro;
   const ProfessorCompanion({
     this.idProfessor = const Value.absent(),
     this.idAdminCriador = const Value.absent(),
@@ -1731,6 +1772,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     this.telefone = const Value.absent(),
     this.email = const Value.absent(),
     this.status = const Value.absent(),
+    this.dataCadastro = const Value.absent(),
   });
   ProfessorCompanion.insert({
     this.idProfessor = const Value.absent(),
@@ -1742,6 +1784,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     required String telefone,
     required String email,
     this.status = const Value.absent(),
+    this.dataCadastro = const Value.absent(),
   }) : cpf = Value(cpf),
        senhaHash = Value(senhaHash),
        nome = Value(nome),
@@ -1757,6 +1800,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     Expression<String>? telefone,
     Expression<String>? email,
     Expression<bool>? status,
+    Expression<PgDate>? dataCadastro,
   }) {
     return RawValuesInsertable({
       if (idProfessor != null) 'id_professor': idProfessor,
@@ -1768,6 +1812,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
       if (telefone != null) 'telefone': telefone,
       if (email != null) 'email': email,
       if (status != null) 'status': status,
+      if (dataCadastro != null) 'data_cadastro': dataCadastro,
     });
   }
 
@@ -1781,6 +1826,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     Value<String>? telefone,
     Value<String>? email,
     Value<bool>? status,
+    Value<PgDate>? dataCadastro,
   }) {
     return ProfessorCompanion(
       idProfessor: idProfessor ?? this.idProfessor,
@@ -1792,6 +1838,7 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
       telefone: telefone ?? this.telefone,
       email: email ?? this.email,
       status: status ?? this.status,
+      dataCadastro: dataCadastro ?? this.dataCadastro,
     );
   }
 
@@ -1825,6 +1872,9 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
     if (status.present) {
       map['status'] = Variable<bool>(status.value);
     }
+    if (dataCadastro.present) {
+      map['data_cadastro'] = Variable<PgDate>(dataCadastro.value, PgTypes.date);
+    }
     return map;
   }
 
@@ -1839,7 +1889,8 @@ class ProfessorCompanion extends UpdateCompanion<ProfessorData> {
           ..write('nome: $nome, ')
           ..write('telefone: $telefone, ')
           ..write('email: $email, ')
-          ..write('status: $status')
+          ..write('status: $status, ')
+          ..write('dataCadastro: $dataCadastro')
           ..write(')'))
         .toString();
   }
@@ -3845,6 +3896,17 @@ class $ExercicioTable extends Exercicio
     requiredDuringInsert: false,
     defaultValue: const Constant('iniciante'),
   );
+  static const VerificationMeta _tipoMeta = const VerificationMeta('tipo');
+  @override
+  late final GeneratedColumn<String> tipo = GeneratedColumn<String>(
+    'tipo',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 15),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('musculacao'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     idExercicio,
@@ -3853,6 +3915,7 @@ class $ExercicioTable extends Exercicio
     instrucoes,
     descricao,
     dificuldade,
+    tipo,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3917,6 +3980,12 @@ class $ExercicioTable extends Exercicio
         ),
       );
     }
+    if (data.containsKey('tipo')) {
+      context.handle(
+        _tipoMeta,
+        tipo.isAcceptableOrUnknown(data['tipo']!, _tipoMeta),
+      );
+    }
     return context;
   }
 
@@ -3950,6 +4019,10 @@ class $ExercicioTable extends Exercicio
         DriftSqlType.string,
         data['${effectivePrefix}dificuldade'],
       )!,
+      tipo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tipo'],
+      )!,
     );
   }
 
@@ -3966,6 +4039,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
   final String instrucoes;
   final String? descricao;
   final String dificuldade;
+  final String tipo;
   const ExercicioData({
     required this.idExercicio,
     required this.idAdminCriador,
@@ -3973,6 +4047,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     required this.instrucoes,
     this.descricao,
     required this.dificuldade,
+    required this.tipo,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3985,6 +4060,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       map['descricao'] = Variable<String>(descricao);
     }
     map['dificuldade'] = Variable<String>(dificuldade);
+    map['tipo'] = Variable<String>(tipo);
     return map;
   }
 
@@ -3998,6 +4074,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
           ? const Value.absent()
           : Value(descricao),
       dificuldade: Value(dificuldade),
+      tipo: Value(tipo),
     );
   }
 
@@ -4013,6 +4090,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       instrucoes: serializer.fromJson<String>(json['instrucoes']),
       descricao: serializer.fromJson<String?>(json['descricao']),
       dificuldade: serializer.fromJson<String>(json['dificuldade']),
+      tipo: serializer.fromJson<String>(json['tipo']),
     );
   }
   @override
@@ -4025,6 +4103,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       'instrucoes': serializer.toJson<String>(instrucoes),
       'descricao': serializer.toJson<String?>(descricao),
       'dificuldade': serializer.toJson<String>(dificuldade),
+      'tipo': serializer.toJson<String>(tipo),
     };
   }
 
@@ -4035,6 +4114,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     String? instrucoes,
     Value<String?> descricao = const Value.absent(),
     String? dificuldade,
+    String? tipo,
   }) => ExercicioData(
     idExercicio: idExercicio ?? this.idExercicio,
     idAdminCriador: idAdminCriador ?? this.idAdminCriador,
@@ -4042,6 +4122,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     instrucoes: instrucoes ?? this.instrucoes,
     descricao: descricao.present ? descricao.value : this.descricao,
     dificuldade: dificuldade ?? this.dificuldade,
+    tipo: tipo ?? this.tipo,
   );
   ExercicioData copyWithCompanion(ExercicioCompanion data) {
     return ExercicioData(
@@ -4059,6 +4140,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       dificuldade: data.dificuldade.present
           ? data.dificuldade.value
           : this.dificuldade,
+      tipo: data.tipo.present ? data.tipo.value : this.tipo,
     );
   }
 
@@ -4070,7 +4152,8 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
           ..write('nome: $nome, ')
           ..write('instrucoes: $instrucoes, ')
           ..write('descricao: $descricao, ')
-          ..write('dificuldade: $dificuldade')
+          ..write('dificuldade: $dificuldade, ')
+          ..write('tipo: $tipo')
           ..write(')'))
         .toString();
   }
@@ -4083,6 +4166,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     instrucoes,
     descricao,
     dificuldade,
+    tipo,
   );
   @override
   bool operator ==(Object other) =>
@@ -4093,7 +4177,8 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
           other.nome == this.nome &&
           other.instrucoes == this.instrucoes &&
           other.descricao == this.descricao &&
-          other.dificuldade == this.dificuldade);
+          other.dificuldade == this.dificuldade &&
+          other.tipo == this.tipo);
 }
 
 class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
@@ -4103,6 +4188,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
   final Value<String> instrucoes;
   final Value<String?> descricao;
   final Value<String> dificuldade;
+  final Value<String> tipo;
   const ExercicioCompanion({
     this.idExercicio = const Value.absent(),
     this.idAdminCriador = const Value.absent(),
@@ -4110,6 +4196,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     this.instrucoes = const Value.absent(),
     this.descricao = const Value.absent(),
     this.dificuldade = const Value.absent(),
+    this.tipo = const Value.absent(),
   });
   ExercicioCompanion.insert({
     this.idExercicio = const Value.absent(),
@@ -4118,6 +4205,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     required String instrucoes,
     this.descricao = const Value.absent(),
     this.dificuldade = const Value.absent(),
+    this.tipo = const Value.absent(),
   }) : idAdminCriador = Value(idAdminCriador),
        nome = Value(nome),
        instrucoes = Value(instrucoes);
@@ -4128,6 +4216,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     Expression<String>? instrucoes,
     Expression<String>? descricao,
     Expression<String>? dificuldade,
+    Expression<String>? tipo,
   }) {
     return RawValuesInsertable({
       if (idExercicio != null) 'id_exercicio': idExercicio,
@@ -4136,6 +4225,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
       if (instrucoes != null) 'instrucoes': instrucoes,
       if (descricao != null) 'descricao': descricao,
       if (dificuldade != null) 'dificuldade': dificuldade,
+      if (tipo != null) 'tipo': tipo,
     });
   }
 
@@ -4146,6 +4236,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     Value<String>? instrucoes,
     Value<String?>? descricao,
     Value<String>? dificuldade,
+    Value<String>? tipo,
   }) {
     return ExercicioCompanion(
       idExercicio: idExercicio ?? this.idExercicio,
@@ -4154,6 +4245,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
       instrucoes: instrucoes ?? this.instrucoes,
       descricao: descricao ?? this.descricao,
       dificuldade: dificuldade ?? this.dificuldade,
+      tipo: tipo ?? this.tipo,
     );
   }
 
@@ -4178,6 +4270,9 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     if (dificuldade.present) {
       map['dificuldade'] = Variable<String>(dificuldade.value);
     }
+    if (tipo.present) {
+      map['tipo'] = Variable<String>(tipo.value);
+    }
     return map;
   }
 
@@ -4189,7 +4284,8 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
           ..write('nome: $nome, ')
           ..write('instrucoes: $instrucoes, ')
           ..write('descricao: $descricao, ')
-          ..write('dificuldade: $dificuldade')
+          ..write('dificuldade: $dificuldade, ')
+          ..write('tipo: $tipo')
           ..write(')'))
         .toString();
   }
@@ -4824,6 +4920,7 @@ typedef $$ProfessorTableCreateCompanionBuilder = ProfessorCompanion Function({
   required String telefone,
   required String email,
   Value<bool> status,
+  Value<PgDate> dataCadastro,
 });
 typedef $$ProfessorTableUpdateCompanionBuilder = ProfessorCompanion Function({
   Value<int> idProfessor,
@@ -4835,6 +4932,7 @@ typedef $$ProfessorTableUpdateCompanionBuilder = ProfessorCompanion Function({
   Value<String> telefone,
   Value<String> email,
   Value<bool> status,
+  Value<PgDate> dataCadastro,
 });
 
 class $$ProfessorTableFilterComposer
@@ -4888,6 +4986,11 @@ class $$ProfessorTableFilterComposer
 
   ColumnFilters<bool> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<PgDate> get dataCadastro => $composableBuilder(
+    column: $table.dataCadastro,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4945,6 +5048,11 @@ class $$ProfessorTableOrderingComposer
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<PgDate> get dataCadastro => $composableBuilder(
+    column: $table.dataCadastro,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ProfessorTableAnnotationComposer
@@ -4988,6 +5096,11 @@ class $$ProfessorTableAnnotationComposer
 
   GeneratedColumn<bool> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<PgDate> get dataCadastro => $composableBuilder(
+    column: $table.dataCadastro,
+    builder: (column) => column,
+  );
 }
 
 class $$ProfessorTableTableManager
@@ -5030,6 +5143,7 @@ class $$ProfessorTableTableManager
                 Value<String> telefone = const Value.absent(),
                 Value<String> email = const Value.absent(),
                 Value<bool> status = const Value.absent(),
+                Value<PgDate> dataCadastro = const Value.absent(),
               }) => ProfessorCompanion(
                 idProfessor: idProfessor,
                 idAdminCriador: idAdminCriador,
@@ -5040,6 +5154,7 @@ class $$ProfessorTableTableManager
                 telefone: telefone,
                 email: email,
                 status: status,
+                dataCadastro: dataCadastro,
               ),
           createCompanionCallback:
               ({
@@ -5052,6 +5167,7 @@ class $$ProfessorTableTableManager
                 required String telefone,
                 required String email,
                 Value<bool> status = const Value.absent(),
+                Value<PgDate> dataCadastro = const Value.absent(),
               }) => ProfessorCompanion.insert(
                 idProfessor: idProfessor,
                 idAdminCriador: idAdminCriador,
@@ -5062,6 +5178,7 @@ class $$ProfessorTableTableManager
                 telefone: telefone,
                 email: email,
                 status: status,
+                dataCadastro: dataCadastro,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6015,6 +6132,7 @@ typedef $$ExercicioTableCreateCompanionBuilder = ExercicioCompanion Function({
   required String instrucoes,
   Value<String?> descricao,
   Value<String> dificuldade,
+  Value<String> tipo,
 });
 typedef $$ExercicioTableUpdateCompanionBuilder = ExercicioCompanion Function({
   Value<int> idExercicio,
@@ -6023,6 +6141,7 @@ typedef $$ExercicioTableUpdateCompanionBuilder = ExercicioCompanion Function({
   Value<String> instrucoes,
   Value<String?> descricao,
   Value<String> dificuldade,
+  Value<String> tipo,
 });
 
 class $$ExercicioTableFilterComposer
@@ -6061,6 +6180,11 @@ class $$ExercicioTableFilterComposer
 
   ColumnFilters<String> get dificuldade => $composableBuilder(
     column: $table.dificuldade,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tipo => $composableBuilder(
+    column: $table.tipo,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6103,6 +6227,11 @@ class $$ExercicioTableOrderingComposer
     column: $table.dificuldade,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get tipo => $composableBuilder(
+    column: $table.tipo,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExercicioTableAnnotationComposer
@@ -6139,6 +6268,9 @@ class $$ExercicioTableAnnotationComposer
     column: $table.dificuldade,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get tipo =>
+      $composableBuilder(column: $table.tipo, builder: (column) => column);
 }
 
 class $$ExercicioTableTableManager
@@ -6178,6 +6310,7 @@ class $$ExercicioTableTableManager
                 Value<String> instrucoes = const Value.absent(),
                 Value<String?> descricao = const Value.absent(),
                 Value<String> dificuldade = const Value.absent(),
+                Value<String> tipo = const Value.absent(),
               }) => ExercicioCompanion(
                 idExercicio: idExercicio,
                 idAdminCriador: idAdminCriador,
@@ -6185,6 +6318,7 @@ class $$ExercicioTableTableManager
                 instrucoes: instrucoes,
                 descricao: descricao,
                 dificuldade: dificuldade,
+                tipo: tipo,
               ),
           createCompanionCallback:
               ({
@@ -6194,6 +6328,7 @@ class $$ExercicioTableTableManager
                 required String instrucoes,
                 Value<String?> descricao = const Value.absent(),
                 Value<String> dificuldade = const Value.absent(),
+                Value<String> tipo = const Value.absent(),
               }) => ExercicioCompanion.insert(
                 idExercicio: idExercicio,
                 idAdminCriador: idAdminCriador,
@@ -6201,6 +6336,7 @@ class $$ExercicioTableTableManager
                 instrucoes: instrucoes,
                 descricao: descricao,
                 dificuldade: dificuldade,
+                tipo: tipo,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_controller.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_service.dart';
@@ -19,6 +21,9 @@ class _ServicoFalso implements ProfessorService {
   EnderecoDto? enderecoRecebido;
   EnderecoDto? enderecoAtualizacao;
 
+  /// Falso quando o teste quer um service que não barra quem não é admin.
+  bool barrarNaoAdmin = true;
+
   Future<T> _responder<T>(T Function() acao) async {
     chamadas++;
     if (erro case final falha?) throw falha;
@@ -37,6 +42,7 @@ class _ServicoFalso implements ProfessorService {
   }) => _responder(() {
     enderecoRecebido = endereco;
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: 1,
       idAdminCriador: identidade.id,
       cpf: cpf,
@@ -79,6 +85,34 @@ class _ServicoFalso implements ProfessorService {
   });
 
   @override
+  Future<({ProfessorData professor, EnderecoData? endereco})> buscarCadastro(
+    Identidade identidade,
+    int idProfessor,
+  ) => _responder(() {
+    if (barrarNaoAdmin) exigirAdmin(identidade);
+    if (registro?.idProfessor != idProfessor) {
+      throw const ProfessorNotFoundException();
+    }
+    return (professor: registro!, endereco: enderecoDoCadastro);
+  });
+
+  EnderecoData? enderecoDoCadastro;
+  String? senhaRedefinida;
+
+  @override
+  Future<void> redefinirSenha(
+    Identidade identidade,
+    int idProfessor, {
+    required String senha,
+  }) => _responder(() {
+    exigirAdmin(identidade);
+    if (registro?.idProfessor != idProfessor) {
+      throw const ProfessorNotFoundException();
+    }
+    senhaRedefinida = senha;
+  });
+
+  @override
   Future<ProfessorData> buscarPorId(Identidade identidade, int idProfessor) =>
       _responder(() {
         if (registro?.idProfessor != idProfessor) {
@@ -104,6 +138,7 @@ class _ServicoFalso implements ProfessorService {
       throw const ProfessorNotFoundException();
     }
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: anterior.idProfessor,
       cpf: anterior.cpf,
       senhaHash: senha == null ? anterior.senhaHash : 'hash-alterado',
@@ -117,6 +152,7 @@ class _ServicoFalso implements ProfessorService {
   @override
   Future<void> deletar(Identidade identidade, int idProfessor) =>
       _responder(() {
+        if (barrarNaoAdmin) exigirAdmin(identidade);
         if (registro?.idProfessor != idProfessor) {
           throw const ProfessorNotFoundException();
         }
@@ -246,7 +282,7 @@ void main() {
       });
     }
 
-    test('POST e PATCH aceitam senha valida', () async {
+    test('POST aceita senha valida', () async {
       final criacao = await _requisitar(
         controller,
         'POST',
@@ -254,16 +290,172 @@ void main() {
         corpo: corpoCriacao('Senhaboa1#'),
       );
       expect(criacao.statusCode, 201);
-
-      final atualizacao = await _requisitar(
-        controller,
-        'PATCH',
-        '/professor/1',
-        corpo: {'senha': 'Nova#senha12'},
-      );
-      expect(atualizacao.statusCode, 200);
-      expect(service.registro!.senhaHash, 'hash-alterado');
     });
+
+    test(
+      'PATCH com senha responde 400 CAMPO_INVALIDO em senha, mesmo valida, sem trocar o hash',
+      () async {
+        await _requisitar(
+          controller,
+          'POST',
+          '/professor',
+          corpo: corpoCriacao('Senha#123'),
+        );
+        final hashAnterior = service.registro!.senhaHash;
+
+        for (final senha in <Object?>['Nova#senha12', '', '   ', 12345]) {
+          final resposta = await _requisitar(
+            controller,
+            'PATCH',
+            '/professor/1',
+            corpo: {'senha': senha},
+          );
+          final json =
+              jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+
+          expect(resposta.statusCode, 400, reason: '$senha');
+          expect(json['codigo'], 'CAMPO_INVALIDO', reason: '$senha');
+          expect(json['campo'], 'senha', reason: '$senha');
+        }
+        expect(service.registro!.senhaHash, hashAnterior);
+      },
+    );
+  });
+
+  test(
+    'redefinir senha vazia, em branco ou nao-texto responde CAMPO_INVALIDO em senha',
+    () async {
+      for (final senha in <Object?>['', '   ', 12345]) {
+        service.chamadas = 0;
+        final resposta = await _requisitar(
+          controller,
+          'PATCH',
+          '/professor/1/senha',
+          corpo: {'senha': senha},
+        );
+        final json =
+            jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
+
+        expect(resposta.statusCode, 400, reason: '$senha');
+        expect(json['codigo'], 'CAMPO_INVALIDO', reason: '$senha');
+        expect(json['campo'], 'senha', reason: '$senha');
+        expect(service.chamadas, 0, reason: '$senha');
+      }
+    },
+  );
+
+  test('erro interno responde 500 sem a mensagem do erro e loga so o tipo', () async {
+    service.erro = Exception('segredo-da-mensagem 52998224725');
+    final logs = <String>[];
+
+    final resposta = await runZoned(
+      () => _requisitar(
+        controller,
+        'POST',
+        '/professor',
+        corpo: {
+          'cpf': '52998224725',
+          'senha': 'Senha#123',
+          'nome': 'Professor Teste',
+          'telefone': '11999998888',
+          'email': 'professor@exemplo.com',
+        },
+      ),
+      zoneSpecification: ZoneSpecification(
+        print: (_, _, _, linha) => logs.add(linha),
+      ),
+    );
+
+    expect(resposta.statusCode, 500);
+    final corpo = await resposta.readAsString();
+    expect(corpo, isNot(contains('segredo-da-mensagem')));
+    expect(corpo, isNot(contains('52998224725')));
+    expect(logs.join('\n'), isNot(contains('segredo-da-mensagem')));
+    expect(logs.join('\n'), isNot(contains('52998224725')));
+    expect(logs.join('\n'), contains('_Exception'));
+  });
+
+  group('GET e DELETE checam admin no controller', () {
+    const aluno = Identidade(id: 3, papel: Papel.aluno);
+    const professorLogado = Identidade(id: 4, papel: Papel.professor);
+
+    ProfessorData professorFalso() => ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
+      idProfessor: 1,
+      cpf: '52998224725',
+      senhaHash: 'hash-nao-publico',
+      nome: 'Professor',
+      telefone: '11999998888',
+      email: 'professor@exemplo.com',
+      status: true,
+    );
+
+    test(
+      'aluno e professor recebem 403 ACESSO_NEGADO mesmo com service que nao barra',
+      () async {
+        for (final identidade in [aluno, professorLogado]) {
+          service.barrarNaoAdmin = false;
+          service.registro = professorFalso();
+
+          final busca = await _requisitar(
+            controller,
+            'GET',
+            '/professor/1',
+            identidade: identidade,
+          );
+          final exclusao = await _requisitar(
+            controller,
+            'DELETE',
+            '/professor/1',
+            identidade: identidade,
+          );
+
+          expect(busca.statusCode, 403, reason: '${identidade.papel}');
+          expect(exclusao.statusCode, 403, reason: '${identidade.papel}');
+          expect(
+            (jsonDecode(await busca.readAsString()) as Map)['codigo'],
+            'ACESSO_NEGADO',
+          );
+          expect(service.chamadas, 0, reason: '${identidade.papel}');
+          expect(service.registro, isNotNull);
+        }
+      },
+    );
+
+    test('admin passa por GET e DELETE', () async {
+      service.barrarNaoAdmin = false;
+      service.registro = professorFalso();
+
+      final busca = await _requisitar(controller, 'GET', '/professor/1');
+      final exclusao = await _requisitar(controller, 'DELETE', '/professor/1');
+
+      expect(busca.statusCode, 200);
+      expect(exclusao.statusCode, 204);
+    });
+
+    test(
+      'id invalido com nao admin responde 403, nao 400 (GET e DELETE)',
+      () async {
+        for (final identidade in [aluno, professorLogado]) {
+          final busca = await _requisitar(
+            controller,
+            'GET',
+            '/professor/abc',
+            identidade: identidade,
+          );
+          final exclusao = await _requisitar(
+            controller,
+            'DELETE',
+            '/professor/abc',
+            identidade: identidade,
+          );
+
+          expect(busca.statusCode, 403, reason: '${identidade.papel} GET');
+          expect(exclusao.statusCode, 403, reason: '${identidade.papel} DELETE');
+          expect(service.chamadas, 0);
+        }
+      },
+    );
   });
 
   test('valida forma do POST, PATCH e id antes de chamar o service', () async {
@@ -341,6 +533,7 @@ void main() {
 
     ProfessorData professor(int id, String nome, {bool ativo = true}) =>
         ProfessorData(
+          dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
           idProfessor: id,
           cpf: '5299822472$id',
           senhaHash: 'hash-nao-publico',
@@ -390,10 +583,21 @@ void main() {
         'email',
         'telefone',
         'status',
+        'data_cadastro',
       });
+      expect(item['data_cadastro'], '2025-03-12');
       expect(item, isNot(contains('cpf')));
       expect(item, isNot(contains('senha_hash')));
       expect(item, isNot(contains('senha')));
+    });
+
+    test('GET /professor/<id> do admin traz data_cadastro AAAA-MM-DD', () async {
+      service.registro = professor(1, 'Diego');
+      final resposta = await _requisitar(controller, 'GET', '/professor/1');
+
+      expect(resposta.statusCode, 200);
+      final corpo = await corpoDe(resposta);
+      expect(corpo['data_cadastro'], '2025-03-12');
     });
 
     test('status=ativo lista so ativos e total conta so ativos', () async {

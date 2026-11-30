@@ -45,6 +45,42 @@ void main() {
     expect(perfil.nascimento, '14/07/1996');
   });
 
+  test('buscarPerfil traz desde em dd/MM/aaaa a partir de data_cadastro', () async {
+    final perfil = await repositorio(
+      http.Response(
+        jsonEncode({
+          'nome': 'Ana Beatriz Ramos',
+          'email': 'ana.ramos@exemplo.com',
+          'telefone': '45990000000',
+          'cpf': '52998224725',
+          'data_nascimento': '1996-07-14',
+          'data_cadastro': '2025-03-12',
+        }),
+        200,
+      ),
+    ).buscarPerfil();
+
+    expect(perfil.desde, '12/03/2025');
+  });
+
+  test('buscarPerfil sem data_cadastro deixa desde vazio', () async {
+    final perfil = await repositorio(
+      http.Response(
+        jsonEncode({
+          'nome': 'Ana Beatriz Ramos',
+          'email': 'ana.ramos@exemplo.com',
+          'telefone': '45990000000',
+          'cpf': '52998224725',
+          'data_nascimento': '1996-07-14',
+          'data_cadastro': null,
+        }),
+        200,
+      ),
+    ).buscarPerfil();
+
+    expect(perfil.desde, '');
+  });
+
   test('buscarPerfil traz o endereço atual', () async {
     final perfil = await repositorio(
       http.Response(

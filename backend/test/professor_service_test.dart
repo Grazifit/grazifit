@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/auth/criptografia.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_repository.dart';
@@ -31,6 +32,7 @@ class _RepositorioFalso implements ProfessorRepository {
   }) async {
     enderecoCriacao = endereco;
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: 1,
       idAdminCriador: idAdminCriador,
       cpf: cpf,
@@ -60,6 +62,7 @@ class _RepositorioFalso implements ProfessorRepository {
     final anterior = await buscarPorId(idProfessor);
     if (anterior == null) return null;
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: anterior.idProfessor,
       idAdminCriador: anterior.idAdminCriador,
       cpf: anterior.cpf,
@@ -75,6 +78,23 @@ class _RepositorioFalso implements ProfessorRepository {
   Future<bool> deletar(int idProfessor) async {
     if (registro?.idProfessor != idProfessor) return false;
     registro = null;
+    return true;
+  }
+
+  final Map<int, EnderecoData> enderecos = {};
+  String? hashSenhaAtualizada;
+
+  @override
+  Future<EnderecoData?> buscarEndereco(int idEndereco) async =>
+      enderecos[idEndereco];
+
+  @override
+  Future<bool> atualizarSenha(
+    int idProfessor, {
+    required String senhaHash,
+  }) async {
+    if (registro?.idProfessor != idProfessor) return false;
+    hashSenhaAtualizada = senhaHash;
     return true;
   }
 
@@ -236,9 +256,92 @@ void main() {
     );
   });
 
+  group('gestao do professor pelo admin', () {
+    ProfessorData cadastrado({int? idEndereco}) => ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
+      idProfessor: 1,
+      idAdminCriador: 7,
+      idEndereco: idEndereco,
+      cpf: '52998224725',
+      senhaHash: 'hash-antigo',
+      nome: 'Professor',
+      telefone: '11999998888',
+      email: 'professor@exemplo.com',
+      status: true,
+    );
+
+    test('buscarCadastro devolve o endereco ligado ao professor', () async {
+      repository.registro = cadastrado(idEndereco: 9);
+      repository.enderecos[9] = EnderecoData(
+        idEndereco: 9,
+        rua: 'Rua das Flores',
+        numero: '100',
+        bairro: 'Centro',
+        cidade: 'Cascavel',
+        uf: 'PR',
+        cep: '85800000',
+        pais: 'Brasil',
+      );
+
+      final cadastro = await service.buscarCadastro(admin, 1);
+
+      expect(cadastro.professor.cpf, '52998224725');
+      expect(cadastro.endereco?.rua, 'Rua das Flores');
+    });
+
+    test('buscarCadastro sem endereco devolve endereco nulo', () async {
+      repository.registro = cadastrado();
+
+      final cadastro = await service.buscarCadastro(admin, 1);
+
+      expect(cadastro.endereco, isNull);
+    });
+
+    test('buscarCadastro e redefinirSenha recusam quem nao e admin', () async {
+      repository.registro = cadastrado();
+
+      await expectLater(
+        () => service.buscarCadastro(aluno, 1),
+        throwsA(isA<AcessoNegado>()),
+      );
+      await expectLater(
+        () => service.redefinirSenha(aluno, 1, senha: 'Senha#123'),
+        throwsA(isA<AcessoNegado>()),
+      );
+      expect(repository.hashSenhaAtualizada, isNull);
+    });
+
+    test(
+      'redefinirSenha grava hash verificavel, nunca a senha em claro',
+      () async {
+        repository.registro = cadastrado();
+
+        await service.redefinirSenha(admin, 1, senha: 'Senha#123');
+
+        final hash = repository.hashSenhaAtualizada!;
+        expect(hash, isNot('Senha#123'));
+        expect(
+          hasher.verificar(senha: 'Senha#123', hashArmazenado: hash),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'redefinirSenha de id inexistente lanca ProfessorNotFoundException',
+      () async {
+        await expectLater(
+          () => service.redefinirSenha(admin, 99, senha: 'Senha#123'),
+          throwsA(isA<ProfessorNotFoundException>()),
+        );
+      },
+    );
+  });
+
   group('ProfessorService.buscarProfessores', () {
     ProfessorData professor(int id, String nome, {bool ativo = true}) =>
         ProfessorData(
+          dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
           idProfessor: id,
           cpf: '5299822472$id',
           senhaHash: 'hash-nao-publico',

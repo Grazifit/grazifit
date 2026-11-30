@@ -683,6 +683,7 @@ class AlunoController {
         status: aluno.status,
         cpf: aluno.cpf,
         dataNascimento: _dataIso(aluno.dataNascimento),
+        dataCadastro: _dataIso(aluno.dataCadastro),
         restricaoMedica: aluno.restricaoMedica,
         observacaoSaude: aluno.observacaoSaude,
         endereco: endereco == null ? null : _enderecoDto(endereco),
@@ -698,6 +699,7 @@ class AlunoController {
         status: aluno.status,
         cpf: aluno.cpf,
         dataNascimento: _dataIso(aluno.dataNascimento),
+        dataCadastro: _dataIso(aluno.dataCadastro),
         endereco: endereco == null ? null : _enderecoDto(endereco),
       );
 

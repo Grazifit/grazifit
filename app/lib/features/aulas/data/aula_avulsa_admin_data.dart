@@ -1,11 +1,15 @@
-enum TipoAulaAvulsaAdmin {
-  emGrupo('coletiva', 'Em grupo'),
-  personal('individual', 'Personal (até 3)');
+import 'package:shared/dtos/aula_rotulos.dart';
 
-  const TipoAulaAvulsaAdmin(this.codigo, this.rotulo);
+enum TipoAulaAvulsaAdmin {
+  emGrupo('coletiva'),
+  personal('individual'),
+  experimental('experimental');
+
+  const TipoAulaAvulsaAdmin(this.codigo);
 
   final String codigo;
-  final String rotulo;
+
+  String get rotulo => rotuloTipoAula(codigo);
 }
 
 class ProfessorAulaAvulsaOpcao {
@@ -16,9 +20,6 @@ class ProfessorAulaAvulsaOpcao {
 }
 
 /// Formato de entrada da tela, pronto para ser encaminhado à camada de estado.
-/// A tela não persiste nem envia esses dados.
-/// A referência não coleta categoria, embora o schema exija esse campo;
-/// a origem precisa ser definida antes de ligar este callback ao backend.
 class NovaAulaAvulsaAdmin {
   const NovaAulaAvulsaAdmin({
     required this.data,
@@ -26,6 +27,7 @@ class NovaAulaAvulsaAdmin {
     required this.horaFim,
     required this.professorId,
     required this.tipo,
+    required this.categoria,
     required this.vagasMaxima,
   });
 
@@ -34,5 +36,8 @@ class NovaAulaAvulsaAdmin {
   final String horaFim;
   final int professorId;
   final TipoAulaAvulsaAdmin tipo;
+
+  /// Código do banco, chave de `rotulosCategoriaAula`.
+  final String categoria;
   final int vagasMaxima;
 }

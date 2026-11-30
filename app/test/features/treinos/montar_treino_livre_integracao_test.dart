@@ -58,8 +58,8 @@ void main() {
         nome: 'Full body',
         tipo: 'resistencia',
         exercicios: const [
-          (idExercicio: 5, series: 3, repeticoes: 12, carga: '20 kg'),
-          (idExercicio: 2, series: 4, repeticoes: 8, carga: 'peso do corpo'),
+          (idExercicio: 5, series: 3, repeticoes: 12, carga: '20 kg', duracaoMinutos: null, duracaoSegundos: null),
+          (idExercicio: 2, series: 4, repeticoes: 8, carga: 'peso do corpo', duracaoMinutos: null, duracaoSegundos: null),
         ],
       );
 
@@ -174,7 +174,7 @@ void main() {
       expect(criado.nome, 'Full body');
       expect(criado.tipo, 'resistencia');
       expect(criado.exercicios, [
-        (idExercicio: 5, series: 3, repeticoes: 10, carga: '20 kg'),
+        (idExercicio: 5, series: 3, repeticoes: 10, carga: '20 kg', duracaoMinutos: null, duracaoSegundos: null),
       ]);
       // Volta para a tela anterior e avisa.
       expect(find.text('abrir'), findsOneWidget);

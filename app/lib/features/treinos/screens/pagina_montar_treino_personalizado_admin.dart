@@ -103,7 +103,7 @@ class _PaginaEditarTreinoPersonalizadoAdminState
   Future<void> _salvar(TreinoLivreAdminDraft draft) async {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    // Tipo fora das opções da tela (ex.: `forca`): só vai se foi escolhido.
+    // Tipo fora das opções da tela (valor desconhecido): só vai se foi escolhido.
     final tipoConhecido = TipoTreinoLivreAdmin.values.any(
       (t) => t.codigo == treino.tipo,
     );
@@ -206,9 +206,12 @@ class _PaginaEditarTreinoPersonalizadoAdminState
           ExercicioTreinoLivreAdmin(
             id: '${e.idExercicio}',
             nome: e.nome,
+            tipo: e.tipo,
             series: e.series,
             repeticoes: e.repeticoes,
             carga: e.carga,
+            duracaoMinutos: e.duracaoMinutos,
+            duracaoSegundos: e.duracaoSegundos,
           ),
       ],
       onAdicionarExercicio: () => escolherExercicioParaTreino(context),

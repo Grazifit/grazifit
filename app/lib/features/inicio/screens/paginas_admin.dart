@@ -2,11 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared/erros/codigo_erro.dart';
 
+import 'package:shared/erros/codigo_erro.dart';
+
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/network/mensagem_erro.dart';
+import '../../aulas/data/aula_avulsa_admin_data.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../../aulas/data/aulas_admin_data.dart';
+import '../../aulas/data/aulas_professor_repository.dart';
+import '../../aulas/screens/aula_avulsa_admin_screen.dart';
+import '../../aulas/screens/detalhe_aula_screen.dart';
 import '../../aulas/screens/tela_aulas_admin.dart';
 import '../../exercicios/screens/biblioteca_exercicios_admin_screen.dart';
 import '../../exercicios/screens/exercicio_detalhe_admin_screen.dart';
@@ -17,6 +24,7 @@ import '../../exercicios/state/novo_exercicio_admin_form_state.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
 import '../../pessoas/screens/cadastro_professor_screen.dart';
 import '../../pessoas/screens/criar_cadastro_aluno.dart';
+import '../../pessoas/screens/editar_professor_admin_screen.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
 import '../../treinos/screens/treino_livre_detalhe_admin_screen.dart';
 import '../../treinos/screens/pagina_montar_treino_livre_admin.dart';
@@ -31,7 +39,11 @@ final inicioAdminProvider = FutureProvider.autoDispose<InicioAdminData>(
   (ref) => Repositorios.admin.buscarInicio(),
 );
 
-/// Filtro e página da aba Pessoas. Mudar qualquer um recarrega a lista.
+/// Aba, filtro e página da tela Pessoas. Mudar qualquer um recarrega a lista.
+final categoriaUsuariosAdminProvider =
+    StateProvider.autoDispose<CategoriaUsuariosAdmin>(
+  (ref) => CategoriaUsuariosAdmin.alunos,
+);
 final filtroUsuariosAdminProvider = StateProvider.autoDispose<FiltroUsuariosAdmin>(
   (ref) => FiltroUsuariosAdmin.ativos,
 );
@@ -42,7 +54,11 @@ final usuariosAdminProvider =
   final ativos =
       ref.watch(filtroUsuariosAdminProvider) == FiltroUsuariosAdmin.ativos;
   final pagina = ref.watch(paginaUsuariosAdminProvider);
-  return Repositorios.admin.buscarUsuarios(pagina: pagina, ativo: ativos);
+  // Só a aba ativa é buscada.
+  return ref.watch(categoriaUsuariosAdminProvider) ==
+          CategoriaUsuariosAdmin.professores
+      ? Repositorios.admin.buscarProfessores(pagina: pagina, ativo: ativos)
+      : Repositorios.admin.buscarUsuarios(pagina: pagina, ativo: ativos);
 });
 
 /// Dia exibido na aba "Aulas" (começa em hoje).
@@ -54,6 +70,11 @@ final diaAulasAdminProvider = StateProvider<DateTime>((ref) {
 final aulasAdminProvider =
     FutureProvider.autoDispose<List<AulaListaAdminData>>(
   (ref) => Repositorios.admin.buscarAulas(ref.watch(diaAulasAdminProvider)),
+);
+
+final professoresAulaAvulsaProvider =
+    FutureProvider.autoDispose<List<ProfessorAulaAvulsaOpcao>>(
+  (ref) => Repositorios.admin.buscarProfessoresAtivos(),
 );
 
 final treinosLivresAdminProvider =
@@ -127,6 +148,7 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = ref.watch(usuariosAdminProvider);
+    final categoria = ref.watch(categoriaUsuariosAdminProvider);
     final filtro = ref.watch(filtroUsuariosAdminProvider);
     final pagina = ref.watch(paginaUsuariosAdminProvider);
     final estado = v.isLoading
@@ -141,8 +163,14 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
     return TelaUsuariosAdmin(
       dados: v.valueOrNull ?? UsuariosAdminData.vazio,
       estado: estado,
+      categoria: categoria,
       filtro: filtro,
       pagina: pagina,
+      // Trocar de aba volta à página 1 e mantém o filtro.
+      onMudarCategoria: (nova) {
+        ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
+        ref.read(categoriaUsuariosAdminProvider.notifier).state = nova;
+      },
       // Trocar o filtro volta à página 1.
       onMudarFiltro: (novo) {
         ref.read(paginaUsuariosAdminProvider.notifier).state = 1;
@@ -164,6 +192,11 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
         context,
         ref,
         CriarCadastroAlunoScreen(idAluno: id),
+      ),
+      onAbrirProfessor: (id) => _abrirCadastro(
+        context,
+        ref,
+        EditarProfessorAdminScreen(idProfessor: id),
       ),
     );
   }
@@ -209,9 +242,134 @@ class PaginaAulasAdmin extends ConsumerWidget {
       onMudarDia: (delta) => ref.read(diaAulasAdminProvider.notifier).state =
           DateTime(dia.year, dia.month, dia.day + delta),
       onTentarNovamente: () => ref.invalidate(aulasAdminProvider),
+      onNovaAulaAvulsa: () => _abrirAulaAvulsa(context, ref),
+      onAbrirAula: (id) => _abrirDetalhe(context, ref, id),
+    );
+  }
+
+  /// Ao voltar do detalhe, a lista recarrega (a aula pode ter sido cancelada ou editada).
+  Future<void> _abrirDetalhe(BuildContext context, WidgetRef ref, int id) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DetalheAulaScreen(
+        idAula: id,
+        onEditar: (detalhe) => _editarAula(context, detalhe),
+      ),
+    ));
+    if (!context.mounted) return;
+    ref.invalidate(aulasAdminProvider);
+  }
+
+  Future<void> _editarAula(
+    BuildContext context,
+    AulaProfessorDetalhe detalhe,
+  ) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PaginaEditarAulaAdmin(detalhe: detalhe),
+    ));
+  }
+
+  /// Ao criar, a lista vai para o dia da aula criada e recarrega.
+  Future<void> _abrirAulaAvulsa(BuildContext context, WidgetRef ref) async {
+    final dia = await Navigator.of(context).push(MaterialPageRoute<DateTime>(
+      builder: (_) => const PaginaAulaAvulsaAdmin(),
+    ));
+    if (dia == null || !context.mounted) return;
+    ref.read(diaAulasAdminProvider.notifier).state =
+        DateTime(dia.year, dia.month, dia.day);
+    ref.invalidate(aulasAdminProvider);
+  }
+}
+
+/// Formulário de aula avulsa ligado ao repositório; fecha com o dia da aula.
+class PaginaAulaAvulsaAdmin extends ConsumerWidget {
+  const PaginaAulaAvulsaAdmin({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(professoresAulaAvulsaProvider);
+    final professores = v.valueOrNull ?? const <ProfessorAulaAvulsaOpcao>[];
+    final estado = v.isLoading
+        ? EstadoProfessoresAulaAvulsa.carregando
+        : v.hasError
+            ? (_semRede(v.error)
+                ? EstadoProfessoresAulaAvulsa.semConexao
+                : EstadoProfessoresAulaAvulsa.erro)
+            : professores.isEmpty
+                ? EstadoProfessoresAulaAvulsa.vazio
+                : EstadoProfessoresAulaAvulsa.dados;
+
+    return AulaAvulsaAdminScreen(
+      professores: professores,
+      estadoProfessores: estado,
+      onTentarNovamente: () => ref.invalidate(professoresAulaAvulsaProvider),
+      onSalvar: (aula) async {
+        await Repositorios.admin.criarAula(aula);
+        if (context.mounted) Navigator.of(context).pop(aula.data);
+      },
     );
   }
 }
+
+/// Edição de aula: formulário preenchido com a aula; fecha ao salvar.
+class PaginaEditarAulaAdmin extends ConsumerWidget {
+  const PaginaEditarAulaAdmin({super.key, required this.detalhe});
+
+  final AulaProfessorDetalhe detalhe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(professoresAulaAvulsaProvider);
+    final aula = detalhe.aula;
+    final ativos = v.valueOrNull ?? const <ProfessorAulaAvulsaOpcao>[];
+    // O professor atual entra mesmo que esteja inativo, para o campo não ficar vazio.
+    final professores = [
+      ...ativos,
+      if (!ativos.any((p) => p.id == aula.idProfessor!))
+        ProfessorAulaAvulsaOpcao(id: aula.idProfessor!, nome: aula.professor),
+    ];
+    final estado = v.isLoading
+        ? EstadoProfessoresAulaAvulsa.carregando
+        : v.hasError
+            ? (_semRede(v.error)
+                ? EstadoProfessoresAulaAvulsa.semConexao
+                : EstadoProfessoresAulaAvulsa.erro)
+            : EstadoProfessoresAulaAvulsa.dados;
+
+    return AulaAvulsaAdminScreen(
+      professores: professores,
+      estadoProfessores: estado,
+      onTentarNovamente: () => ref.invalidate(professoresAulaAvulsaProvider),
+      // TODO(produto): confirmar o título e o texto do botão de edição (Figma não tem).
+      titulo: 'Editar aula',
+      textoAcao: 'Salvar',
+      travarDataHorarioProfessor: detalhe.totalAlunos > 0,
+      mensagemDeErro: mensagemDoErroEdicaoAula,
+      inicial: NovaAulaAvulsaAdmin(
+        data: DateTime.parse(detalhe.data),
+        horaInicio: aula.horaInicio!,
+        horaFim: aula.horaFim!,
+        professorId: aula.idProfessor!,
+        tipo: TipoAulaAvulsaAdmin.values.firstWhere(
+          (t) => t.codigo == aula.codigoTipo,
+        ),
+        categoria: aula.codigoCategoria!,
+        vagasMaxima: aula.vagasTotais,
+      ),
+      onSalvar: (nova) async {
+        await Repositorios.admin.atualizarAula(aula.idAula, nova);
+        if (context.mounted) Navigator.of(context).pop();
+      },
+    );
+  }
+}
+
+/// Texto do erro ao editar: `REGISTRO_EM_USO` vem da trava de agendamentos,
+/// não de remoção, então não usa o texto de [mensagemDoErro].
+String mensagemDoErroEdicaoAula(ApiException erro) =>
+    erro.codigoErro == CodigoErro.registroEmUso
+        // TODO(produto): texto de REGISTRO_EM_USO na edição (Figma não tem).
+        ? 'Com alunos agendados, data, horário e professor não mudam, e as vagas não podem ficar abaixo da ocupação.'
+        : mensagemDoErro(erro);
 
 /// Liga a aba "Treinos" do admin (treinos livres) ao repositório. Tocar num
 /// treino abre o detalhe; "Exercícios" abre a biblioteca.
@@ -582,6 +740,7 @@ class _PaginaEditarExercicioAdminState
         instrucoes: e.instrucoes,
         descricao: e.descricao,
         dificuldade: e.dificuldade,
+        tipo: e.tipo,
       ),
       salvando: _salvando,
       excluindo: _excluindo,
