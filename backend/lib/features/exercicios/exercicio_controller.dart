@@ -77,6 +77,15 @@ class ExercicioController {
       );
     }
 
+    // `tipo` e opcional (default `musculacao`), e fixo depois de criado.
+    final tipo = payload.containsKey('tipo') ? payload['tipo'] : 'musculacao';
+    if (tipo is! String || !ExercicioService.tipos.contains(tipo)) {
+      return _campoInvalido(
+        'tipo',
+        'Deve ser um de: ${ExercicioService.tipos.join(', ')}.',
+      );
+    }
+
     final formaInvalida = _validarForma(nome: nome, dificuldade: dificuldade);
     if (formaInvalida != null) {
       return formaInvalida;
@@ -89,6 +98,7 @@ class ExercicioController {
         instrucoes: instrucoes!,
         descricao: _texto(payload['descricao']),
         dificuldade: dificuldade as String,
+        tipo: tipo,
       );
       return _json(201, _exercicioJson(exercicio));
     });
@@ -191,6 +201,12 @@ class ExercicioController {
   /// Chaves fora de [_editaveis], corpo vazio e valor que nao e texto
   /// preenchido sao recusados; depois, tamanho e dificuldade.
   Response? _validarEdicao(Map<String, dynamic> payload) {
+    if (payload.containsKey('tipo')) {
+      return _campoInvalido(
+        'tipo',
+        'O tipo do exercicio nao pode ser alterado depois de criado.',
+      );
+    }
     final naoEditavel = payload.keys
         .where((chave) => !_editaveis.contains(chave))
         .firstOrNull;
@@ -353,5 +369,6 @@ class ExercicioController {
         instrucoes: exercicio.instrucoes,
         descricao: exercicio.descricao,
         dificuldade: exercicio.dificuldade,
+        tipo: exercicio.tipo,
       );
 }

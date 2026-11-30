@@ -16,6 +16,7 @@ class ExercicioRepository {
     required String instrucoes,
     String? descricao,
     required String dificuldade,
+    required String tipo,
   }) {
     return _db
         .into(_db.exercicio)
@@ -26,6 +27,7 @@ class ExercicioRepository {
             instrucoes: instrucoes,
             descricao: Value(descricao),
             dificuldade: Value(dificuldade),
+            tipo: Value(tipo),
           ),
         );
   }

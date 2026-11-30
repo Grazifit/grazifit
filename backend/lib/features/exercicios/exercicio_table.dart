@@ -8,6 +8,8 @@ class Exercicio extends Table {
   TextColumn get descricao => text().nullable()();
   TextColumn get dificuldade =>
       text().withLength(max: 15).withDefault(const Constant('iniciante'))();
+  TextColumn get tipo =>
+      text().withLength(max: 15).withDefault(const Constant('musculacao'))();
 
   @override
   String get tableName => 'exercicio';

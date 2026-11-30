@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_livres_admin_state.dart';
 import '../widgets/abas_treinos_admin.dart';
+import '../widgets/lista_treinos_filtravel.dart';
 
 /// Lista de treinos livres disponíveis aos alunos, na área do Admin.
 /// Os dados e a navegação são fornecidos pela composição/integracão futura.
@@ -123,7 +124,13 @@ class TreinosLivresAdminScreen extends StatelessWidget {
       case EstadoTreinosLivresAdmin.vazio:
       case EstadoTreinosLivresAdmin.dados:
         if (treinos.isEmpty) return const _ListaVazia();
-        return _ListaTreinos(treinos: treinos, onSelecionar: onAbrirTreino);
+        return ListaTreinosFiltravel<TreinoLivreAdminItem>(
+          itens: treinos,
+          nomeDe: (t) => t.nome,
+          tipoDe: (t) => t.tipo,
+          construirLista: (daPagina) =>
+              _ListaTreinos(treinos: daPagina, onSelecionar: onAbrirTreino),
+        );
     }
   }
 

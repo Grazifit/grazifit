@@ -36,6 +36,8 @@ void main() {
   late int idAlunoZ;
   late int idEx1;
   late int idEx2;
+  late int idExCardio;
+  late int idExMobilidade;
 
   Future<void> limpar() async {
     await db.customStatement(
@@ -130,6 +132,17 @@ void main() {
       "VALUES ($idAdmin, '$_prefixo agachamento', 'x') RETURNING id_exercicio AS id",
     );
 
+    idExCardio = await inserir(
+      'INSERT INTO exercicio (id_admin_criador, nome, instrucoes, tipo) '
+      "VALUES ($idAdmin, '$_prefixo esteira', 'x', 'cardio') "
+      'RETURNING id_exercicio AS id',
+    );
+    idExMobilidade = await inserir(
+      'INSERT INTO exercicio (id_admin_criador, nome, instrucoes, tipo) '
+      "VALUES ($idAdmin, '$_prefixo alongamento', 'x', 'mobilidade') "
+      'RETURNING id_exercicio AS id',
+    );
+
     controller = TreinoController(TreinoService(TreinoRepository(db)));
   });
 
@@ -206,6 +219,204 @@ void main() {
   Future<Map<String, dynamic>> criarLivre() => criar(admin);
   Future<Map<String, dynamic>> criarDoX() =>
       criar(profA, extra: {'id_aluno': alunoX.id});
+
+  group('prescricao por tipo de exercicio', () {
+    Map<String, dynamic> cardio({int minutos = 30}) => {
+      'id_exercicio': idExCardio,
+      'duracao_minutos': minutos,
+    };
+    Map<String, dynamic> mobilidade({int series = 3, int segundos = 30}) => {
+      'id_exercicio': idExMobilidade,
+      'series': series,
+      'duracao_segundos': segundos,
+    };
+
+    Future<Response> tentar(List<Map<String, dynamic>> exercicios) => chamar(
+      'POST',
+      '/treinos',
+      identidade: admin,
+      corpo: {'nome': nomeNovo(), 'tipo': 'cardio', 'exercicios': exercicios},
+    );
+
+    test('cardio guarda so a duracao em minutos', () async {
+      final t = await criar(admin, exercicios: [cardio(minutos: 45)]);
+      final e = (t['exercicios'] as List).single as Map<String, dynamic>;
+      expect(e['tipo'], 'cardio');
+      expect(e['duracao_minutos'], 45);
+      expect(e['series'], isNull);
+      expect(e['repeticoes'], isNull);
+      expect(e['carga'], isNull);
+      expect(e['duracao_segundos'], isNull);
+    });
+
+    test('mobilidade guarda series e duracao em segundos', () async {
+      final t = await criar(admin, exercicios: [mobilidade(series: 4, segundos: 40)]);
+      final e = (t['exercicios'] as List).single as Map<String, dynamic>;
+      expect(e['tipo'], 'mobilidade');
+      expect(e['series'], 4);
+      expect(e['duracao_segundos'], 40);
+      expect(e['repeticoes'], isNull);
+      expect(e['carga'], isNull);
+      expect(e['duracao_minutos'], isNull);
+    });
+
+    test('musculacao continua com series, repeticoes e carga', () async {
+      final t = await criar(admin, exercicios: [item(idEx1)]);
+      final e = (t['exercicios'] as List).single as Map<String, dynamic>;
+      expect(e['tipo'], 'musculacao');
+      expect(e['series'], 3);
+      expect(e['repeticoes'], 10);
+      expect(e['carga'], '20kg');
+      expect(e['duracao_minutos'], isNull);
+      expect(e['duracao_segundos'], isNull);
+    });
+
+    test('os tres tipos no mesmo treino, na ordem enviada', () async {
+      final t = await criar(
+        admin,
+        exercicios: [mobilidade(), item(idEx1), cardio()],
+      );
+      final ex = (t['exercicios'] as List).cast<Map<String, dynamic>>();
+      expect(ex.map((e) => e['tipo']), ['mobilidade', 'musculacao', 'cardio']);
+      expect(ex.map((e) => e['ordem']), [1, 2, 3]);
+
+      final lido = await json(
+        await chamar(
+          'GET',
+          '/treinos/livres/${t['id_treino']}',
+          identidade: alunoX,
+        ),
+      );
+      final lidos = (lido['exercicios'] as List).cast<Map<String, dynamic>>();
+      expect(lidos.map((e) => e['duracao_segundos']), [30, null, null]);
+      expect(lidos.map((e) => e['duracao_minutos']), [null, null, 30]);
+    });
+
+    test('cardio com carga, series ou repeticoes -> CAMPO_INVALIDO', () async {
+      for (final extra in [
+        {'carga': '10kg'},
+        {'series': 3},
+        {'repeticoes': 10},
+        {'duracao_segundos': 30},
+      ]) {
+        await esperaErro(
+          await tentar([
+            {...cardio(), ...extra},
+          ]),
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'exercicios[0].${extra.keys.single}',
+        );
+      }
+    });
+
+    test('cardio sem duracao_minutos -> CAMPO_OBRIGATORIO', () async {
+      await esperaErro(
+        await tentar([
+          {'id_exercicio': idExCardio},
+        ]),
+        400,
+        'CAMPO_OBRIGATORIO',
+        campo: 'exercicios[0].duracao_minutos',
+      );
+    });
+
+    test('mobilidade: sem series ou sem duracao, e com extras', () async {
+      await esperaErro(
+        await tentar([
+          {'id_exercicio': idExMobilidade, 'duracao_segundos': 30},
+        ]),
+        400,
+        'CAMPO_OBRIGATORIO',
+        campo: 'exercicios[0].series',
+      );
+      await esperaErro(
+        await tentar([
+          {'id_exercicio': idExMobilidade, 'series': 3},
+        ]),
+        400,
+        'CAMPO_OBRIGATORIO',
+        campo: 'exercicios[0].duracao_segundos',
+      );
+      for (final extra in [
+        {'repeticoes': 10},
+        {'carga': '5kg'},
+        {'duracao_minutos': 2},
+      ]) {
+        await esperaErro(
+          await tentar([
+            {...mobilidade(), ...extra},
+          ]),
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'exercicios[0].${extra.keys.single}',
+        );
+      }
+    });
+
+    test('musculacao sem carga ou com duracao -> erro no item certo', () async {
+      await esperaErro(
+        await tentar([
+          item(idEx1),
+          {'id_exercicio': idEx1, 'series': 3, 'repeticoes': 10},
+        ]),
+        400,
+        'CAMPO_OBRIGATORIO',
+        campo: 'exercicios[1].carga',
+      );
+      await esperaErro(
+        await tentar([
+          {...item(idEx1), 'duracao_minutos': 5},
+        ]),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'exercicios[0].duracao_minutos',
+      );
+    });
+
+    test('duracao zero, negativa ou nao inteira -> CAMPO_INVALIDO', () async {
+      for (final valor in <Object>[0, -5, 1.5, '30']) {
+        await esperaErro(
+          await tentar([
+            {'id_exercicio': idExCardio, 'duracao_minutos': valor},
+          ]),
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'exercicios[0].duracao_minutos',
+        );
+      }
+    });
+
+    test('atualizar troca a lista por itens de outro tipo', () async {
+      final t = await criarLivre();
+      final r = await chamar(
+        'PATCH',
+        '/treinos/${t['id_treino']}',
+        identidade: admin,
+        corpo: {
+          'exercicios': [cardio(minutos: 20), mobilidade()],
+        },
+      );
+      expect(r.statusCode, 200);
+      final ex = ((await json(r))['exercicios'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(ex.map((e) => e['tipo']), ['cardio', 'mobilidade']);
+      expect(ex[0]['duracao_minutos'], 20);
+    });
+
+    test('o banco recusa prescricao fora da forma de qualquer tipo', () async {
+      final t = await criarLivre();
+      await expectLater(
+        db.customStatement(
+          'INSERT INTO treino_exercicio '
+          '(id_treino, id_exercicio, ordem, duracao_minutos, carga) '
+          'VALUES (\$1, \$2, 99, 10, \'5kg\')',
+          [t['id_treino'], idExCardio],
+        ),
+        throwsA(anything),
+      );
+    });
+  });
 
   group('criar', () {
     test(

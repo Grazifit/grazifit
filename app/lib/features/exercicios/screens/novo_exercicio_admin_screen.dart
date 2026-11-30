@@ -6,6 +6,7 @@ import '../../../core/design_system/components/campo_texto.dart';
 import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/novo_exercicio_admin_form_state.dart';
+import '../state/tipo_exercicio.dart';
 
 /// Formulário de exercício da área Admin: cadastro e, com [exercicioInicial],
 /// edição. O salvamento e a exclusão são fornecidos por callback.
@@ -57,6 +58,10 @@ class _NovoExercicioAdminScreenState extends State<NovoExercicioAdminScreen> {
 
   late String _dificuldade =
       widget.exercicioInicial?.dificuldade ?? widget.dificuldadeInicial;
+  late String _tipo = widget.exercicioInicial?.tipo ?? 'musculacao';
+
+  /// O tipo só se escolhe no cadastro; depois de criado, não muda.
+  bool get _edicao => widget.exercicioInicial != null;
 
   static const _dificuldades = [
     ('iniciante', 'Iniciante'),
@@ -95,6 +100,7 @@ class _NovoExercicioAdminScreenState extends State<NovoExercicioAdminScreen> {
             ? null
             : _descricaoController.text.trim(),
         dificuldade: _dificuldade,
+        tipo: _tipo,
       ),
     );
   }
@@ -138,6 +144,55 @@ class _NovoExercicioAdminScreenState extends State<NovoExercicioAdminScreen> {
                       maxLines: 2,
                       minLines: 1,
                     ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Tipo do exercício',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF64706D),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (_edicao) ...[
+                      Text(
+                        tipoDeExercicioExibicao(_tipo),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF26312F),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'O tipo não pode ser alterado depois de criado.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF78827F),
+                        ),
+                      ),
+                    ] else ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final tipo in tiposDeExercicio)
+                            _OpcaoDificuldade(
+                              rotulo: tipo.$2,
+                              selecionada: _tipo == tipo.$1,
+                              onSelecionar: () =>
+                                  setState(() => _tipo = tipo.$1),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Define o que se informa ao pôr o exercício num treino.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF78827F),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     const Text(
                       'Dificuldade',

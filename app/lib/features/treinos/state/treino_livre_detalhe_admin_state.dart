@@ -1,4 +1,5 @@
 import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
+import '../../exercicios/state/tipo_exercicio.dart';
 
 /// Estados e dados de apresentação do detalhe de um treino livre (Admin).
 enum EstadoTreinoLivreDetalheAdmin { carregando, erro, semConexao, dados }
@@ -10,20 +11,41 @@ class ExercicioDoTreinoAdminItem {
     required this.nome,
     required this.dificuldade,
     required this.ordem,
-    required this.series,
-    required this.repeticoes,
-    required this.carga,
+    this.tipo = 'musculacao',
+    this.series,
+    this.repeticoes,
+    this.carga,
+    this.duracaoMinutos,
+    this.duracaoSegundos,
   });
 
   final int idExercicio;
   final String nome;
   final String dificuldade;
   final int ordem;
-  final int series;
-  final int repeticoes;
+
+  /// Tipo do exercício: musculacao, cardio ou mobilidade. A prescrição tem a
+  /// forma dele: musculação (séries, repetições e carga), cardio (minutos) ou
+  /// mobilidade (séries e segundos). O que não é do tipo vem nulo.
+  final String tipo;
+  final int? series;
+  final int? repeticoes;
 
   /// Texto como cadastrado (ex.: "20 kg"); o banco guarda `carga` como texto.
-  final String carga;
+  final String? carga;
+  final int? duracaoMinutos;
+  final int? duracaoSegundos;
+
+  /// Resumo para o detalhe do treino, na forma do tipo.
+  String get resumo => resumoDaPrescricao(
+        tipo: tipo,
+        series: series,
+        repeticoes: repeticoes,
+        carga: carga,
+        duracaoMinutos: duracaoMinutos,
+        duracaoSegundos: duracaoSegundos,
+        longo: true,
+      );
 
   /// Reaproveita o item da biblioteca para abrir o detalhe do exercício.
   ExercicioBibliotecaAdminItem get comoItemDaBiblioteca =>
@@ -31,6 +53,7 @@ class ExercicioDoTreinoAdminItem {
         id: idExercicio,
         nome: nome,
         dificuldade: dificuldade,
+        tipo: tipo,
       );
 }
 
