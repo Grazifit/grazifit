@@ -19,6 +19,11 @@ class AulaAvulsaAdminScreen extends StatefulWidget {
     this.onTentarNovamente,
     this.onSalvar,
     this.agora = DateTime.now,
+    this.inicial,
+    this.titulo = 'Nova aula avulsa',
+    this.textoAcao = 'Criar aula',
+    this.travarDataHorarioProfessor = false,
+    this.mensagemDeErro,
   });
 
   final List<ProfessorAulaAvulsaOpcao> professores;
@@ -28,6 +33,17 @@ class AulaAvulsaAdminScreen extends StatefulWidget {
   /// Erro lançado aqui vira mensagem na tela; o formulário continua aberto.
   final Future<void> Function(NovaAulaAvulsaAdmin)? onSalvar;
   final DateTime Function() agora;
+
+  /// Valores já preenchidos (edição); nulo = formulário vazio.
+  final NovaAulaAvulsaAdmin? inicial;
+  final String titulo;
+  final String textoAcao;
+
+  /// Com alunos agendados, data, horário e professor não podem mudar.
+  final bool travarDataHorarioProfessor;
+
+  /// Texto do erro por código; nulo = [mensagemDoErro].
+  final String Function(ApiException)? mensagemDeErro;
 
   @override
   State<AulaAvulsaAdminScreen> createState() => _AulaAvulsaAdminScreenState();
@@ -47,22 +63,30 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   static const _fonte = 'Barlow';
 
   final _formKey = GlobalKey<FormState>();
-  DateTime? _data;
-  TimeOfDay? _horaInicio;
-  TimeOfDay? _horaFim;
-  int? _professorId;
-  String? _categoria;
-  TipoAulaAvulsaAdmin? _tipo;
-  int _vagas = 0;
+  late DateTime? _data = widget.inicial?.data;
+  late TimeOfDay? _horaInicio = _paraHora(widget.inicial?.horaInicio);
+  late TimeOfDay? _horaFim = _paraHora(widget.inicial?.horaFim);
+  late int? _professorId = widget.inicial?.professorId;
+  late String? _categoria = widget.inicial?.categoria;
+  late TipoAulaAvulsaAdmin? _tipo = widget.inicial?.tipo;
+  late int _vagas = widget.inicial?.vagasMaxima ?? 0;
   String? _erroData;
   String? _erroHorario;
   String? _erroVagas;
   bool _enviando = false;
 
+  bool get _travado => widget.travarDataHorarioProfessor;
+
+  static TimeOfDay? _paraHora(String? hhmm) {
+    if (hhmm == null) return null;
+    final partes = hhmm.split(':');
+    return TimeOfDay(hour: int.parse(partes[0]), minute: int.parse(partes[1]));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: appBarInterna(context, 'Nova aula avulsa'),
+        appBar: appBarInterna(context, widget.titulo),
         body: SafeArea(
           child: Form(
             key: _formKey,
@@ -85,7 +109,7 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
           ),
         ),
         bottomNavigationBar: BarraAcaoInferior(
-          texto: 'Criar aula',
+          texto: widget.textoAcao,
           onPressed: _enviando ? null : _salvar,
         ),
       );
@@ -101,7 +125,7 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       titulo: 'Data',
       valor: texto,
       erro: _erroData,
-      onTap: _selecionarData,
+      onTap: _travado ? null : _selecionarData,
     );
   }
 
@@ -116,14 +140,15 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       valor: texto,
       helper: 'Fim depois do início',
       erro: _erroHorario,
-      onTap: _selecionarHorario,
+      onTap: _travado ? null : _selecionarHorario,
     );
   }
 
   Widget _campoProfessor() {
     final habilitado =
         widget.estadoProfessores == EstadoProfessoresAulaAvulsa.dados &&
-        widget.professores.isNotEmpty;
+        widget.professores.isNotEmpty &&
+        !_travado;
     final textoEstado = switch (widget.estadoProfessores) {
       EstadoProfessoresAulaAvulsa.carregando => 'Carregando professores',
       EstadoProfessoresAulaAvulsa.vazio => 'Aguardando lista de professores',
@@ -482,7 +507,9 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            erro is ApiException ? mensagemDoErro(erro) : mensagemErroGeral,
+            erro is ApiException
+                ? (widget.mensagemDeErro ?? mensagemDoErro)(erro)
+                : mensagemErroGeral,
           ),
         ),
       );
@@ -507,7 +534,7 @@ class _CampoSelecao extends StatelessWidget {
 
   final String titulo;
   final String valor;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final String? helper;
   final String? erro;
 

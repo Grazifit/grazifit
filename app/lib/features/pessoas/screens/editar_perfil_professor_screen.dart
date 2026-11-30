@@ -47,8 +47,11 @@ class _EditarPerfilProfessorScreenState
       TextEditingController(text: widget.professor.telefone);
   late final _emailController =
       TextEditingController(text: widget.professor.email);
-  late final _cpfController =
-      TextEditingController(text: widget.professor.cpf ?? '');
+  late final _cpfController = TextEditingController(
+    text: widget.professor.cpf == null
+        ? ''
+        : Formatadores.cpf(widget.professor.cpf!),
+  );
 
   @override
   void dispose() {
@@ -137,6 +140,7 @@ class _EditarPerfilProfessorScreenState
                   CampoTexto(
                     label: 'CPF',
                     controller: _cpfController,
+                    hint: '—',
                     helper: 'Alteração pela academia',
                     keyboardType: TextInputType.number,
                   ),

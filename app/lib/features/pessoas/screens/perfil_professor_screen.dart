@@ -26,6 +26,10 @@ class PerfilProfessorScreen extends ConsumerWidget {
   /// Campo que o backend ainda não devolve.
   static const _semDado = '—';
 
+  /// Valor vazio ou ausente vira o traço, igual aos campos do perfil do aluno.
+  static String _valorOuTraco(String? valor) =>
+      (valor == null || valor.trim().isEmpty) ? _semDado : valor;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final perfil = ref.watch(perfilProfessorProvider);
@@ -55,15 +59,20 @@ class PerfilProfessorScreen extends ConsumerWidget {
                     // Valor em cima, rótulo embaixo (como no mockup).
                     CartaoLista(
                       itens: [
-                        ItemLista(titulo: p.email, subtitulo: 'E-mail'),
                         ItemLista(
-                          titulo: Formatadores.telefone(p.telefone),
+                          titulo: _valorOuTraco(p.email),
+                          subtitulo: 'E-mail',
+                        ),
+                        ItemLista(
+                          titulo: _valorOuTraco(
+                            Formatadores.telefone(p.telefone),
+                          ),
                           subtitulo: 'Telefone',
                         ),
                         ItemLista(
-                          titulo: p.cpf == null
-                              ? _semDado
-                              : Formatadores.cpf(p.cpf!),
+                          titulo: _valorOuTraco(
+                            p.cpf == null ? null : Formatadores.cpf(p.cpf!),
+                          ),
                           subtitulo: 'CPF',
                         ),
                       ],

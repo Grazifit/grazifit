@@ -30,6 +30,9 @@ abstract class AdminRepository {
 
   /// Cria uma aula avulsa.
   Future<void> criarAula(NovaAulaAvulsaAdmin aula);
+
+  /// Edita uma aula (`PATCH /aulas/<id>`) com os campos do formulário.
+  Future<void> atualizarAula(int idAula, NovaAulaAvulsaAdmin aula);
 }
 
 /// Implementação real de [AdminRepository].
@@ -134,8 +137,18 @@ class AdminRepositoryHttp implements AdminRepository {
 
   @override
   Future<void> criarAula(NovaAulaAvulsaAdmin aula) async {
+    await _api.post('/aulas', _corpoAula(aula));
+  }
+
+  @override
+  Future<void> atualizarAula(int idAula, NovaAulaAvulsaAdmin aula) async {
+    await _api.patch('/aulas/$idAula', _corpoAula(aula));
+  }
+
+  /// Todos os campos da aula; o backend só troca o que difere do atual.
+  Map<String, Object> _corpoAula(NovaAulaAvulsaAdmin aula) {
     final dia = aula.data;
-    await _api.post('/aulas', {
+    return {
       'id_professor': aula.professorId,
       'data': '${dia.year.toString().padLeft(4, '0')}-'
           '${dia.month.toString().padLeft(2, '0')}-'
@@ -145,7 +158,7 @@ class AdminRepositoryHttp implements AdminRepository {
       'tipo': aula.tipo.codigo,
       'categoria': aula.categoria,
       'vagas_maxima': aula.vagasMaxima,
-    });
+    };
   }
 
   @override

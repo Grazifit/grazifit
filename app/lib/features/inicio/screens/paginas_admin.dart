@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:shared/erros/codigo_erro.dart';
+
 import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../../aulas/data/aula_avulsa_admin_data.dart';
 import '../../aulas/data/aulas_admin_data.dart';
+import '../../aulas/data/aulas_professor_repository.dart';
 import '../../aulas/screens/aula_avulsa_admin_screen.dart';
+import '../../aulas/screens/detalhe_aula_screen.dart';
 import '../../aulas/screens/tela_aulas_admin.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
 import '../../pessoas/screens/cadastro_professor_screen.dart';
@@ -210,7 +215,29 @@ class PaginaAulasAdmin extends ConsumerWidget {
           DateTime(dia.year, dia.month, dia.day + delta),
       onTentarNovamente: () => ref.invalidate(aulasAdminProvider),
       onNovaAulaAvulsa: () => _abrirAulaAvulsa(context, ref),
+      onAbrirAula: (id) => _abrirDetalhe(context, ref, id),
     );
+  }
+
+  /// Ao voltar do detalhe, a lista recarrega (a aula pode ter sido cancelada ou editada).
+  Future<void> _abrirDetalhe(BuildContext context, WidgetRef ref, int id) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => DetalheAulaScreen(
+        idAula: id,
+        onEditar: (detalhe) => _editarAula(context, detalhe),
+      ),
+    ));
+    if (!context.mounted) return;
+    ref.invalidate(aulasAdminProvider);
+  }
+
+  Future<void> _editarAula(
+    BuildContext context,
+    AulaProfessorDetalhe detalhe,
+  ) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PaginaEditarAulaAdmin(detalhe: detalhe),
+    ));
   }
 
   /// Ao criar, a lista vai para o dia da aula criada e recarrega.
@@ -254,6 +281,67 @@ class PaginaAulaAvulsaAdmin extends ConsumerWidget {
     );
   }
 }
+
+/// Edição de aula: formulário preenchido com a aula; fecha ao salvar.
+class PaginaEditarAulaAdmin extends ConsumerWidget {
+  const PaginaEditarAulaAdmin({super.key, required this.detalhe});
+
+  final AulaProfessorDetalhe detalhe;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final v = ref.watch(professoresAulaAvulsaProvider);
+    final aula = detalhe.aula;
+    final ativos = v.valueOrNull ?? const <ProfessorAulaAvulsaOpcao>[];
+    // O professor atual entra mesmo que esteja inativo, para o campo não ficar vazio.
+    final professores = [
+      ...ativos,
+      if (!ativos.any((p) => p.id == aula.idProfessor!))
+        ProfessorAulaAvulsaOpcao(id: aula.idProfessor!, nome: aula.professor),
+    ];
+    final estado = v.isLoading
+        ? EstadoProfessoresAulaAvulsa.carregando
+        : v.hasError
+            ? (_semRede(v.error)
+                ? EstadoProfessoresAulaAvulsa.semConexao
+                : EstadoProfessoresAulaAvulsa.erro)
+            : EstadoProfessoresAulaAvulsa.dados;
+
+    return AulaAvulsaAdminScreen(
+      professores: professores,
+      estadoProfessores: estado,
+      onTentarNovamente: () => ref.invalidate(professoresAulaAvulsaProvider),
+      // TODO(produto): confirmar o título e o texto do botão de edição (Figma não tem).
+      titulo: 'Editar aula',
+      textoAcao: 'Salvar',
+      travarDataHorarioProfessor: detalhe.totalAlunos > 0,
+      mensagemDeErro: mensagemDoErroEdicaoAula,
+      inicial: NovaAulaAvulsaAdmin(
+        data: DateTime.parse(detalhe.data),
+        horaInicio: aula.horaInicio!,
+        horaFim: aula.horaFim!,
+        professorId: aula.idProfessor!,
+        tipo: TipoAulaAvulsaAdmin.values.firstWhere(
+          (t) => t.codigo == aula.codigoTipo,
+        ),
+        categoria: aula.codigoCategoria!,
+        vagasMaxima: aula.vagasTotais,
+      ),
+      onSalvar: (nova) async {
+        await Repositorios.admin.atualizarAula(aula.idAula, nova);
+        if (context.mounted) Navigator.of(context).pop();
+      },
+    );
+  }
+}
+
+/// Texto do erro ao editar: `REGISTRO_EM_USO` vem da trava de agendamentos,
+/// não de remoção, então não usa o texto de [mensagemDoErro].
+String mensagemDoErroEdicaoAula(ApiException erro) =>
+    erro.codigoErro == CodigoErro.registroEmUso
+        // TODO(produto): texto de REGISTRO_EM_USO na edição (Figma não tem).
+        ? 'Com alunos agendados, data, horário e professor não mudam, e as vagas não podem ficar abaixo da ocupação.'
+        : mensagemDoErro(erro);
 
 /// Liga a aba "Treinos" do admin (treinos livres) ao repositório.
 class PaginaTreinosLivresAdmin extends ConsumerWidget {

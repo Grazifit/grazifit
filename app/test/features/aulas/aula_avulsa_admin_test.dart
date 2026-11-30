@@ -170,6 +170,10 @@ class _AdminFalso implements AdminRepository {
   Future<void> criarAula(NovaAulaAvulsaAdmin aula) async => criadas.add(aula);
 
   @override
+  Future<void> atualizarAula(int idAula, NovaAulaAvulsaAdmin aula) =>
+      throw UnimplementedError();
+
+  @override
   Future<List<AulaListaAdminData>> buscarAulas(DateTime dia) async {
     diasConsultados.add(dia);
     return [

@@ -265,7 +265,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            valor,
+            valor.isEmpty ? '—' : valor,
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
@@ -333,7 +333,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
     );
   }
 
-  /// Informado pelo aluno no primeiro acesso; se vazio, mostra "Não informado".
+  /// Informado pelo aluno no primeiro acesso; se vazio, mostra "—".
   Widget _buildLinhaSaude(String rotulo, String? valor) {
     final texto = valor?.trim() ?? '';
     final informado = texto.isNotEmpty;
@@ -343,7 +343,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
         Text(rotulo, style: const TextStyle(fontSize: 11.5, color: kHint)),
         const SizedBox(height: 2),
         Text(
-          informado ? texto : 'Não informado',
+          informado ? texto : '—',
           style: TextStyle(
             fontSize: 13.5,
             height: 1.4,

@@ -17,6 +17,7 @@ class TelaAulasAdmin extends StatelessWidget {
     this.onMudarDia,
     this.onTentarNovamente,
     this.onNovaAulaAvulsa,
+    this.onAbrirAula,
   });
 
   final DateTime dia;
@@ -25,6 +26,9 @@ class TelaAulasAdmin extends StatelessWidget {
   final ValueChanged<int>? onMudarDia;
   final VoidCallback? onTentarNovamente;
   final VoidCallback? onNovaAulaAvulsa;
+
+  /// Recebe o id da aula tocada; abre o detalhe.
+  final ValueChanged<int>? onAbrirAula;
 
   static const _verde = Color(0xFF005B50);
   static const _texto = Color(0xFF33413F);
@@ -145,7 +149,12 @@ class TelaAulasAdmin extends StatelessWidget {
           children: [
             for (var i = 0; i < aulas.length; i++) ...[
               if (i > 0) const SizedBox(height: 12),
-              _CartaoAula(aula: aulas[i]),
+              _CartaoAula(
+                aula: aulas[i],
+                onTap: onAbrirAula == null
+                    ? null
+                    : () => onAbrirAula!(aulas[i].id),
+              ),
             ],
           ],
         );
@@ -154,21 +163,34 @@ class TelaAulasAdmin extends StatelessWidget {
 }
 
 class _CartaoAula extends StatelessWidget {
-  const _CartaoAula({required this.aula});
+  const _CartaoAula({required this.aula, this.onTap});
 
   final AulaListaAdminData aula;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final riscado = aula.cancelada;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(9),
+      child: InkWell(
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFFBECBC8)),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: const Color(0xFFBECBC8)),
+          ),
+          child: _conteudo(riscado),
+        ),
       ),
-      child: Column(
+    );
+  }
+
+  Widget _conteudo(bool riscado) {
+    return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -226,7 +248,6 @@ class _CartaoAula extends StatelessWidget {
             ),
           ),
         ],
-      ),
     );
   }
 }

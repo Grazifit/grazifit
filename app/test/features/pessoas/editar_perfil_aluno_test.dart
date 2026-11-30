@@ -180,7 +180,7 @@ void main() {
       for (final valor in [
         _perfil.nome,
         _perfil.email,
-        _perfil.cpf,
+        '529.982.247-25',
         _perfil.nascimento,
       ]) {
         expect(find.text(valor), findsOneWidget);

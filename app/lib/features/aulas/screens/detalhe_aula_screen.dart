@@ -24,15 +24,18 @@ import '../state/aulas_providers.dart';
 import '../widgets/cartao_aula.dart';
 
 class DetalheAulaScreen extends ConsumerWidget {
-  const DetalheAulaScreen({super.key, required this.idAula});
+  const DetalheAulaScreen({super.key, required this.idAula, this.onEditar});
 
   final int idAula;
+
+  /// Abre a edição da aula (só admin). Nulo esconde o botão.
+  final Future<void> Function(AulaProfessorDetalhe detalhe)? onEditar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final detalhe = ref.watch(detalheAulaProvider(idAula));
     final d = detalhe.valueOrNull;
-    if (d != null) return _DetalheAulaConteudo(detalhe: d);
+    if (d != null) return _DetalheAulaConteudo(detalhe: d, onEditar: onEditar);
 
     return Scaffold(
       appBar: appBarInterna(context, 'Detalhe da aula'),
@@ -49,9 +52,10 @@ class DetalheAulaScreen extends ConsumerWidget {
 }
 
 class _DetalheAulaConteudo extends ConsumerStatefulWidget {
-  const _DetalheAulaConteudo({required this.detalhe});
+  const _DetalheAulaConteudo({required this.detalhe, this.onEditar});
 
   final AulaProfessorDetalhe detalhe;
+  final Future<void> Function(AulaProfessorDetalhe detalhe)? onEditar;
 
   @override
   ConsumerState<_DetalheAulaConteudo> createState() =>
@@ -99,6 +103,16 @@ class _DetalheAulaConteudoState extends ConsumerState<_DetalheAulaConteudo> {
       MaterialPageRoute<void>(builder: (_) => ChamadaScreen(idAula: _idAula)),
     );
     if (mounted) ref.invalidate(detalheAulaProvider(_idAula));
+  }
+
+  /// Volta da edição com dados novos: recarrega o detalhe e a agenda.
+  Future<void> _editar() async {
+    final editar = widget.onEditar;
+    if (editar == null) return;
+    await editar(widget.detalhe);
+    if (!mounted) return;
+    ref.invalidate(detalheAulaProvider(_idAula));
+    ref.invalidate(agendaProfessorProvider);
   }
 
   Future<void> _confirmarCancelamento() async {
@@ -182,7 +196,8 @@ class _DetalheAulaConteudoState extends ConsumerState<_DetalheAulaConteudo> {
           ],
         ),
       ),
-      bottomNavigationBar: _cancelada
+      // Aula cancelada: professor não vê ações; admin vê Chamada e Editar desabilitadas.
+      bottomNavigationBar: _cancelada && widget.onEditar == null
           ? null
           : SafeArea(
               minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -207,13 +222,37 @@ class _DetalheAulaConteudoState extends ConsumerState<_DetalheAulaConteudo> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        onPressed: _fazerChamada,
+                        onPressed: _cancelada ? null : _fazerChamada,
                         child: const Text('Fazer chamada'),
                       ),
                     ),
                     const SizedBox(height: 16),
                   ],
-                  SizedBox(
+                  if (widget.onEditar != null) ...[
+                    SizedBox(
+                      height: 48,
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: corInstitucional,
+                          side: const BorderSide(color: corInstitucional),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          textStyle: const TextStyle(
+                            fontFamily: _fonteDetalhe,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        onPressed: _cancelada ? null : _editar,
+                        // TODO(produto): texto do botão Editar (Figma não tem).
+                        child: const Text('Editar'),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (!_cancelada) SizedBox(
                     height: 48,
                     width: double.infinity,
                     child: TextButton(

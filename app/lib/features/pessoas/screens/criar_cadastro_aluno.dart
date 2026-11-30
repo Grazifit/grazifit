@@ -513,7 +513,7 @@ class _CriarCadastroAlunoScreenState
           _buildCampo(
             label: 'Nascimento',
             controller: _nascCtrl,
-            hint: 'dd/mm/aaaa, anterior a hoje',
+            hint: 'dd/mm/aaaa',
             keyboardType: TextInputType.datetime,
             inputFormatters: [DataInputFormatter()],
             validator: Validadores.nascimento,

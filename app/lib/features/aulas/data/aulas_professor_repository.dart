@@ -23,6 +23,15 @@ class AulaProfessor {
   /// `AAAA-MM-DD` no fuso do aparelho, quando a aula foi cancelada.
   final String? dataCancelamento;
 
+  /// Campos de edição (formulário do admin), lidos do mesmo JSON da aula.
+  final int? idProfessor;
+  final String? codigoCategoria;
+  final String? codigoTipo;
+
+  /// `HH:MM`.
+  final String? horaInicio;
+  final String? horaFim;
+
   const AulaProfessor({
     required this.idAula,
     required this.horario,
@@ -33,6 +42,11 @@ class AulaProfessor {
     required this.vagasTotais,
     required this.status,
     this.dataCancelamento,
+    this.idProfessor,
+    this.codigoCategoria,
+    this.codigoTipo,
+    this.horaInicio,
+    this.horaFim,
   });
 
   bool get cancelada => status == StatusAula.cancelada;
@@ -52,6 +66,11 @@ class AulaProfessor {
       dataCancelamento: cancelamento == null
           ? null
           : dataParaJson(DateTime.parse(cancelamento).toLocal()),
+      idProfessor: json['id_professor'] as int?,
+      codigoCategoria: aula.categoria,
+      codigoTipo: aula.tipo,
+      horaInicio: aula.horarioInicio,
+      horaFim: aula.horarioFim,
     );
   }
 }

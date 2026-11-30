@@ -66,6 +66,15 @@ Future<void> _salvar(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('dica de nascimento mostra só dd/mm/aaaa', (tester) async {
+    await _abrir(tester, _RepositorioFalso());
+    await tester.tap(_campo('Nascimento'));
+    await tester.pump();
+
+    expect(find.text('dd/mm/aaaa'), findsOneWidget);
+    expect(find.textContaining('anterior a hoje'), findsNothing);
+  });
+
   group('o app bloqueia o envio e mostra o erro no campo', () {
     for (final senha in ['1234567', '1234567890123']) {
       testWidgets('senha com ${senha.length} caracteres', (tester) async {
