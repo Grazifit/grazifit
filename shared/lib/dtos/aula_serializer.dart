@@ -27,10 +27,12 @@ Map<String, dynamic> aulaToJson({
   required int? idProfessorCancelou,
   required int? idAdminCancelou,
   required int vagasOcupadas,
+  String? professor,
 }) {
   return {
     'id_aula': idAula,
     'id_professor': idProfessor,
+    'professor': ?professor,
     'id_cronograma': idCronograma,
     'data': dataParaJson(data),
     'hora_inicio': horaParaJson(horaInicio),

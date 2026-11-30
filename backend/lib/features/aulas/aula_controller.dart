@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/agendamento_serializer.dart';
@@ -42,6 +44,12 @@ class AulaController {
 
   static const int _limitPadrao = 20;
   static const int _limitMaximo = 100;
+
+  /// Teto do corpo da chamada, em bytes.
+  static const int _corpoChamadaMaximo = 64 * 1024;
+
+  /// Teto de itens por chamada; acima disso, 400 em `alunos`.
+  static const int _itensChamadaMaximo = 200;
 
   static const List<String> _camposAula = [
     'id_professor',
@@ -127,14 +135,18 @@ class AulaController {
         idProfessor: idProfessor,
       );
       final ocupadas = await _service.vagasOcupadas(identidade, [
-        for (final aula in pagina.itens) aula.idAula,
+        for (final aula in pagina.itens) aula.aula.idAula,
       ]);
       return _json(
         200,
         paginaToJson(
           itens: [
             for (final aula in pagina.itens)
-              _aulaJson(aula, ocupadas: ocupadas[aula.idAula]!),
+              _aulaJson(
+                aula.aula,
+                ocupadas: ocupadas[aula.aula.idAula]!,
+                professor: aula.professor,
+              ),
           ],
           limit: limit,
           offset: offset,
@@ -151,7 +163,14 @@ class AulaController {
     }
     return _comId(id, (idAula) async {
       final aula = await _service.buscarPorId(identidade, idAula);
-      return _json(200, await _aulaComOcupacao(identidade, aula));
+      return _json(
+        200,
+        await _aulaComOcupacao(
+          identidade,
+          aula.aula,
+          professor: aula.professor,
+        ),
+      );
     });
   }
 
@@ -266,9 +285,13 @@ class AulaController {
   Future<({List<PresencaInformada>? itens, Response? erro})> _lerPresencas(
     Request req,
   ) async {
+    final bytes = await _lerCorpoLimitado(req, _corpoChamadaMaximo);
+    if (bytes == null) {
+      return (itens: null, erro: _envelope(CodigoErro.corpoMuitoGrande));
+    }
     Object? corpo;
     try {
-      corpo = jsonDecode(await req.readAsString());
+      corpo = jsonDecode(utf8.decode(bytes));
     } on FormatException {
       return (itens: null, erro: _envelope(CodigoErro.jsonInvalido));
     }
@@ -276,6 +299,15 @@ class AulaController {
       return (
         itens: null,
         erro: _campoInvalido('corpo', 'Deve ser uma lista de {id, status}.'),
+      );
+    }
+    if (corpo.length > _itensChamadaMaximo) {
+      return (
+        itens: null,
+        erro: _campoInvalido(
+          'alunos',
+          'Maximo de $_itensChamadaMaximo itens por chamada.',
+        ),
       );
     }
 
@@ -484,6 +516,18 @@ class AulaController {
   int? _parametroInteiro(String? bruto, {required int padrao}) =>
       bruto == null ? padrao : int.tryParse(bruto);
 
+  /// Bytes do corpo ate [maximo]; acima disso devolve `null` sem ler o resto.
+  Future<List<int>?> _lerCorpoLimitado(Request req, int maximo) async {
+    final declarado = int.tryParse(req.headers['content-length'] ?? '');
+    if (declarado != null && declarado > maximo) return null;
+    final corpo = BytesBuilder(copy: false);
+    await for (final parte in req.read()) {
+      corpo.add(parte);
+      if (corpo.length > maximo) return null;
+    }
+    return corpo.takeBytes();
+  }
+
   Future<Map<String, dynamic>?> _lerObjeto(Request req) async {
     try {
       final corpo = jsonDecode(await req.readAsString());
@@ -507,7 +551,7 @@ class AulaController {
   Future<Response> _executar(Future<Response> Function() acao) async {
     try {
       return await acao();
-    } catch (erro, stackTrace) {
+    } catch (erro) {
       return switch (erro) {
         AcessoNegado() => _envelope(CodigoErro.acessoNegado),
         AulaException(:final codigo, :final campo) => _envelope(
@@ -518,24 +562,22 @@ class AulaController {
           _envelope(codigo, campo: campo, mensagem: mensagem),
         AgendamentoException(:final codigo, :final campo, :final mensagem) =>
           _envelope(codigo, campo: campo, mensagem: mensagem),
-        pg.ServerException() => _erroDoBanco(erro, stackTrace),
-        _ => _erroInterno(erro, stackTrace),
+        pg.ServerException() => _erroDoBanco(erro),
+        _ => _erroInterno(erro),
       };
     }
   }
 
   /// Sem mapeamento no tradutor, vira 500.
-  Response _erroDoBanco(pg.ServerException erro, StackTrace stackTrace) {
+  Response _erroDoBanco(pg.ServerException erro) {
     final codigo = traduzirErroBanco(erro);
-    if (codigo == null) return _erroInterno(erro, stackTrace);
+    if (codigo == null) return _erroInterno(erro);
     return _envelope(codigo);
   }
 
-  Response _erroInterno(Object erro, StackTrace stackTrace) {
-    // ignore: avoid_print
-    print('Erro em /aulas: $erro');
-    // ignore: avoid_print
-    print(stackTrace);
+  /// So o tipo do erro vai ao stderr: a mensagem pode trazer valores de linha.
+  Response _erroInterno(Object erro) {
+    stderr.writeln('ERRO_INTERNO em /aulas: ${erro.runtimeType}');
     return _envelope(CodigoErro.erroInterno);
   }
 
@@ -575,19 +617,30 @@ class AulaController {
     CodigoErro.campoObrigatorio => 'Campo obrigatorio ausente.',
     CodigoErro.campoInvalido => 'Campo invalido.',
     CodigoErro.erroInterno => 'Erro interno no servidor.',
+    CodigoErro.corpoMuitoGrande => 'Corpo da requisicao muito grande.',
     _ => 'Requisicao rejeitada.',
   };
 
   Future<Map<String, dynamic>> _aulaComOcupacao(
     Identidade identidade,
-    AulaData aula,
-  ) async {
+    AulaData aula, {
+    String? professor,
+  }) async {
     final ocupadas = await _service.vagasOcupadas(identidade, [aula.idAula]);
-    return _aulaJson(aula, ocupadas: ocupadas[aula.idAula]!);
+    return _aulaJson(
+      aula,
+      ocupadas: ocupadas[aula.idAula]!,
+      professor: professor,
+    );
   }
 
-  Map<String, dynamic> _aulaJson(AulaData aula, {required int ocupadas}) =>
+  Map<String, dynamic> _aulaJson(
+    AulaData aula, {
+    required int ocupadas,
+    String? professor,
+  }) =>
       aulaToJson(
+        professor: professor,
         idAula: aula.idAula,
         idProfessor: aula.idProfessor,
         idCronograma: aula.idCronograma,

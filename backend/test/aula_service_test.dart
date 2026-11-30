@@ -43,15 +43,21 @@ class _RepositorioFalso implements AulaRepository {
     status: true,
   );
 
+  AulaData? _aulaPorId(int idAula) => aula?.idAula == idAula ? aula : null;
+
   @override
-  Future<AulaData?> buscarPorId(int idAula) async =>
-      aula?.idAula == idAula ? aula : null;
+  Future<AulaComProfessor?> buscarPorId(int idAula) async {
+    final achada = _aulaPorId(idAula);
+    return achada == null
+        ? null
+        : AulaComProfessor(aula: achada, professor: 'Professor Aula');
+  }
 
   @override
   Future<AulaData?> buscarParaAtualizar(int idAula) async {
     expect(emTransacao, isTrue, reason: 'leitura com trava fora da transacao');
     chamadas.add('buscarParaAtualizar');
-    return buscarPorId(idAula);
+    return _aulaPorId(idAula);
   }
 
   @override
@@ -89,21 +95,35 @@ class _RepositorioFalso implements AulaRepository {
     );
   }
 
+  /// Filtro `idProfessor` recebido por [listar]; `null` = sem filtro.
+  int? idProfessorListado;
+
   @override
-  Future<List<AulaData>> listar({
+  Future<List<AulaComProfessor>> listar({
     required int limit,
     required int offset,
     PgDate? data,
     String? categoria,
     int? idProfessor,
-  }) async => [?aula];
+  }) async {
+    idProfessorListado = idProfessor;
+    return [
+      for (final a in [?aula])
+        if (idProfessor == null || a.idProfessor == idProfessor)
+          AulaComProfessor(aula: a, professor: 'Professor Aula'),
+    ];
+  }
 
   @override
   Future<int> contar({
     PgDate? data,
     String? categoria,
     int? idProfessor,
-  }) async => aula == null ? 0 : 1;
+  }) async => (await listar(
+    limit: 0,
+    offset: 0,
+    idProfessor: idProfessor,
+  )).length;
 
   @override
   Future<AulaData?> atualizar(
@@ -116,7 +136,7 @@ class _RepositorioFalso implements AulaRepository {
     String? categoria,
     int? vagasMaxima,
   }) async {
-    final atual = await buscarPorId(idAula);
+    final atual = _aulaPorId(idAula);
     if (atual == null) return null;
     ultimaAtualizacao = {
       'idProfessor': ?idProfessor,
@@ -409,13 +429,85 @@ void main() {
     test('os tres perfis leem; id inexistente e 404', () async {
       repo.aula = aulaDe();
       for (final quem in [admin, professor, aluno]) {
-        expect((await service.buscarPorId(quem, 1)).idAula, 1);
+        expect((await service.buscarPorId(quem, 1)).aula.idAula, 1);
         expect((await service.listar(quem, limit: 20, offset: 0)).total, 1);
       }
       await expectLater(
         service.buscarPorId(aluno, 2),
         throwsA(isA<AulaNotFoundException>()),
       );
+    });
+
+    test('professor le so a propria aula; outra e 404, igual a inexistente', () async {
+      repo.aula = aulaDe(idProfessor: outroProfessor.id);
+      await expectLater(
+        service.buscarPorId(professor, 1),
+        throwsA(isA<AulaNotFoundException>()),
+      );
+      expect((await service.buscarPorId(outroProfessor, 1)).aula.idAula, 1);
+
+      repo.aula = aulaDe(idProfessor: professor.id);
+      expect((await service.buscarPorId(professor, 1)).aula.idAula, 1);
+
+      await expectLater(
+        service.buscarPorId(professor, 2),
+        throwsA(isA<AulaNotFoundException>()),
+      );
+    });
+
+    test('admin e aluno leem aula de qualquer professor', () async {
+      repo.aula = aulaDe(idProfessor: outroProfessor.id);
+      expect((await service.buscarPorId(admin, 1)).aula.idAula, 1);
+      expect((await service.buscarPorId(aluno, 1)).aula.idAula, 1);
+    });
+
+    test('professor lista so as proprias aulas: sem filtro vira o proprio id', () async {
+      repo.aula = aulaDe(idProfessor: outroProfessor.id);
+      final semFiltro = await service.listar(professor, limit: 20, offset: 0);
+      expect(semFiltro.total, 0);
+      expect(semFiltro.itens, isEmpty);
+      expect(repo.idProfessorListado, professor.id);
+
+      repo.aula = aulaDe(idProfessor: professor.id);
+      final propria = await service.listar(
+        professor,
+        limit: 20,
+        offset: 0,
+        idProfessor: professor.id,
+      );
+      expect(propria.total, 1);
+      expect(repo.idProfessorListado, professor.id);
+    });
+
+    test('professor com idProfessor de outro recebe 403 sem listar', () async {
+      repo.aula = aulaDe(idProfessor: outroProfessor.id);
+      repo.idProfessorListado = null;
+      await expectLater(
+        service.listar(
+          professor,
+          limit: 20,
+          offset: 0,
+          idProfessor: outroProfessor.id,
+        ),
+        throwsA(isA<AcessoNegado>()),
+      );
+      expect(repo.idProfessorListado, isNull);
+    });
+
+    test('aluno e admin listam com o filtro recebido, sem restricao de dono', () async {
+      repo.aula = aulaDe(idProfessor: outroProfessor.id);
+      expect((await service.listar(aluno, limit: 20, offset: 0)).total, 1);
+      expect(repo.idProfessorListado, isNull);
+      expect(
+        (await service.listar(
+          admin,
+          limit: 20,
+          offset: 0,
+          idProfessor: outroProfessor.id,
+        )).total,
+        1,
+      );
+      expect(repo.idProfessorListado, outroProfessor.id);
     });
 
     test('listar recusa categoria fora do schema', () async {
@@ -492,7 +584,12 @@ void main() {
       repo.aula = aulaDe();
       await expectLater(
         atualizar(outroProfessor, vagas: 8),
-        throwsA(isA<AcessoNegado>()),
+        throwsA(isA<AulaNotFoundException>()),
+      );
+      repo.aula = aulaDe(status: false);
+      await expectLater(
+        atualizar(outroProfessor, vagas: 8),
+        throwsA(isA<AulaNotFoundException>()),
       );
     });
 
@@ -695,11 +792,11 @@ void main() {
         );
       });
 
-      test('quem nao pode editar recebe 403 antes da regra do ano', () async {
+      test('outro professor recebe 404 e aluno 403, antes da regra do ano', () async {
         repo.aula = aulaDe();
         await expectLater(
           atualizar(outroProfessor, data: DateTime(2027, 1, 5)),
-          throwsA(isA<AcessoNegado>()),
+          throwsA(isA<AulaNotFoundException>()),
         );
         await expectLater(
           atualizar(aluno, data: DateTime(0, 1, 1)),
@@ -713,7 +810,7 @@ void main() {
           repo.aula = aulaDe();
           await expectLater(
             atualizar(outroProfessor, data: DateTime(2026, 6, 9)),
-            throwsA(isA<AcessoNegado>()),
+            throwsA(isA<AulaNotFoundException>()),
           );
 
           // Propria aula, ja realizada hoje (10:00-11:00).
@@ -941,9 +1038,9 @@ void main() {
       );
     });
 
-    test('professor de outra aula e aluno recebem 403; nada muda', () async {
+    test('professor de outra aula recebe 404 e aluno 403; nada muda', () async {
       repo.aula = aulaDe(idProfessor: professor.id);
-      await expectLater(cancelar(outroProfessor), throwsA(isA<AcessoNegado>()));
+      await expectLater(cancelar(outroProfessor), throwsA(isA<AulaNotFoundException>()));
       await expectLater(cancelar(aluno), throwsA(isA<AcessoNegado>()));
       expect(repo.ultimoCancelamento, isNull);
       expect(repo.chamadas, isNot(contains('cascata')));
@@ -1020,7 +1117,7 @@ void main() {
       expect((await cancelar(professor)).status, isFalse);
     });
 
-    test('403 vem antes do 409 de aula realizada', () async {
+    test('404 vem antes do 409 de aula realizada', () async {
       final (dia, inicio, fim) = realizadaHoje;
       repo.aula = aulaDe(
         idProfessor: professor.id,
@@ -1028,10 +1125,10 @@ void main() {
         horaInicio: Duration(hours: inicio),
         horaFim: Duration(hours: fim),
       );
-      await expectLater(cancelar(outroProfessor), throwsA(isA<AcessoNegado>()));
+      await expectLater(cancelar(outroProfessor), throwsA(isA<AulaNotFoundException>()));
     });
 
-    test('ja cancelada devolve o estado atual sem gravar nada', () async {
+    test('ja cancelada devolve 409 AULA_INATIVA sem gravar nada', () async {
       final antes = aulaDe(status: false).copyWith(
         idProfessorCancelou: const Value(10),
         dataCancelamento: Value(PgDateTime(DateTime.utc(2026, 6, 1, 15))),
@@ -1039,18 +1136,23 @@ void main() {
       for (final identidade in [admin, professor]) {
         repo.aula = antes;
         repo.chamadas.clear();
-        final aula = await cancelar(identidade);
-        expect(aula, antes);
-        expect(repo.chamadas, ['inicio', 'buscarParaAtualizar', 'fim']);
+        await expectLater(
+          cancelar(identidade),
+          throwsA(conflito(CodigoErro.aulaInativa)),
+        );
       }
       expect(repo.ultimoCancelamento, isNull);
+      expect(repo.chamadas, isNot(contains('cascata')));
 
-      // Ja cancelada e realizada: continua devolvendo o estado, sem 409.
+      // Ja cancelada e realizada: continua 409 AULA_INATIVA, nao AULA_DATA_PASSADA.
       repo.aula = antes.copyWith(data: PgDate(year: 2026, month: 6, day: 9));
-      expect((await cancelar(admin)).status, isFalse);
+      await expectLater(
+        cancelar(admin),
+        throwsA(conflito(CodigoErro.aulaInativa)),
+      );
 
-      // Professor de outra aula recebe 403 mesmo com a aula ja cancelada.
-      await expectLater(cancelar(outroProfessor), throwsA(isA<AcessoNegado>()));
+      // Professor de outra aula recebe 404 mesmo com a aula ja cancelada.
+      await expectLater(cancelar(outroProfessor), throwsA(isA<AulaNotFoundException>()));
     });
   });
 
@@ -1090,9 +1192,9 @@ void main() {
       expect((await listar(professor)).itens, itens);
     });
 
-    test('professor de outra aula e aluno recebem 403', () async {
+    test('professor de outra aula recebe 404 e aluno 403', () async {
       repo.aula = aulaDe(idProfessor: professor.id);
-      await expectLater(listar(outroProfessor), throwsA(isA<AcessoNegado>()));
+      await expectLater(listar(outroProfessor), throwsA(isA<AulaNotFoundException>()));
       await expectLater(listar(aluno), throwsA(isA<AcessoNegado>()));
       expect(repo.chamadas, isNot(contains('listarAgendados')));
       expect(repo.chamadas, isNot(contains('contarAgendados')));

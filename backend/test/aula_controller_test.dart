@@ -59,11 +59,13 @@ class _ServicoFalso implements AulaService {
   });
 
   @override
-  Future<AulaData> buscarPorId(Identidade identidade, int idAula) =>
-      _responder({'idAula': idAula});
+  Future<AulaComProfessor> buscarPorId(Identidade identidade, int idAula) async {
+    await _responder({'idAula': idAula});
+    return AulaComProfessor(aula: _aula, professor: 'Professora Ana');
+  }
 
   @override
-  Future<({List<AulaData> itens, int total})> listar(
+  Future<({List<AulaComProfessor> itens, int total})> listar(
     Identidade identidade, {
     required int limit,
     required int offset,
@@ -79,7 +81,10 @@ class _ServicoFalso implements AulaService {
       'idProfessor': idProfessor,
     };
     if (erro != null) throw erro!;
-    return (itens: [_aula], total: 41);
+    return (
+      itens: [AulaComProfessor(aula: _aula, professor: 'Professora Ana')],
+      total: 41,
+    );
   }
 
   @override
@@ -347,6 +352,30 @@ void main() {
   });
 
   group('GET /aulas', () {
+    test('professor com idProfessor de outro: 403 ACESSO_NEGADO', () async {
+      servico.erro = const AcessoNegado();
+      esperaErro(
+        await chamar(
+          'GET',
+          '/aulas?idProfessor=20',
+          identidade: const Identidade(id: 10, papel: Papel.professor),
+        ),
+        403,
+        CodigoErro.acessoNegado,
+      );
+    });
+
+    test('professor e aluno listam: 200 com o filtro do service', () async {
+      for (final identidade in [
+        const Identidade(id: 10, papel: Papel.professor),
+        const Identidade(id: 5, papel: Papel.aluno),
+      ]) {
+        final r = await chamar('GET', '/aulas', identidade: identidade);
+        expect(r.$1, 200);
+        expect(r.$2['total'], 41);
+      }
+    });
+
     test('pagina com padrao limit=20 offset=0 e total da colecao', () async {
       final r = await chamar('GET', '/aulas');
       expect(r.$1, 200);
@@ -355,6 +384,13 @@ void main() {
       expect(r.$2['total'], 41);
       final itens = (r.$2['itens'] as List).cast<Map<String, dynamic>>();
       expect(itens.single['id_aula'], 7);
+    });
+
+    test('cada item traz professor com o nome do professor da aula', () async {
+      final r = await chamar('GET', '/aulas');
+      final itens = (r.$2['itens'] as List).cast<Map<String, dynamic>>();
+      expect(itens.single['professor'], 'Professora Ana');
+      expect(itens.single['id_professor'], 10);
     });
 
     test('repassa os filtros ao service', () async {
@@ -392,10 +428,35 @@ void main() {
   });
 
   group('GET /aulas/<id>', () {
+    test('professor de outra aula: 404 REGISTRO_NAO_ENCONTRADO; a propria: 200', () async {
+      servico.erro = const AulaNotFoundException();
+      esperaErro(
+        await chamar(
+          'GET',
+          '/aulas/7',
+          identidade: const Identidade(id: 20, papel: Papel.professor),
+        ),
+        404,
+        CodigoErro.registroNaoEncontrado,
+      );
+      servico.erro = null;
+      final r = await chamar(
+        'GET',
+        '/aulas/7',
+        identidade: const Identidade(id: 10, papel: Papel.professor),
+      );
+      expect(r.$1, 200);
+    });
+
     test('200 com o DTO', () async {
       final r = await chamar('GET', '/aulas/7');
       expect(r.$1, 200);
       expect(servico.recebido, {'idAula': 7});
+    });
+
+    test('traz professor com o nome do professor da aula', () async {
+      final r = await chamar('GET', '/aulas/7');
+      expect(r.$2['professor'], 'Professora Ana');
     });
 
     test('id nao numerico e 400; inexistente e 404', () async {
@@ -533,7 +594,22 @@ void main() {
       expect(r.$1, 200);
       expect(r.$2['cancelado_por'], 'professor');
       expect(r.$2['data_cancelamento'], '2026-06-10T15:30:00.000Z');
+      expect(r.$2.keys, isNot(contains('id_admin_cancelou')));
+      expect(r.$2.keys, isNot(contains('id_professor_cancelou')));
       expect(servico.recebido, {'idAula': 7, 'papel': Papel.professor});
+    });
+
+    test('ids de quem cancelou nao saem no JSON de nenhum perfil', () async {
+      servico.cancelada = canceladaPor(idProfessor: 10, idAdmin: 1);
+      for (final identidade in [
+        const Identidade(id: 10, papel: Papel.professor),
+        _admin,
+      ]) {
+        final r = await chamar('POST', '/aulas/7/cancelar', identidade: identidade);
+        expect(r.$1, 200, reason: jsonEncode(r.$2));
+        expect(r.$2.keys, isNot(contains('id_admin_cancelou')));
+        expect(r.$2.keys, isNot(contains('id_professor_cancelou')));
+      }
     });
 
     test('corpo enviado e ignorado', () async {
@@ -910,6 +986,45 @@ void main() {
         identidade: professor,
       );
       esperaErroChamada(r, 400, CodigoErro.campoInvalido, 'id');
+    });
+
+    test('corpo acima de 64 KB: 413 CORPO_MUITO_GRANDE; nada e gravado', () async {
+      final corpo = '[${' ' * (64 * 1024)}{"id":1,"status":"presente"}]';
+      final r = await chamar(
+        'PATCH',
+        '/aulas/1/chamada',
+        corpo: corpo,
+        identidade: professor,
+      );
+      esperaErroChamada(r, 413, CodigoErro.corpoMuitoGrande);
+      expect(repoChamada.agendamentos.first.status, 'agendado');
+    });
+
+    test('mais de 200 itens: 400 CAMPO_INVALIDO em alunos; nada e gravado', () async {
+      final lista = [
+        for (var i = 1; i <= 201; i++) {'id': i, 'status': 'presente'},
+      ];
+      final r = await chamar(
+        'PATCH',
+        '/aulas/1/chamada',
+        corpo: lista,
+        identidade: professor,
+      );
+      esperaErroChamada(r, 400, CodigoErro.campoInvalido, 'alunos');
+      expect(repoChamada.agendamentos.first.status, 'agendado');
+    });
+
+    test('200 itens passam do teto de itens (campo alunos nao e recusado)', () async {
+      final lista = [
+        for (var i = 1; i <= 200; i++) {'id': i, 'status': 'presente'},
+      ];
+      final r = await chamar(
+        'PATCH',
+        '/aulas/1/chamada',
+        corpo: lista,
+        identidade: professor,
+      );
+      expect(r.$2['campo'], isNot('alunos'));
     });
 
     test('corpo que nao e JSON: 400 JSON_INVALIDO', () async {
