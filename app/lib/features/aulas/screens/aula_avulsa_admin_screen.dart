@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
-import '../../../core/design_system/components/texto_apoio.dart';
 import '../data/aula_avulsa_admin_data.dart';
 
 enum EstadoProfessoresAulaAvulsa { carregando, vazio, erro, semConexao, dados }
 
-/// Formulário Admin para criar uma aula sem cronograma (D13).
+/// Formulário Admin para criar uma aula sem cronograma.
 /// Dados e ações são recebidos por construtor, sem chamada de rede.
 class AulaAvulsaAdminScreen extends StatefulWidget {
   const AulaAvulsaAdminScreen({
@@ -53,10 +52,6 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                const TextoApoio(
-                  'Aula avulsa é o único caminho para o tipo personal (D13).',
-                ),
-                const SizedBox(height: 20),
                 _campoData(),
                 const SizedBox(height: 20),
                 _campoHorario(),

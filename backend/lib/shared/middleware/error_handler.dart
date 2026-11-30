@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:postgres/postgres.dart' as pg;
+import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:shelf/shelf.dart';
 
@@ -14,6 +15,13 @@ Middleware errorHandler() =>
         return await innerHandler(request);
       } on AcessoNegado {
         return _erro(403, CodigoErro.acessoNegado, 'Acesso negado.');
+      } on EnderecoInvalido catch (erro) {
+        return _erro(
+          400,
+          erro.codigo,
+          erro.mensagem,
+          campo: erro.campo,
+        );
       } on pg.ServerException catch (erro) {
         final codigo = traduzirErroBanco(erro);
         if (codigo == null) {
@@ -33,8 +41,17 @@ Middleware errorHandler() =>
       }
     };
 
-Response _erro(int status, CodigoErro codigo, String mensagem) => Response(
+Response _erro(
+  int status,
+  CodigoErro codigo,
+  String mensagem, {
+  String? campo,
+}) => Response(
   status,
-  body: jsonEncode({'codigo': codigo.valor, 'mensagem': mensagem}),
+  body: jsonEncode({
+    'codigo': codigo.valor,
+    'mensagem': mensagem,
+    'campo': ?campo,
+  }),
   headers: {'Content-Type': 'application/json; charset=utf-8'},
 );

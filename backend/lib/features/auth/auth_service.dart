@@ -37,8 +37,9 @@ class AuthService {
     }
 
     final token = _tokens.emitir(conta.identidade);
+    var primeiroAcesso = false;
     try {
-      await _repository.registrarSessao(
+      primeiroAcesso = await _repository.registrarSessao(
         token,
         conta.identidade,
         senhaHashEsperada: conta.senhaHash,
@@ -58,6 +59,7 @@ class AuthService {
       id: conta.identidade.id,
       papel: conta.identidade.papel.name,
       nome: conta.nome,
+      primeiroAcesso: primeiroAcesso,
     );
   }
 

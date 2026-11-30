@@ -9,6 +9,8 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/state/auth_controller.dart';
 import '../../features/auth/state/auth_state.dart';
 import '../../features/aulas/screens/minha_agenda_screen.dart';
+import '../../features/pessoas/screens/boas_vindas_alunos.dart';
+import '../data/repositorios.dart';
 import 'admin_shell_screen.dart';
 import 'rotas.dart';
 
@@ -39,7 +41,14 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       final inicio = Rotas.inicioDe(sessao.papel);
       if (inicio == null) return Rotas.login;
-      if (local == Rotas.login || local == '/') return inicio;
+
+      // Primeiro acesso do aluno: boas-vindas antes da Agenda. Depende do
+      // `primeiro_acesso` do login; no login seguinte ele vem falso.
+      final boasVindas = sessao.papel == 'aluno' && sessao.primeiroAcesso;
+      if (local == Rotas.login || local == '/') {
+        return boasVindas ? Rotas.boasVindasAluno : inicio;
+      }
+      if (local == Rotas.boasVindasAluno) return boasVindas ? null : inicio;
       return local == inicio ? null : inicio;
     },
     routes: [
@@ -47,6 +56,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Rotas.aluno,
         builder: (_, __) => const TelaAgendaAluno(),
+      ),
+      GoRoute(
+        path: Rotas.boasVindasAluno,
+        builder: (context, _) {
+          final sessao = ref.read(authControllerProvider).sessao;
+          return TelaBoasVindasAluno(
+            nomeAluno: sessao?.nome ?? '',
+            repository: Repositorios.perfil,
+            aoConcluir: () => context.go(Rotas.aluno),
+          );
+        },
       ),
       GoRoute(
         path: Rotas.professor,

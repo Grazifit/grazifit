@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/state/busca_com_debounce.dart';
-
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/biblioteca_exercicios_admin_state.dart';
 
@@ -14,6 +12,7 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
     this.exercicios = const [],
     this.onAbrirTreinosLivres,
     this.onSelecionarExercicio,
+    this.onNovoExercicio,
     this.onTentarNovamente,
     this.onNavegar,
   });
@@ -22,6 +21,9 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
   final List<ExercicioBibliotecaAdminItem> exercicios;
   final VoidCallback? onAbrirTreinosLivres;
   final ValueChanged<ExercicioBibliotecaAdminItem>? onSelecionarExercicio;
+
+  /// Botão "Novo exercício". Sem callback, o botão não aparece.
+  final VoidCallback? onNovoExercicio;
   final VoidCallback? onTentarNovamente;
   final ValueChanged<int>? onNavegar;
 
@@ -32,7 +34,7 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
 
 class _BibliotecaExerciciosAdminScreenState
     extends State<BibliotecaExerciciosAdminScreen> {
-  final _buscaController = BuscaComDebounce();
+  final _buscaController = TextEditingController();
   final _dificuldadesSelecionadas = <String>{};
 
   @override
@@ -44,166 +46,156 @@ class _BibliotecaExerciciosAdminScreenState
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 430),
-        child: Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Expanded(
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                        sliver: SliverMainAxisGroup(
-                          slivers: [
-                            SliverToBoxAdapter(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const Text(
-                                    'Treinos',
-                                    style: TextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF26312F),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Row(
-                                    children: [
-                                      _AbaBiblioteca(
-                                        rotulo: 'Treinos livres',
-                                        selecionada: false,
-                                        onTap: _abrirTreinosLivres,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      const _AbaBiblioteca(
-                                        rotulo: 'Exercícios',
-                                        selecionada: true,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 16),
-                                  _campoBusca(),
-                                  const SizedBox(height: 12),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      _FiltroDificuldade(
-                                        rotulo: 'Iniciante',
-                                        selecionado: _dificuldadesSelecionadas
-                                            .contains('iniciante'),
-                                        onTap: () =>
-                                            _alternarDificuldade('iniciante'),
-                                      ),
-                                      _FiltroDificuldade(
-                                        rotulo: 'Avançado',
-                                        selecionado: _dificuldadesSelecionadas
-                                            .contains('avancado'),
-                                        onTap: () =>
-                                            _alternarDificuldade('avancado'),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 16),
-                                ],
-                              ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 430),
+          child: Scaffold(
+            floatingActionButton: widget.onNovoExercicio == null
+                ? null
+                : FloatingActionButton.extended(
+                    onPressed: widget.onNovoExercicio,
+                    backgroundColor: corInstitucional,
+                    foregroundColor: Colors.white,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Novo exercício'),
+                  ),
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        widget.onNovoExercicio == null ? 20 : 88,
+                      ),
+                      children: [
+                        const Text(
+                          'Treinos',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF26312F),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            _AbaBiblioteca(
+                              rotulo: 'Treinos livres',
+                              selecionada: false,
+                              onTap: _abrirTreinosLivres,
                             ),
-                            ValueListenableBuilder<String>(
-                              valueListenable: _buscaController.termo,
-                              builder: (context, termo, child) =>
-                                  _conteudo(termo),
+                            const SizedBox(width: 8),
+                            const _AbaBiblioteca(
+                              rotulo: 'Exercícios',
+                              selecionada: true,
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        _campoBusca(),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _FiltroDificuldade(
+                              rotulo: 'Iniciante',
+                              selecionado: _dificuldadesSelecionadas
+                                  .contains('iniciante'),
+                              onTap: () => _alternarDificuldade('iniciante'),
+                            ),
+                            _FiltroDificuldade(
+                              rotulo: 'Avançado',
+                              selecionado: _dificuldadesSelecionadas
+                                  .contains('avancado'),
+                              onTap: () => _alternarDificuldade('avancado'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        _conteudo(),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
+            ),
+            bottomNavigationBar: _NavegacaoAdmin(
+              onSelecionar: _navegar,
             ),
           ),
-          bottomNavigationBar: _NavegacaoAdmin(onSelecionar: _navegar),
         ),
-      ),
-    );
+      );
   }
 
   Widget _campoBusca() {
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: _buscaController,
-      builder: (context, valor, child) => TextField(
-        controller: _buscaController,
-        decoration: InputDecoration(
-          hintText: 'Buscar exercício',
-          hintStyle: const TextStyle(color: Color(0xFF8A9492), fontSize: 14),
-          prefixIcon: const Icon(Icons.search, color: corInstitucional),
-          suffixIcon: valor.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Limpar busca',
-                  icon: const Icon(Icons.close),
-                  onPressed: _buscaController.clear,
-                ),
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFFBECBC8)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: Color(0xFFBECBC8)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(5),
-            borderSide: const BorderSide(color: corInstitucional),
-          ),
+    return TextField(
+      controller: _buscaController,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        hintText: 'Buscar exercício',
+        hintStyle: const TextStyle(color: Color(0xFF8A9492), fontSize: 14),
+        prefixIcon: const Icon(Icons.search, color: corInstitucional),
+        suffixIcon: _buscaController.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Limpar busca',
+                icon: const Icon(Icons.close),
+                onPressed: () {
+                  _buscaController.clear();
+                  setState(() {});
+                },
+              ),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(5),
+          borderSide: const BorderSide(color: Color(0xFFBECBC8)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(5),
+          borderSide: const BorderSide(color: Color(0xFFBECBC8)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(5),
+          borderSide: const BorderSide(color: corInstitucional),
         ),
       ),
     );
   }
 
-  Widget _conteudo(String consulta) {
+  Widget _conteudo() {
     switch (widget.estado) {
       case EstadoBibliotecaExerciciosAdmin.carregando:
-        return const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(
-              child: CircularProgressIndicator(color: corInstitucional),
-            ),
-          ),
+        return const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator(color: corInstitucional)),
         );
       case EstadoBibliotecaExerciciosAdmin.erro:
       case EstadoBibliotecaExerciciosAdmin.semConexao:
         final semConexao =
             widget.estado == EstadoBibliotecaExerciciosAdmin.semConexao;
-        return SliverToBoxAdapter(
-          child: _EstadoBiblioteca(
-            icone: semConexao ? Icons.cloud_off_outlined : Icons.error_outline,
-            mensagem: semConexao
-                ? 'Sem conexão. Confira sua internet e tente novamente.'
-                : 'Não foi possível carregar os exercícios.',
-            onTentarNovamente: widget.onTentarNovamente,
-          ),
+        return _EstadoBiblioteca(
+          icone: semConexao ? Icons.cloud_off_outlined : Icons.error_outline,
+          mensagem: semConexao
+              ? 'Sem conexão. Confira sua internet e tente novamente.'
+              : 'Não foi possível carregar os exercícios.',
+          onTentarNovamente: widget.onTentarNovamente,
         );
       case EstadoBibliotecaExerciciosAdmin.vazio:
       case EstadoBibliotecaExerciciosAdmin.dados:
-        final exercicios = _exerciciosFiltrados(consulta);
+        final exercicios = _exerciciosFiltrados;
         if (exercicios.isEmpty) {
-          final temBusca =
-              consulta.isNotEmpty || _dificuldadesSelecionadas.isNotEmpty;
-          return SliverToBoxAdapter(
-            child: _ListaVazia(
-              mensagem: temBusca
-                  ? 'Nenhum exercício encontrado para os filtros selecionados.'
-                  : 'Nenhum exercício disponível no momento.',
-            ),
+          final temBusca = _buscaController.text.trim().isNotEmpty ||
+              _dificuldadesSelecionadas.isNotEmpty;
+          return _ListaVazia(
+            mensagem: temBusca
+                ? 'Nenhum exercício encontrado para os filtros selecionados.'
+                : 'Nenhum exercício disponível no momento.',
           );
         }
         return _ListaExercicios(
@@ -220,12 +212,12 @@ class _BibliotecaExerciciosAdminScreenState
     }
   }
 
-  List<ExercicioBibliotecaAdminItem> _exerciciosFiltrados(String consulta) {
+  List<ExercicioBibliotecaAdminItem> get _exerciciosFiltrados {
+    final consulta = _buscaController.text.trim().toLowerCase();
     return widget.exercicios.where((exercicio) {
       final correspondeBusca =
           consulta.isEmpty || exercicio.nome.toLowerCase().contains(consulta);
-      final correspondeDificuldade =
-          _dificuldadesSelecionadas.isEmpty ||
+      final correspondeDificuldade = _dificuldadesSelecionadas.isEmpty ||
           _dificuldadesSelecionadas.contains(exercicio.dificuldade);
       return correspondeBusca && correspondeDificuldade;
     }).toList();
@@ -347,12 +339,11 @@ class _ListaExercicios extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverList.builder(
-      itemCount: exercicios.length,
-      itemBuilder: (context, indice) => Material(
-        color: Colors.white,
-        child: Column(
-          children: [
+    return Material(
+      color: Colors.white,
+      child: Column(
+        children: [
+          for (var indice = 0; indice < exercicios.length; indice++) ...[
             if (indice > 0) const Divider(height: 1, color: corDivisor),
             InkWell(
               onTap: onSelecionar == null
@@ -396,7 +387,7 @@ class _ListaExercicios extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -485,12 +476,14 @@ class _NavegacaoAdmin extends StatelessWidget {
                         Container(
                           width: 28,
                           height: 3,
-                          color: indice == 3
-                              ? Colors.white
-                              : Colors.transparent,
+                          color: indice == 3 ? Colors.white : Colors.transparent,
                         ),
                         const SizedBox(height: 7),
-                        Icon(_itens[indice].$1, size: 22, color: Colors.white),
+                        Icon(
+                          _itens[indice].$1,
+                          size: 22,
+                          color: Colors.white,
+                        ),
                         const SizedBox(height: 3),
                         Text(
                           _itens[indice].$2,

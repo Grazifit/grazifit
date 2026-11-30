@@ -4,12 +4,12 @@
 // CPF inválido etc.) é contrato de backend: CPF_EM_USO, EMAIL_EM_USO,
 // CPF_INVALIDO, EMAIL_INVALIDO (arquitetura §7).
 
+import 'package:shared/validacoes/senha.dart';
+
 abstract final class Validadores {
-  /// TODO(specs): regra de senha provisória (a do cadastro de professor).
-  /// Não consta em nenhum RF/RNF nem em D59 (que só fixa Argon2id + pepper no
-  /// hash). Confirmar com o time/backend; vale para professor E aluno.
+  /// Texto de ajuda do campo de senha. A regra está em `RegraSenha` (shared).
   static const textoRegraSenha =
-      'Mínimo 8 caracteres, 1 maiúscula e 1 caractere especial';
+      'De 8 a 12 caracteres, 1 maiúscula e 1 caractere especial';
 
   static String _digitos(String? v) => (v ?? '').replaceAll(RegExp(r'\D'), '');
 
@@ -24,18 +24,8 @@ abstract final class Validadores {
     return regex.hasMatch((v ?? '').trim()) ? null : 'E-mail inválido';
   }
 
-  static String? senha(String? v) {
-    final valor = v ?? '';
-    if (valor.length < 8) return 'Mínimo de 8 caracteres';
-    if (!RegExp(r'[A-Z]').hasMatch(valor)) {
-      return 'Inclua ao menos 1 letra maiúscula';
-    }
-    if (!RegExp(r'''[!@#$%^&*(),.?":{}|<>_\-+=/\\\[\];~`]''')
-        .hasMatch(valor)) {
-      return 'Inclua ao menos 1 caractere especial';
-    }
-    return null;
-  }
+  static String? senha(String? v) =>
+      RegraSenha.validar(v ?? '')?.mensagem;
 
   static String? telefone(String? v) =>
       _digitos(v).length >= 10 ? null : 'Telefone obrigatório';

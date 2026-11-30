@@ -22,8 +22,11 @@ class _ContasFalsas implements AuthRepository {
   @override
   Future<bool> contaAtiva(Identidade identidade) async => true;
 
+  /// Alunos cujo acesso o login registrou.
+  final List<int> acessosAluno = [];
+
   @override
-  Future<void> registrarSessao(
+  Future<bool> registrarSessao(
     TokenEmitido token,
     Identidade identidade, {
     required String senhaHashEsperada,
@@ -33,6 +36,10 @@ class _ContasFalsas implements AuthRepository {
       jtiHash: token.jtiHash,
       expiraEm: token.expiraEm,
     );
+    if (identidade.papel != Papel.aluno) return false;
+    final primeiro = !acessosAluno.contains(identidade.id);
+    acessosAluno.add(identidade.id);
+    return primeiro;
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/formatadores.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../treinos/screens/tela_treino_aluno.dart';
@@ -189,9 +190,12 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
               children: [
                 _buildCampo(valor: perfil.email, rotulo: 'E-mail'),
                 const SizedBox(height: 10),
-                _buildCampo(valor: perfil.telefone, rotulo: 'Telefone'),
+                _buildCampo(
+                  valor: Formatadores.telefone(perfil.telefone),
+                  rotulo: 'Telefone',
+                ),
                 const SizedBox(height: 10),
-                _buildCampo(valor: perfil.cpf, rotulo: 'CPF'),
+                _buildCampo(valor: Formatadores.cpf(perfil.cpf), rotulo: 'CPF'),
                 const SizedBox(height: 10),
                 _buildCampo(valor: perfil.nascimento, rotulo: 'Nascimento'),
                 const SizedBox(height: 18),
