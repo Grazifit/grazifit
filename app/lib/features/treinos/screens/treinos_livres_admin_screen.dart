@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_livres_admin_state.dart';
+import '../widgets/abas_treinos_admin.dart';
 
 /// Lista de treinos livres disponíveis aos alunos, na área do Admin.
 /// Os dados e a navegação são fornecidos pela composição/integracão futura.
@@ -12,6 +13,7 @@ class TreinosLivresAdminScreen extends StatelessWidget {
     this.treinos = const [],
     this.onAbrirTreino,
     this.onAbrirExercicios,
+    this.onAbrirPersonalizados,
     this.onNovoTreino,
     this.onTentarNovamente,
     this.onNavegar,
@@ -23,6 +25,7 @@ class TreinosLivresAdminScreen extends StatelessWidget {
   final List<TreinoLivreAdminItem> treinos;
   final ValueChanged<TreinoLivreAdminItem>? onAbrirTreino;
   final VoidCallback? onAbrirExercicios;
+  final VoidCallback? onAbrirPersonalizados;
 
   /// Quando informado, mostra o botão "Novo treino".
   final VoidCallback? onNovoTreino;
@@ -69,20 +72,10 @@ class TreinosLivresAdminScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            _AbaTreinos(
-                              rotulo: 'Treinos livres',
-                              selecionada: true,
-                              onTap: null,
-                            ),
-                            const SizedBox(width: 8),
-                            _AbaTreinos(
-                              rotulo: 'Exercícios',
-                              selecionada: false,
-                              onTap: () => _abrirExercicios(context),
-                            ),
-                          ],
+                        AbasTreinosAdmin(
+                          atual: 0,
+                          onExercicios: () => _abrirExercicios(context),
+                          onPersonalizados: () => _abrirPersonalizados(context),
                         ),
                         const SizedBox(height: 16),
                         const Text(
@@ -134,6 +127,15 @@ class TreinosLivresAdminScreen extends StatelessWidget {
     }
   }
 
+  void _abrirPersonalizados(BuildContext context) {
+    final callback = onAbrirPersonalizados;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    _avisar(context, 'Treinos personalizados aguardando integração.');
+  }
+
   void _abrirExercicios(BuildContext context) {
     final callback = onAbrirExercicios;
     if (callback != null) {
@@ -158,41 +160,6 @@ class TreinosLivresAdminScreen extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(mensagem)));
-  }
-}
-
-class _AbaTreinos extends StatelessWidget {
-  const _AbaTreinos({
-    required this.rotulo,
-    required this.selecionada,
-    required this.onTap,
-  });
-
-  final String rotulo;
-  final bool selecionada;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selecionada ? corInstitucional : corSuperficieSuave,
-      borderRadius: BorderRadius.circular(5),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Text(
-            rotulo,
-            style: TextStyle(
-              color: selecionada ? Colors.white : const Color(0xFF33413F),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

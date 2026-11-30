@@ -43,10 +43,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// O `Wrap` dos filtros de dificuldade: o ultimo (o primeiro e o das abas).
+  final filtros = find.byType(Wrap).last;
+
   /// O chip de filtro. O mesmo texto aparece em cada item da lista (a
   /// dificuldade do exercicio), por isso a busca fica restrita ao `Wrap`.
   Finder chip(String rotulo) =>
-      find.descendant(of: find.byType(Wrap), matching: find.text(rotulo));
+      find.descendant(of: filtros, matching: find.text(rotulo));
 
   void espera(List<String> visiveis) {
     for (final e in exercicios) {
@@ -66,7 +69,7 @@ void main() {
     // Ordem dos chips no Wrap (a posicao na tela depende da largura da fonte).
     final rotulos = tester
         .widgetList<Text>(
-          find.descendant(of: find.byType(Wrap), matching: find.byType(Text)),
+          find.descendant(of: filtros, matching: find.byType(Text)),
         )
         .map((t) => t.data)
         .toList();

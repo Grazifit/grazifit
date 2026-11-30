@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
+import '../../../core/design_system/components/campo_selecao.dart';
 import '../../../core/design_system/components/campo_texto.dart';
 import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
+import '../state/treinos_personalizados_admin_state.dart';
 
 enum TipoTreinoLivreAdmin {
   resistencia('resistencia', 'Resistência'),
@@ -45,6 +47,8 @@ class TreinoLivreAdminDraft {
     required this.tipo,
     required this.exercicios,
     this.tipoAlterado = false,
+    this.idAluno,
+    this.idProfessor,
   });
 
   final String nome;
@@ -55,6 +59,10 @@ class TreinoLivreAdminDraft {
   /// não está entre as opções da tela (ex.: criado pela API como `forca`), o
   /// tipo só deve ser enviado se foi escolhido de fato.
   final bool tipoAlterado;
+
+  /// Aluno e professor escolhidos (só no treino personalizado).
+  final int? idAluno;
+  final int? idProfessor;
 }
 
 /// Montagem de treino livre. Com [edicao], é a edição de um treino existente:
@@ -76,6 +84,12 @@ class MontarTreinoLivreAdminScreen extends StatefulWidget {
     this.onEditarExercicio,
     this.onExcluirTreino,
     this.excluindo = false,
+    this.personalizado = false,
+    this.alunoInicial,
+    this.professorInicial,
+    this.onEscolherAluno,
+    this.onEscolherProfessor,
+    this.ajudaNome = 'Disponível para todos os alunos',
   });
 
   final List<ExercicioTreinoLivreAdmin> exerciciosIniciais;
@@ -105,6 +119,22 @@ class MontarTreinoLivreAdminScreen extends StatefulWidget {
   /// indicador e salvar/excluir ficam desativados.
   final bool excluindo;
 
+  /// Treino personalizado: mostra a escolha do aluno e do professor, que são
+  /// obrigatórios (`ck_treino_origem`).
+  final bool personalizado;
+  final PessoaAdminItem? alunoInicial;
+  final PessoaAdminItem? professorInicial;
+
+  /// Abre a lista para escolher; recebe quem já está escolhido e devolve a
+  /// nova escolha, ou nulo se cancelou.
+  final Future<PessoaAdminItem?> Function(PessoaAdminItem? atual)?
+      onEscolherAluno;
+  final Future<PessoaAdminItem?> Function(PessoaAdminItem? atual)?
+      onEscolherProfessor;
+
+  /// Texto de apoio sob o nome do treino.
+  final String ajudaNome;
+
   @override
   State<MontarTreinoLivreAdminScreen> createState() =>
       _MontarTreinoLivreAdminScreenState();
@@ -129,6 +159,9 @@ class _MontarTreinoLivreAdminScreenState
   bool _tipoAlterado = false;
   bool _adicionandoExercicio = false;
   bool _salvando = false;
+  late PessoaAdminItem? _aluno = widget.alunoInicial;
+  late PessoaAdminItem? _professor = widget.professorInicial;
+  bool _mostrarErroPessoas = false;
 
   @override
   void dispose() {
@@ -191,8 +224,28 @@ class _MontarTreinoLivreAdminScreenState
     }
   }
 
+  Future<void> _escolherAluno() async {
+    final escolher = widget.onEscolherAluno;
+    if (escolher == null) return;
+    final novo = await escolher(_aluno);
+    if (!mounted || novo == null) return;
+    setState(() => _aluno = novo);
+  }
+
+  Future<void> _escolherProfessor() async {
+    final escolher = widget.onEscolherProfessor;
+    if (escolher == null) return;
+    final novo = await escolher(_professor);
+    if (!mounted || novo == null) return;
+    setState(() => _professor = novo);
+  }
+
   Future<void> _salvarTreino() async {
-    if (!_formKey.currentState!.validate() || _salvando) return;
+    final formularioValido = _formKey.currentState!.validate();
+    final faltaPessoa =
+        widget.personalizado && (_aluno == null || _professor == null);
+    if (faltaPessoa) setState(() => _mostrarErroPessoas = true);
+    if (!formularioValido || faltaPessoa || _salvando) return;
 
     final salvar = widget.onSalvarTreino;
     if (salvar == null) {
@@ -205,6 +258,8 @@ class _MontarTreinoLivreAdminScreenState
       tipo: _tipo,
       exercicios: List.unmodifiable([for (final i in _itens) i.exercicio]),
       tipoAlterado: _tipoAlterado,
+      idAluno: _aluno?.id,
+      idProfessor: _professor?.id,
     );
 
     setState(() => _salvando = true);
@@ -242,7 +297,7 @@ class _MontarTreinoLivreAdminScreenState
                     CampoTexto(
                       label: 'Nome do treino',
                       controller: _nomeController,
-                      helper: 'Disponível para todos os alunos',
+                      helper: widget.ajudaNome,
                       textCapitalization: TextCapitalization.sentences,
                       validator: (valor) {
                         if (valor == null || valor.trim().isEmpty) {
@@ -254,6 +309,28 @@ class _MontarTreinoLivreAdminScreenState
                         return null;
                       },
                     ),
+                    if (widget.personalizado) ...[
+                      const SizedBox(height: 24),
+                      CampoSelecao(
+                        label: 'Aluno',
+                        valor: _aluno?.nome,
+                        hint: 'Selecionar aluno',
+                        onTap: _escolherAluno,
+                        erro: _mostrarErroPessoas && _aluno == null
+                            ? 'Escolha o aluno.'
+                            : null,
+                      ),
+                      const SizedBox(height: 20),
+                      CampoSelecao(
+                        label: 'Professor',
+                        valor: _professor?.nome,
+                        hint: 'Selecionar professor',
+                        onTap: _escolherProfessor,
+                        erro: _mostrarErroPessoas && _professor == null
+                            ? 'Escolha o professor.'
+                            : null,
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     const Text(
                       'Tipo do treino',

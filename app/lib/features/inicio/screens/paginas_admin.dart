@@ -20,6 +20,7 @@ import '../../pessoas/screens/criar_cadastro_aluno.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
 import '../../treinos/screens/treino_livre_detalhe_admin_screen.dart';
 import '../../treinos/screens/pagina_montar_treino_livre_admin.dart';
+import '../../treinos/screens/pagina_treinos_personalizados_admin.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
 import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
@@ -243,14 +244,16 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
           builder: (_) => PaginaTreinoLivreDetalheAdmin(id: treino.id),
         ),
       ),
-      onAbrirExercicios: () async {
-        final destino = await Navigator.of(context).push<int>(
-          MaterialPageRoute(
-            builder: (_) => const PaginaBibliotecaExerciciosAdmin(),
-          ),
-        );
-        if (destino != null) onNavegar?.call(destino);
-      },
+      onAbrirExercicios: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaBibliotecaExerciciosAdmin(onNavegar: onNavegar),
+        ),
+      ),
+      onAbrirPersonalizados: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
+        ),
+      ),
       onNovoTreino: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => const PaginaMontarTreinoLivreAdmin(),
@@ -267,9 +270,17 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
 /// Com [modoSelecao] (usado ao montar um treino), tocar num exercício fecha a
 /// página devolvendo o item, e o botão de novo exercício não aparece.
 class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
-  const PaginaBibliotecaExerciciosAdmin({super.key, this.modoSelecao = false});
+  const PaginaBibliotecaExerciciosAdmin({
+    super.key,
+    this.modoSelecao = false,
+    this.onNavegar,
+  });
 
   final bool modoSelecao;
+
+  /// Troca de aba na casca quando o Admin sai pelo rodapé (0 Início, 1 Pessoas,
+  /// 2 Aulas). Sem ele, o rodapé só fecha a página.
+  final ValueChanged<int>? onNavegar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -289,11 +300,18 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
       exercicios: v.valueOrNull ?? const [],
       // Já estamos dentro da aba Treinos: voltar leva à lista de treinos.
       onAbrirTreinosLivres: () => Navigator.of(context).maybePop(),
-      // Outra aba do rodapé: fecha devolvendo o destino, e a casca troca de
-      // aba. Na seleção de exercício (montar treino), só cancela.
-      onNavegar: (indice) => modoSelecao
-          ? Navigator.of(context).maybePop()
-          : Navigator.of(context).pop<int>(indice),
+      onAbrirPersonalizados: () => Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
+        ),
+      ),
+      // Outra aba do rodapé: a casca troca de aba e as telas abertas por cima
+      // dela se fecham. Na seleção de exercício (montar treino), só cancela.
+      onNavegar: (indice) => navegarPeloRodape(
+        context,
+        indice,
+        onNavegar: modoSelecao ? null : onNavegar,
+      ),
       onSelecionarExercicio: (exercicio) => modoSelecao
           ? Navigator.of(context).pop(exercicio)
           : Navigator.of(context).push(
@@ -438,6 +456,22 @@ class _PaginaNovoExercicioAdminState
   Widget build(BuildContext context) {
     return NovoExercicioAdminScreen(salvando: _salvando, onSalvar: _salvar);
   }
+}
+
+/// Sai de uma tela aberta por cima da casca do Admin pelo rodapé: avisa a casca
+/// (que troca de aba) e fecha as telas empilhadas até chegar a ela. Sem
+/// [onNavegar], só fecha a tela atual.
+void navegarPeloRodape(
+  BuildContext context,
+  int indice, {
+  ValueChanged<int>? onNavegar,
+}) {
+  if (onNavegar == null) {
+    Navigator.of(context).maybePop();
+    return;
+  }
+  onNavegar(indice);
+  Navigator.of(context).popUntil((rota) => rota.isFirst);
 }
 
 enum _ResultadoEdicaoExercicio { salvo, excluido }

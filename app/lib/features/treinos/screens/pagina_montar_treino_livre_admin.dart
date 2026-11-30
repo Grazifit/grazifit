@@ -26,7 +26,7 @@ class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
   const PaginaMontarTreinoLivreAdmin({super.key});
 
   Future<ExercicioTreinoLivreAdmin?> _adicionar(BuildContext context) =>
-      _escolherExercicio(context);
+      escolherExercicioParaTreino(context);
 
   Future<void> _salvar(
     BuildContext context,
@@ -38,7 +38,7 @@ class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
     await Repositorios.admin.criarTreinoLivre(
       nome: treino.nome,
       tipo: treino.tipo.codigo,
-      exercicios: _paraRepositorio(treino.exercicios),
+      exercicios: exerciciosParaRepositorio(treino.exercicios),
     );
     ref.invalidate(treinosLivresAdminProvider);
     messenger
@@ -57,7 +57,7 @@ class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
 
 /// Abre a biblioteca em modo de seleção e, escolhido o exercício, a tela que
 /// pede séries, repetições e carga. Nulo se o Admin desistiu em qualquer passo.
-Future<ExercicioTreinoLivreAdmin?> _escolherExercicio(
+Future<ExercicioTreinoLivreAdmin?> escolherExercicioParaTreino(
   BuildContext context,
 ) async {
   final escolhido = await Navigator.of(context).push<Object?>(
@@ -79,7 +79,7 @@ Future<ExercicioTreinoLivreAdmin?> _escolherExercicio(
 }
 
 /// Edita séries, repetições e carga de um exercício que já está no treino.
-Future<ExercicioTreinoLivreAdmin?> _editarDadosDoExercicio(
+Future<ExercicioTreinoLivreAdmin?> editarDadosDoExercicioNoTreino(
   BuildContext context,
   ExercicioTreinoLivreAdmin exercicio,
 ) {
@@ -97,7 +97,7 @@ Future<ExercicioTreinoLivreAdmin?> _editarDadosDoExercicio(
 /// Resultado da página de edição, para o detalhe saber se deve fechar.
 enum ResultadoEdicaoTreinoLivre { salvo, excluido }
 
-List<ExercicioDoTreinoLivre> _paraRepositorio(
+List<ExercicioDoTreinoLivre> exerciciosParaRepositorio(
   List<ExercicioTreinoLivreAdmin> exercicios,
 ) => [
   for (final e in exercicios)
@@ -152,7 +152,7 @@ class _PaginaEditarTreinoLivreAdminState
         treino.id,
         nome: draft.nome,
         tipo: draft.tipoAlterado || tipoConhecido ? draft.tipo.codigo : null,
-        exercicios: _paraRepositorio(draft.exercicios),
+        exercicios: exerciciosParaRepositorio(draft.exercicios),
       );
     } on ApiException catch (erro) {
       if (!mounted) return;
@@ -234,8 +234,8 @@ class _PaginaEditarTreinoLivreAdminState
             carga: e.carga,
           ),
       ],
-      onAdicionarExercicio: () => _escolherExercicio(context),
-      onEditarExercicio: (e) => _editarDadosDoExercicio(context, e),
+      onAdicionarExercicio: () => escolherExercicioParaTreino(context),
+      onEditarExercicio: (e) => editarDadosDoExercicioNoTreino(context, e),
       onSalvarTreino: _salvar,
       onExcluirTreino: _excluir,
       excluindo: _excluindo,

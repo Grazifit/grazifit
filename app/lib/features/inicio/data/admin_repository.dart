@@ -9,6 +9,7 @@ import '../../exercicios/state/exercicio_detalhe_admin_state.dart';
 import '../../exercicios/state/novo_exercicio_admin_form_state.dart';
 import '../../pessoas/data/usuarios_admin_data.dart';
 import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
+import '../../treinos/state/treinos_personalizados_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
 import 'inicio_admin_data.dart';
 
@@ -45,6 +46,43 @@ abstract class AdminRepository {
 
   /// Cadastra um exercício (`POST /exercicio`). Lança [ApiException] em erro.
   Future<void> criarExercicio(NovoExercicioAdminInput dados);
+
+  /// Treinos personalizados (`GET /treinos?origem=personalizado`), com o nome
+  /// do aluno e do professor de cada um.
+  Future<List<TreinoPersonalizadoAdminItem>> buscarTreinosPersonalizados();
+
+  /// Um treino (`GET /treinos/:id`), com aluno e professor quando é
+  /// personalizado. O admin lê qualquer treino.
+  Future<TreinoLivreDetalheAdminData> buscarTreino(int id);
+
+  /// Todos os alunos / professores, para escolher ao montar um treino.
+  Future<List<PessoaAdminItem>> buscarAlunosParaSelecao();
+  Future<List<PessoaAdminItem>> buscarProfessoresParaSelecao();
+
+  /// Cria um treino personalizado (`POST /treinos`). O Admin liga qualquer
+  /// aluno e professor: não exige vínculo ativo.
+  Future<void> criarTreinoPersonalizado({
+    required String nome,
+    required String tipo,
+    required int idAluno,
+    required int idProfessor,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  });
+
+  /// Altera um treino personalizado (`PATCH /treinos/:id`), inclusive o aluno
+  /// e o professor, que trocam juntos. Sem [tipo], o tipo atual permanece.
+  Future<void> atualizarTreinoPersonalizado(
+    int id, {
+    required String nome,
+    String? tipo,
+    required int idAluno,
+    required int idProfessor,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  });
+
+  /// Exclui um treino personalizado (`DELETE /treinos/:id`). Treino com
+  /// execuções no histórico sobe como [ApiException] `REGISTRO_EM_USO`.
+  Future<void> excluirTreinoPersonalizado(int id);
 
   /// Altera um treino livre (`PATCH /treinos/:id`): nome, tipo e a lista de
   /// exercícios, que **substitui** a anterior (a ordem é a da lista). Sem
@@ -168,12 +206,22 @@ class AdminRepositoryHttp implements AdminRepository {
   }
 
   @override
-  Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id) async {
-    final t = await _api.get('/treinos/livres/$id');
+  Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id) async =>
+      _detalheDoTreino(await _api.get('/treinos/livres/$id'));
+
+  @override
+  Future<TreinoLivreDetalheAdminData> buscarTreino(int id) async =>
+      _detalheDoTreino(await _api.get('/treinos/$id'));
+
+  TreinoLivreDetalheAdminData _detalheDoTreino(Map<String, dynamic> t) {
     return TreinoLivreDetalheAdminData(
       id: t['id_treino'] as int,
       nome: t['nome'] as String,
       tipo: t['tipo'] as String,
+      idAluno: t['id_aluno'] as int?,
+      idProfessor: t['id_professor'] as int?,
+      alunoNome: t['aluno_nome'] as String?,
+      professorNome: t['professor_nome'] as String?,
       exercicios: ((t['exercicios'] as List<dynamic>?) ?? const [])
           .cast<Map<String, dynamic>>()
           .map((e) => ExercicioDoTreinoAdminItem(
@@ -187,6 +235,112 @@ class AdminRepositoryHttp implements AdminRepository {
               ))
           .toList(),
     );
+  }
+
+  @override
+  Future<List<TreinoPersonalizadoAdminItem>>
+      buscarTreinosPersonalizados() async {
+    final json = await _api.get(
+      '/treinos',
+      query: const {'origem': 'personalizado', 'limit': '100', 'offset': '0'},
+    );
+    return ((json['itens'] as List<dynamic>?) ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map((t) => TreinoPersonalizadoAdminItem(
+              id: t['id_treino'] as int,
+              nome: t['nome'] as String,
+              tipo: t['tipo'] as String,
+              alunoNome: (t['aluno_nome'] as String?) ?? '',
+              professorNome: (t['professor_nome'] as String?) ?? '',
+            ))
+        .toList();
+  }
+
+  @override
+  Future<List<PessoaAdminItem>> buscarAlunosParaSelecao() =>
+      _todasAsPessoas('/aluno', 'id_aluno');
+
+  @override
+  Future<List<PessoaAdminItem>> buscarProfessoresParaSelecao() =>
+      _todasAsPessoas('/professor', 'id_professor');
+
+  /// Todas as páginas de uma listagem (o backend limita a 100 por página).
+  Future<List<PessoaAdminItem>> _todasAsPessoas(
+    String rota,
+    String chaveId,
+  ) async {
+    final pessoas = <PessoaAdminItem>[];
+    var offset = 0;
+    while (true) {
+      final json = await _api.get(
+        rota,
+        query: {'limit': '100', 'offset': '$offset'},
+      );
+      final pagina = ((json['itens'] as List<dynamic>?) ?? const [])
+          .cast<Map<String, dynamic>>();
+      pessoas.addAll(
+        pagina.map(
+          (p) => PessoaAdminItem(id: p[chaveId] as int, nome: p['nome'] as String),
+        ),
+      );
+      offset += pagina.length;
+      final total = json['total'] as int? ?? pessoas.length;
+      if (pagina.isEmpty || offset >= total) break;
+    }
+    pessoas.sort((a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()));
+    return pessoas;
+  }
+
+  List<Map<String, Object>> _exerciciosJson(
+    List<ExercicioDoTreinoLivre> exercicios,
+  ) => [
+        for (final e in exercicios)
+          {
+            'id_exercicio': e.idExercicio,
+            'series': e.series,
+            'repeticoes': e.repeticoes,
+            'carga': e.carga,
+          },
+      ];
+
+  @override
+  Future<void> criarTreinoPersonalizado({
+    required String nome,
+    required String tipo,
+    required int idAluno,
+    required int idProfessor,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  }) async {
+    await _api.post('/treinos', {
+      'nome': nome,
+      'tipo': tipo,
+      'id_aluno': idAluno,
+      'id_professor': idProfessor,
+      'exercicios': _exerciciosJson(exercicios),
+    });
+  }
+
+  @override
+  Future<void> atualizarTreinoPersonalizado(
+    int id, {
+    required String nome,
+    String? tipo,
+    required int idAluno,
+    required int idProfessor,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  }) async {
+    await _api.patch('/treinos/$id', {
+      'nome': nome,
+      'tipo': ?tipo,
+      'id_aluno': idAluno,
+      'id_professor': idProfessor,
+      'exercicios': _exerciciosJson(exercicios),
+    });
+  }
+
+  @override
+  Future<void> excluirTreinoPersonalizado(int id) async {
+    await _api.delete('/treinos/$id');
   }
 
   @override

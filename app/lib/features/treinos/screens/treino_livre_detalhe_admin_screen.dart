@@ -100,6 +100,15 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (item.alunoNome != null || item.professorNome != null) ...[
+              const SizedBox(height: 24),
+              if (item.alunoNome != null)
+                _LinhaPessoa(titulo: 'Aluno', nome: item.alunoNome!),
+              if (item.alunoNome != null && item.professorNome != null)
+                const SizedBox(height: 16),
+              if (item.professorNome != null)
+                _LinhaPessoa(titulo: 'Professor', nome: item.professorNome!),
+            ],
             const SizedBox(height: 24),
             const Text(
               'Exercícios',
@@ -235,6 +244,41 @@ class _EstadoDetalhe extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Aluno ou professor ligado ao treino (só o treino personalizado tem).
+class _LinhaPessoa extends StatelessWidget {
+  const _LinhaPessoa({required this.titulo, required this.nome});
+
+  final String titulo;
+  final String nome;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titulo,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF64706D),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          color: Colors.white,
+          child: Text(
+            nome,
+            style: const TextStyle(fontSize: 14, color: Color(0xFF26312F)),
+          ),
+        ),
+      ],
     );
   }
 }
