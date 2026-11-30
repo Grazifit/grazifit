@@ -9,7 +9,10 @@ import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_personalizados_admin_state.dart';
 
+/// Tipos do domínio, na ordem dos filtros das listas.
 enum TipoTreinoLivreAdmin {
+  forca('forca', 'Força'),
+  hipertrofia('hipertrofia', 'Hipertrofia'),
   resistencia('resistencia', 'Resistência'),
   cardio('cardio', 'Cardio'),
   mobilidade('mobilidade', 'Mobilidade');
@@ -56,7 +59,7 @@ class TreinoLivreAdminDraft {
   final List<ExercicioTreinoLivreAdmin> exercicios;
 
   /// `true` quando o Admin tocou em um tipo. Na edição de um treino cujo tipo
-  /// não está entre as opções da tela (ex.: criado pela API como `forca`), o
+  /// não está entre as opções da tela (valor fora do domínio conhecido), o
   /// tipo só deve ser enviado se foi escolhido de fato.
   final bool tipoAlterado;
 

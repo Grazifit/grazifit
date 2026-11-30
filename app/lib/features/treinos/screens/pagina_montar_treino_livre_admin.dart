@@ -143,7 +143,7 @@ class _PaginaEditarTreinoLivreAdminState
   Future<void> _salvar(TreinoLivreAdminDraft draft) async {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    // Tipo fora das opções da tela (ex.: `forca`): só vai se foi escolhido.
+    // Tipo fora das opções da tela (valor desconhecido): só vai se foi escolhido.
     final tipoConhecido = TipoTreinoLivreAdmin.values.any(
       (t) => t.codigo == treino.tipo,
     );

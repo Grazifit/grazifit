@@ -387,6 +387,31 @@ void main() {
       expect(toques, 0);
     });
 
+    testWidgets('oferece Força e Hipertrofia e envia o escolhido', (
+      tester,
+    ) async {
+      telaGrande(tester);
+      final salvos = <TreinoLivreAdminDraft>[];
+      await tester.pumpWidget(
+        tela(tipoInicial: null, onSalvar: (d) async => salvos.add(d)),
+      );
+      expect(find.text('Força'), findsOneWidget);
+      expect(find.text('Hipertrofia'), findsOneWidget);
+
+      await tester.tap(find.text('Hipertrofia'));
+      await tester.pump();
+      await tester.tap(find.text('Salvar alterações'));
+      await tester.pumpAndSettle();
+      expect(salvos.last.tipo, TipoTreinoLivreAdmin.hipertrofia);
+      expect(salvos.last.tipoAlterado, isTrue);
+
+      await tester.tap(find.text('Força'));
+      await tester.pump();
+      await tester.tap(find.text('Salvar alterações'));
+      await tester.pumpAndSettle();
+      expect(salvos.last.tipo, TipoTreinoLivreAdmin.forca);
+    });
+
     testWidgets('tipo fora das opcoes: so e enviado se o Admin escolher', (
       tester,
     ) async {
@@ -603,10 +628,25 @@ void main() {
       expect(find.text('Salvar alterações'), findsOneWidget);
     });
 
-    testWidgets('tipo fora das opcoes (forca) nao e sobrescrito ao salvar', (
+    testWidgets('tipo forca e uma opcao valida e segue ao salvar', (
       tester,
     ) async {
       final admin = _AdminFalso(tipo: 'forca');
+      await abrir(tester, admin);
+      await editar(tester);
+
+      await tester.tap(find.byIcon(Icons.delete_outline).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar alterações'));
+      await tester.pumpAndSettle();
+
+      expect(admin.atualizacoes.single.tipo, 'forca');
+    });
+
+    testWidgets('tipo desconhecido nao e sobrescrito ao salvar', (
+      tester,
+    ) async {
+      final admin = _AdminFalso(tipo: 'outro');
       await abrir(tester, admin);
       await editar(tester);
 
