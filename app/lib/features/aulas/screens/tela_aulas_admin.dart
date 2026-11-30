@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/texto_data_cabecalho.dart';
 import '../../../core/utils/datas.dart';
 import '../data/aulas_admin_data.dart';
 
@@ -61,15 +62,7 @@ class TelaAulasAdmin extends StatelessWidget {
                   icon: const Icon(Icons.chevron_left, color: _verde),
                 ),
                 Expanded(
-                  child: Text(
-                    _rotuloDia,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: _texto,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  child: TextoDataCabecalho(_rotuloDia, centralizar: true),
                 ),
                 IconButton(
                   tooltip: 'Próximo dia',
