@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
 import '../state/treino_livre_detalhe_admin_state.dart';
@@ -14,12 +15,16 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
     this.treino,
     this.onAbrirExercicio,
     this.onTentarNovamente,
+    this.onEditar,
   });
 
   final EstadoTreinoLivreDetalheAdmin estado;
   final TreinoLivreDetalheAdminData? treino;
   final ValueChanged<ExercicioBibliotecaAdminItem>? onAbrirExercicio;
   final VoidCallback? onTentarNovamente;
+
+  /// Quando informado (e há dados), mostra o botão "Editar treino".
+  final VoidCallback? onEditar;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +34,12 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
         child: Scaffold(
           appBar: appBarInterna(context, 'Treino'),
           body: SafeArea(child: _conteudo()),
+          bottomNavigationBar:
+              onEditar != null &&
+                  estado == EstadoTreinoLivreDetalheAdmin.dados &&
+                  treino != null
+              ? BarraAcaoInferior(texto: 'Editar treino', onPressed: onEditar)
+              : null,
         ),
       ),
     );
@@ -89,6 +100,15 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
                 ),
               ),
             ),
+            if (item.alunoNome != null || item.professorNome != null) ...[
+              const SizedBox(height: 24),
+              if (item.alunoNome != null)
+                _LinhaPessoa(titulo: 'Aluno', nome: item.alunoNome!),
+              if (item.alunoNome != null && item.professorNome != null)
+                const SizedBox(height: 16),
+              if (item.professorNome != null)
+                _LinhaPessoa(titulo: 'Professor', nome: item.professorNome!),
+            ],
             const SizedBox(height: 24),
             const Text(
               'Exercícios',
@@ -224,6 +244,41 @@ class _EstadoDetalhe extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Aluno ou professor ligado ao treino (só o treino personalizado tem).
+class _LinhaPessoa extends StatelessWidget {
+  const _LinhaPessoa({required this.titulo, required this.nome});
+
+  final String titulo;
+  final String nome;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titulo,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF64706D),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          color: Colors.white,
+          child: Text(
+            nome,
+            style: const TextStyle(fontSize: 14, color: Color(0xFF26312F)),
+          ),
+        ),
+      ],
     );
   }
 }

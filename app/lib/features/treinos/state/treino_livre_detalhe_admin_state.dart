@@ -40,10 +40,20 @@ class TreinoLivreDetalheAdminData {
     required this.nome,
     required this.tipo,
     required this.exercicios,
+    this.idAluno,
+    this.idProfessor,
+    this.alunoNome,
+    this.professorNome,
   });
 
   final int id;
   final String nome;
+
+  /// Só o treino personalizado tem aluno e professor (`ck_treino_origem`).
+  final int? idAluno;
+  final int? idProfessor;
+  final String? alunoNome;
+  final String? professorNome;
 
   /// Tipo do domínio: forca, hipertrofia, resistencia, cardio ou mobilidade.
   final String tipo;

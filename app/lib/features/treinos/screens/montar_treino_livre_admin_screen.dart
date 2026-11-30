@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
+import '../../../core/design_system/components/campo_selecao.dart';
 import '../../../core/design_system/components/campo_texto.dart';
+import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
+import '../state/treinos_personalizados_admin_state.dart';
 
 enum TipoTreinoLivreAdmin {
   resistencia('resistencia', 'Resistência'),
@@ -43,24 +46,94 @@ class TreinoLivreAdminDraft {
     required this.nome,
     required this.tipo,
     required this.exercicios,
+    this.tipoAlterado = false,
+    this.idAluno,
+    this.idProfessor,
   });
 
   final String nome;
   final TipoTreinoLivreAdmin tipo;
   final List<ExercicioTreinoLivreAdmin> exercicios;
+
+  /// `true` quando o Admin tocou em um tipo. Na edição de um treino cujo tipo
+  /// não está entre as opções da tela (ex.: criado pela API como `forca`), o
+  /// tipo só deve ser enviado se foi escolhido de fato.
+  final bool tipoAlterado;
+
+  /// Aluno e professor escolhidos (só no treino personalizado).
+  final int? idAluno;
+  final int? idProfessor;
 }
 
+/// Montagem de treino livre. Com [edicao], é a edição de um treino existente:
+/// cada exercício ganha a lixeira (remover) e o toque para editar séries,
+/// repetições e carga, e [onExcluirTreino] mostra a linha "Excluir treino".
+/// Sem os parâmetros de edição, é a criação de sempre.
 class MontarTreinoLivreAdminScreen extends StatefulWidget {
   const MontarTreinoLivreAdminScreen({
     super.key,
     this.exerciciosIniciais = const [],
     this.onAdicionarExercicio,
     this.onSalvarTreino,
+    this.titulo = 'Montar treino livre',
+    this.textoBotao = 'Salvar treino livre',
+    this.mensagemSalvo = 'Treino livre salvo.',
+    this.nomeInicial,
+    this.tipoInicial,
+    this.edicao = false,
+    this.onEditarExercicio,
+    this.onExcluirTreino,
+    this.excluindo = false,
+    this.personalizado = false,
+    this.alunoInicial,
+    this.professorInicial,
+    this.onEscolherAluno,
+    this.onEscolherProfessor,
+    this.ajudaNome = 'Disponível para todos os alunos',
   });
 
   final List<ExercicioTreinoLivreAdmin> exerciciosIniciais;
   final Future<ExercicioTreinoLivreAdmin?> Function()? onAdicionarExercicio;
   final Future<void> Function(TreinoLivreAdminDraft treino)? onSalvarTreino;
+  final String titulo;
+  final String textoBotao;
+  final String mensagemSalvo;
+  final String? nomeInicial;
+
+  /// Tipo que vem marcado. Nulo na edição = nenhuma opção marcada (o tipo
+  /// do treino não está entre as da tela).
+  final TipoTreinoLivreAdmin? tipoInicial;
+  final bool edicao;
+
+  /// Toque numa linha (edição): devolve o exercício com os dados novos, ou
+  /// nulo se cancelou.
+  final Future<ExercicioTreinoLivreAdmin?> Function(
+    ExercicioTreinoLivreAdmin exercicio,
+  )? onEditarExercicio;
+
+  /// Quando informado, mostra a linha "Excluir treino". A confirmação e o
+  /// tratamento de erro ficam por conta de quem passa o callback.
+  final VoidCallback? onExcluirTreino;
+
+  /// Exclusão em andamento (depois da confirmação): a linha mostra o
+  /// indicador e salvar/excluir ficam desativados.
+  final bool excluindo;
+
+  /// Treino personalizado: mostra a escolha do aluno e do professor, que são
+  /// obrigatórios (`ck_treino_origem`).
+  final bool personalizado;
+  final PessoaAdminItem? alunoInicial;
+  final PessoaAdminItem? professorInicial;
+
+  /// Abre a lista para escolher; recebe quem já está escolhido e devolve a
+  /// nova escolha, ou nulo se cancelou.
+  final Future<PessoaAdminItem?> Function(PessoaAdminItem? atual)?
+      onEscolherAluno;
+  final Future<PessoaAdminItem?> Function(PessoaAdminItem? atual)?
+      onEscolherProfessor;
+
+  /// Texto de apoio sob o nome do treino.
+  final String ajudaNome;
 
   @override
   State<MontarTreinoLivreAdminScreen> createState() =>
@@ -70,13 +143,25 @@ class MontarTreinoLivreAdminScreen extends StatefulWidget {
 class _MontarTreinoLivreAdminScreenState
     extends State<MontarTreinoLivreAdminScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nomeController = TextEditingController();
-  late final List<ExercicioTreinoLivreAdmin> _exercicios =
-      List.of(widget.exerciciosIniciais);
+  late final _nomeController = TextEditingController(
+    text: widget.nomeInicial,
+  );
 
-  TipoTreinoLivreAdmin _tipo = TipoTreinoLivreAdmin.resistencia;
+  /// Cada linha tem a própria chave: o mesmo exercício pode aparecer duas
+  /// vezes no treino, e a chave por `id` quebraria a lista reordenável.
+  late final List<_ItemLista> _itens = [
+    for (final e in widget.exerciciosIniciais) _ItemLista(e),
+  ];
+
+  late TipoTreinoLivreAdmin _tipo =
+      widget.tipoInicial ?? TipoTreinoLivreAdmin.resistencia;
+  late bool _nenhumTipoMarcado = widget.edicao && widget.tipoInicial == null;
+  bool _tipoAlterado = false;
   bool _adicionandoExercicio = false;
   bool _salvando = false;
+  late PessoaAdminItem? _aluno = widget.alunoInicial;
+  late PessoaAdminItem? _professor = widget.professorInicial;
+  bool _mostrarErroPessoas = false;
 
   @override
   void dispose() {
@@ -88,17 +173,32 @@ class _MontarTreinoLivreAdminScreenState
   void didUpdateWidget(covariant MontarTreinoLivreAdminScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.exerciciosIniciais != widget.exerciciosIniciais) {
-      _exercicios
+      _itens
         ..clear()
-        ..addAll(widget.exerciciosIniciais);
+        ..addAll([for (final e in widget.exerciciosIniciais) _ItemLista(e)]);
     }
   }
 
   void _reordenar(int indiceAntigo, int indiceNovo) {
     setState(() {
       if (indiceNovo > indiceAntigo) indiceNovo -= 1;
-      final exercicio = _exercicios.removeAt(indiceAntigo);
-      _exercicios.insert(indiceNovo, exercicio);
+      final item = _itens.removeAt(indiceAntigo);
+      _itens.insert(indiceNovo, item);
+    });
+  }
+
+  /// Tira o exercício da lista. Só vale ao salvar; sair da tela descarta.
+  void _remover(int indice) => setState(() => _itens.removeAt(indice));
+
+  Future<void> _editarExercicio(int indice) async {
+    final editar = widget.onEditarExercicio;
+    if (editar == null) return;
+    final atual = _itens[indice];
+    final novo = await editar(atual.exercicio);
+    if (!mounted || novo == null) return;
+    setState(() {
+      final posicao = _itens.indexOf(atual);
+      if (posicao >= 0) _itens[posicao] = _ItemLista(novo);
     });
   }
 
@@ -113,7 +213,7 @@ class _MontarTreinoLivreAdminScreenState
     try {
       final exercicio = await selecionar();
       if (!mounted || exercicio == null) return;
-      setState(() => _exercicios.add(exercicio));
+      setState(() => _itens.add(_ItemLista(exercicio)));
     } catch (_) {
       if (!mounted) return;
       _mostrarMensagem(
@@ -124,8 +224,28 @@ class _MontarTreinoLivreAdminScreenState
     }
   }
 
+  Future<void> _escolherAluno() async {
+    final escolher = widget.onEscolherAluno;
+    if (escolher == null) return;
+    final novo = await escolher(_aluno);
+    if (!mounted || novo == null) return;
+    setState(() => _aluno = novo);
+  }
+
+  Future<void> _escolherProfessor() async {
+    final escolher = widget.onEscolherProfessor;
+    if (escolher == null) return;
+    final novo = await escolher(_professor);
+    if (!mounted || novo == null) return;
+    setState(() => _professor = novo);
+  }
+
   Future<void> _salvarTreino() async {
-    if (!_formKey.currentState!.validate() || _salvando) return;
+    final formularioValido = _formKey.currentState!.validate();
+    final faltaPessoa =
+        widget.personalizado && (_aluno == null || _professor == null);
+    if (faltaPessoa) setState(() => _mostrarErroPessoas = true);
+    if (!formularioValido || faltaPessoa || _salvando) return;
 
     final salvar = widget.onSalvarTreino;
     if (salvar == null) {
@@ -136,14 +256,17 @@ class _MontarTreinoLivreAdminScreenState
     final treino = TreinoLivreAdminDraft(
       nome: _nomeController.text.trim(),
       tipo: _tipo,
-      exercicios: List.unmodifiable(_exercicios),
+      exercicios: List.unmodifiable([for (final i in _itens) i.exercicio]),
+      tipoAlterado: _tipoAlterado,
+      idAluno: _aluno?.id,
+      idProfessor: _professor?.id,
     );
 
     setState(() => _salvando = true);
     try {
       await salvar(treino);
       if (!mounted) return;
-      _mostrarMensagem('Treino livre salvo.');
+      _mostrarMensagem(widget.mensagemSalvo);
     } catch (_) {
       if (!mounted) return;
       _mostrarMensagem('Não foi possível salvar o treino. Tente novamente.');
@@ -164,7 +287,7 @@ class _MontarTreinoLivreAdminScreenState
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: Scaffold(
-            appBar: appBarInterna(context, 'Montar treino livre'),
+            appBar: appBarInterna(context, widget.titulo),
             body: SafeArea(
               child: Form(
                 key: _formKey,
@@ -174,7 +297,7 @@ class _MontarTreinoLivreAdminScreenState
                     CampoTexto(
                       label: 'Nome do treino',
                       controller: _nomeController,
-                      helper: 'Disponível para todos os alunos',
+                      helper: widget.ajudaNome,
                       textCapitalization: TextCapitalization.sentences,
                       validator: (valor) {
                         if (valor == null || valor.trim().isEmpty) {
@@ -186,6 +309,28 @@ class _MontarTreinoLivreAdminScreenState
                         return null;
                       },
                     ),
+                    if (widget.personalizado) ...[
+                      const SizedBox(height: 24),
+                      CampoSelecao(
+                        label: 'Aluno',
+                        valor: _aluno?.nome,
+                        hint: 'Selecionar aluno',
+                        onTap: _escolherAluno,
+                        erro: _mostrarErroPessoas && _aluno == null
+                            ? 'Escolha o aluno.'
+                            : null,
+                      ),
+                      const SizedBox(height: 20),
+                      CampoSelecao(
+                        label: 'Professor',
+                        valor: _professor?.nome,
+                        hint: 'Selecionar professor',
+                        onTap: _escolherProfessor,
+                        erro: _mostrarErroPessoas && _professor == null
+                            ? 'Escolha o professor.'
+                            : null,
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     const Text(
                       'Tipo do treino',
@@ -203,8 +348,12 @@ class _MontarTreinoLivreAdminScreenState
                         for (final tipo in TipoTreinoLivreAdmin.values)
                           _ChipTipoTreino(
                             tipo: tipo,
-                            selecionado: tipo == _tipo,
-                            onTap: () => setState(() => _tipo = tipo),
+                            selecionado: !_nenhumTipoMarcado && tipo == _tipo,
+                            onTap: () => setState(() {
+                              _tipo = tipo;
+                              _tipoAlterado = true;
+                              _nenhumTipoMarcado = false;
+                            }),
                           ),
                       ],
                     ),
@@ -218,7 +367,7 @@ class _MontarTreinoLivreAdminScreenState
                       ),
                     ),
                     const SizedBox(height: 10),
-                    if (_exercicios.isEmpty)
+                    if (_itens.isEmpty)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 16),
                         child: TextoApoio('Nenhum exercício adicionado.'),
@@ -230,13 +379,17 @@ class _MontarTreinoLivreAdminScreenState
                         buildDefaultDragHandles: false,
                         onReorder: _reordenar,
                         children: [
-                          for (var indice = 0;
-                              indice < _exercicios.length;
-                              indice++)
+                          for (var indice = 0; indice < _itens.length; indice++)
                             _LinhaExercicioAdmin(
-                              key: ValueKey(_exercicios[indice].id),
+                              key: _itens[indice].chave,
                               indice: indice,
-                              exercicio: _exercicios[indice],
+                              exercicio: _itens[indice].exercicio,
+                              onTap: widget.edicao &&
+                                      widget.onEditarExercicio != null
+                                  ? () => _editarExercicio(indice)
+                                  : null,
+                              onRemover:
+                                  widget.edicao ? () => _remover(indice) : null,
                             ),
                         ],
                       ),
@@ -270,13 +423,23 @@ class _MontarTreinoLivreAdminScreenState
                               ),
                       ),
                     ),
+                    if (widget.onExcluirTreino != null) ...[
+                      const SizedBox(height: 24),
+                      LinhaExcluir(
+                        rotulo: 'Excluir treino',
+                        carregando: widget.excluindo,
+                        onPressed: _salvando || widget.excluindo
+                            ? null
+                            : widget.onExcluirTreino,
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
             bottomNavigationBar: BarraAcaoInferior(
-              texto: _salvando ? 'Salvando...' : 'Salvar treino livre',
-              onPressed: _salvando ? null : _salvarTreino,
+              texto: _salvando ? 'Salvando...' : widget.textoBotao,
+              onPressed: _salvando || widget.excluindo ? null : _salvarTreino,
             ),
           ),
         ),
@@ -319,15 +482,31 @@ class _ChipTipoTreino extends StatelessWidget {
   }
 }
 
+/// Um exercício na lista, com a chave própria da linha.
+class _ItemLista {
+  _ItemLista(this.exercicio);
+
+  final ExercicioTreinoLivreAdmin exercicio;
+  final Key chave = UniqueKey();
+}
+
 class _LinhaExercicioAdmin extends StatelessWidget {
   const _LinhaExercicioAdmin({
     super.key,
     required this.indice,
     required this.exercicio,
+    this.onTap,
+    this.onRemover,
   });
 
   final int indice;
   final ExercicioTreinoLivreAdmin exercicio;
+
+  /// Edição: tocar na linha edita séries, repetições e carga.
+  final VoidCallback? onTap;
+
+  /// Edição: lixeira que remove o exercício da lista.
+  final VoidCallback? onRemover;
 
   @override
   Widget build(BuildContext context) {
@@ -336,7 +515,10 @@ class _LinhaExercicioAdmin extends StatelessWidget {
       color: Colors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-      child: Padding(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         child: Row(
           children: [
@@ -366,8 +548,16 @@ class _LinhaExercicioAdmin extends StatelessWidget {
                 ],
               ),
             ),
+            if (onRemover != null)
+              IconButton(
+                tooltip: 'Remover exercício',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.delete_outline, color: corErro),
+                onPressed: onRemover,
+              ),
           ],
         ),
+      ),
       ),
     );
   }
