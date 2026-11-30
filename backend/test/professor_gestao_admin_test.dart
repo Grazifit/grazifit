@@ -406,15 +406,16 @@ void main() {
     });
 
     test(
-      'sem senha, com senha em branco ou nao texto responde CAMPO_OBRIGATORIO',
+      'sem senha responde CAMPO_OBRIGATORIO; em branco ou nao texto, CAMPO_INVALIDO',
       () async {
         service.professores[1] = _professor1();
 
-        for (final corpo in <Map<String, Object?>>[
-          {},
-          {'senha': '   '},
-          {'senha': 123},
-        ]) {
+        final casos = <(Map<String, Object?>, String)>[
+          ({}, 'CAMPO_OBRIGATORIO'),
+          ({'senha': '   '}, 'CAMPO_INVALIDO'),
+          ({'senha': 123}, 'CAMPO_INVALIDO'),
+        ];
+        for (final (corpo, codigo) in casos) {
           final resposta = await _requisitar(
             controller,
             'PATCH',
@@ -424,7 +425,7 @@ void main() {
           final json = await _lerJson(resposta);
 
           expect(resposta.statusCode, 400, reason: '$corpo');
-          expect(json['codigo'], 'CAMPO_OBRIGATORIO', reason: '$corpo');
+          expect(json['codigo'], codigo, reason: '$corpo');
           expect(json['campo'], 'senha', reason: '$corpo');
         }
         expect(service.chamadas, 0);
