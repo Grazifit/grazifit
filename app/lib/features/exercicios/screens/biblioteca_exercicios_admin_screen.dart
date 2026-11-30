@@ -12,6 +12,7 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
     this.exercicios = const [],
     this.onAbrirTreinosLivres,
     this.onSelecionarExercicio,
+    this.onNovoExercicio,
     this.onTentarNovamente,
     this.onNavegar,
   });
@@ -20,6 +21,9 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
   final List<ExercicioBibliotecaAdminItem> exercicios;
   final VoidCallback? onAbrirTreinosLivres;
   final ValueChanged<ExercicioBibliotecaAdminItem>? onSelecionarExercicio;
+
+  /// Botão "Novo exercício". Sem callback, o botão não aparece.
+  final VoidCallback? onNovoExercicio;
   final VoidCallback? onTentarNovamente;
   final ValueChanged<int>? onNavegar;
 
@@ -45,13 +49,27 @@ class _BibliotecaExerciciosAdminScreenState
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: Scaffold(
+            floatingActionButton: widget.onNovoExercicio == null
+                ? null
+                : FloatingActionButton.extended(
+                    onPressed: widget.onNovoExercicio,
+                    backgroundColor: corInstitucional,
+                    foregroundColor: Colors.white,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Novo exercício'),
+                  ),
             body: SafeArea(
               bottom: false,
               child: Column(
                 children: [
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        widget.onNovoExercicio == null ? 20 : 88,
+                      ),
                       children: [
                         const Text(
                           'Treinos',

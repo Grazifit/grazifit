@@ -59,6 +59,7 @@ class TelaUsuariosAdmin extends StatefulWidget {
   /// Abre a edição de um professor com id. Sem ele, a linha mostra o resumo.
   final ValueChanged<int>? onAbrirProfessor;
   final VoidCallback? onAbrirVinculos;
+
   final ValueChanged<DestinoUsuariosAdmin>? onNavegar;
 
   /// Ações do botão de cadastro flutuante, conforme a categoria.
@@ -95,6 +96,7 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   }
 
   @override
+    @override
   Widget build(BuildContext context) {
     return Scaffold(
         body: SafeArea(

@@ -11,8 +11,12 @@ import 'package:grazifit_app/features/aulas/data/aulas_admin_data.dart';
 import 'package:grazifit_app/features/aulas/screens/aula_avulsa_admin_screen.dart';
 import 'package:grazifit_app/features/inicio/data/admin_repository.dart';
 import 'package:grazifit_app/features/inicio/data/inicio_admin_data.dart';
+import 'package:grazifit_app/features/exercicios/state/biblioteca_exercicios_admin_state.dart';
+import 'package:grazifit_app/features/exercicios/state/exercicio_detalhe_admin_state.dart';
+import 'package:grazifit_app/features/exercicios/state/novo_exercicio_admin_form_state.dart';
 import 'package:grazifit_app/features/inicio/screens/paginas_admin.dart';
 import 'package:grazifit_app/features/pessoas/data/usuarios_admin_data.dart';
+import 'package:grazifit_app/features/treinos/state/treino_livre_detalhe_admin_state.dart';
 import 'package:grazifit_app/features/treinos/state/treinos_livres_admin_state.dart';
 
 const _professores = [
@@ -198,6 +202,29 @@ class _AdminFalso implements AdminRepository {
   @override
   Future<List<TreinoLivreAdminItem>> buscarTreinosLivres() =>
       throw UnimplementedError();
+
+  @override
+  Future<TreinoLivreDetalheAdminData> buscarTreinoLivre(int id) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<ExercicioBibliotecaAdminItem>> buscarExercicios() =>
+      throw UnimplementedError();
+
+  @override
+  Future<ExercicioDetalheAdminItem> buscarExercicio(int id) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> criarExercicio(NovoExercicioAdminInput dados) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> criarTreinoLivre({
+    required String nome,
+    required String tipo,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  }) => throw UnimplementedError();
 
   @override
   Future<UsuariosAdminData> buscarUsuarios({int pagina = 1, bool? ativo}) =>
