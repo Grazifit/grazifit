@@ -197,6 +197,23 @@ void main() {
       );
     });
 
+    test('FK de historico_treino: 23001 -> REGISTRO_EM_USO, 23503 -> null', () {
+      expect(
+        traduzirCodigoBanco(
+          sqlstate: '23001',
+          nomeConstraint: 'fk_historico_treino',
+        ),
+        CodigoErro.registroEmUso,
+      );
+      expect(
+        traduzirCodigoBanco(
+          sqlstate: '23503',
+          nomeConstraint: 'fk_historico_treino',
+        ),
+        isNull,
+      );
+    });
+
     test('LACUNA: constraints do schema ainda sem codigo no contrato', () {
       for (final constraint in <String>['uq_admin_cpf', 'uq_admin_email']) {
         expect(
