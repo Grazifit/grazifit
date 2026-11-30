@@ -66,13 +66,15 @@ void main() {
 
   Future<int> novoProfessor(String cpf, String email) => inserir(
     'INSERT INTO professor (cpf, senha_hash, nome, telefone, email) '
-    "VALUES ('$cpf', 'hash', '$_prefixo prof', '11900000000', '$email') "
+    "VALUES ('$cpf', 'hash', '$_prefixo prof ${email.split('@').first}', "
+    "'11900000000', '$email') "
     'RETURNING id_professor AS id',
   );
 
   Future<int> novoAluno(String cpf, String email) => inserir(
     'INSERT INTO aluno (cpf, senha_hash, nome, data_nascimento, telefone, email) '
-    "VALUES ('$cpf', 'hash', '$_prefixo aluno', DATE '1995-01-01', "
+    "VALUES ('$cpf', 'hash', '$_prefixo aluno ${email.split('@').first}', "
+    "DATE '1995-01-01', "
     "'11900000000', '$email') RETURNING id_aluno AS id",
   );
 
@@ -348,21 +350,49 @@ void main() {
       await esperaErro(r, 400, 'CAMPO_OBRIGATORIO', campo: 'id_aluno');
     });
 
-    test('admin com par sem vinculo ativo -> CAMPO_INVALIDO', () async {
-      final r = await chamar(
-        'POST',
-        '/treinos',
-        identidade: admin,
-        corpo: {
-          'nome': nomeNovo(),
-          'tipo': 'forca',
-          'exercicios': <Object?>[],
-          'id_aluno': alunoX.id,
-          'id_professor': profB.id,
-        },
+    test('admin liga qualquer aluno e professor, mesmo sem vinculo', () async {
+      // profB nao tem vinculo com o alunoX (decisao do time: o Admin ainda
+      // nao controla vinculos).
+      final t = await criar(
+        admin,
+        extra: {'id_aluno': alunoX.id, 'id_professor': profB.id},
       );
-      await esperaErro(r, 400, 'CAMPO_INVALIDO', campo: 'id_professor');
+      expect(t['id_admin'], isNull);
+      expect(t['id_aluno'], alunoX.id);
+      expect(t['id_professor'], profB.id);
+      expect(t['aluno_nome'], '$_prefixo aluno alunox');
+      expect(t['professor_nome'], '$_prefixo prof profb');
     });
+
+    test(
+      'admin com aluno ou professor inexistente -> CAMPO_INVALIDO',
+      () async {
+        Future<Response> post(Map<String, dynamic> pessoas) => chamar(
+          'POST',
+          '/treinos',
+          identidade: admin,
+          corpo: {
+            'nome': nomeNovo(),
+            'tipo': 'forca',
+            'exercicios': <Object?>[],
+            ...pessoas,
+          },
+        );
+
+        await esperaErro(
+          await post({'id_aluno': 2147483000, 'id_professor': profA.id}),
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'id_aluno',
+        );
+        await esperaErro(
+          await post({'id_aluno': alunoX.id, 'id_professor': 2147483000}),
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'id_professor',
+        );
+      },
+    );
 
     test('validacao de forma', () async {
       Future<Response> post(Map<String, dynamic> corpo) => chamar(
@@ -626,6 +656,231 @@ void main() {
     });
   });
 
+  group('personalizados do admin', () {
+    test(
+      'lista filtra por origem e traz o nome de aluno e professor',
+      () async {
+        final livre = await criarLivre();
+        final pers = await criarDoX();
+
+        Future<List<Map<String, dynamic>>> itens(String query) async {
+          final r = await chamar('GET', '/treinos$query', identidade: admin);
+          expect(r.statusCode, 200);
+          return ((await json(r))['itens'] as List)
+              .cast<Map<String, dynamic>>();
+        }
+
+        final personalizados = await itens('?origem=personalizado&limit=100');
+        final ids = personalizados.map((t) => t['id_treino']);
+        expect(ids, contains(pers['id_treino']));
+        expect(ids, isNot(contains(livre['id_treino'])));
+        expect(personalizados.every((t) => t['id_admin'] == null), isTrue);
+        final dele = personalizados.firstWhere(
+          (t) => t['id_treino'] == pers['id_treino'],
+        );
+        expect(dele['aluno_nome'], '$_prefixo aluno alunox');
+        expect(dele['professor_nome'], '$_prefixo prof profa');
+
+        final livres = await itens('?origem=livre&limit=100');
+        expect(livres.map((t) => t['id_treino']), contains(livre['id_treino']));
+        expect(
+          livres.map((t) => t['id_treino']),
+          isNot(contains(pers['id_treino'])),
+        );
+        expect(livres.every((t) => t['id_admin'] != null), isTrue);
+        final nomeLivre = livres.firstWhere(
+          (t) => t['id_treino'] == livre['id_treino'],
+        );
+        expect(nomeLivre['aluno_nome'], isNull);
+        expect(nomeLivre['professor_nome'], isNull);
+      },
+    );
+
+    test('origem invalida -> 400', () async {
+      await esperaErro(
+        await chamar('GET', '/treinos?origem=outra', identidade: admin),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'origem',
+      );
+    });
+
+    test('professor tambem filtra por origem, dentro do seu escopo', () async {
+      final doX = await criarDoX();
+      final r = await chamar(
+        'GET',
+        '/treinos?origem=personalizado&limit=100',
+        identidade: profA,
+      );
+      expect(r.statusCode, 200);
+      final ids = ((await json(r))['itens'] as List)
+          .cast<Map<String, dynamic>>()
+          .map((t) => t['id_treino']);
+      expect(ids, contains(doX['id_treino']));
+    });
+
+    test(
+      'admin troca aluno e professor juntos e o treino muda de dono',
+      () async {
+        final t = await criarDoX();
+        final url = '/treinos/${t['id_treino']}';
+
+        final r = await chamar(
+          'PATCH',
+          url,
+          identidade: admin,
+          corpo: {'id_aluno': alunoY.id, 'id_professor': profB.id},
+        );
+        expect(r.statusCode, 200);
+        final novo = await json(r);
+        expect(novo['id_aluno'], alunoY.id);
+        expect(novo['id_professor'], profB.id);
+        expect(novo['aluno_nome'], '$_prefixo aluno alunoy');
+        expect(novo['professor_nome'], '$_prefixo prof profb');
+        expect(novo['id_admin'], isNull);
+        expect(novo['exercicios'], hasLength(2));
+
+        // O professor antigo perde o acesso; o novo (com vinculo ativo) ganha.
+        await esperaErro(
+          await chamar('GET', url, identidade: profA),
+          403,
+          'ACESSO_NEGADO',
+        );
+        expect((await chamar('GET', url, identidade: profB)).statusCode, 200);
+        expect((await chamar('GET', url, identidade: alunoY)).statusCode, 200);
+        await esperaErro(
+          await chamar('GET', url, identidade: alunoX),
+          403,
+          'ACESSO_NEGADO',
+        );
+      },
+    );
+
+    test('troca junto com nome e exercicios no mesmo PATCH', () async {
+      final t = await criarDoX();
+      final nome = nomeNovo();
+      final r = await chamar(
+        'PATCH',
+        '/treinos/${t['id_treino']}',
+        identidade: admin,
+        corpo: {
+          'nome': nome,
+          'id_aluno': alunoY.id,
+          'id_professor': profB.id,
+          'exercicios': [item(idEx2)],
+        },
+      );
+      expect(r.statusCode, 200);
+      final novo = await json(r);
+      expect(novo['nome'], nome);
+      expect(novo['id_aluno'], alunoY.id);
+      expect(novo['exercicios'], hasLength(1));
+    });
+
+    test('so um dos dois -> CAMPO_OBRIGATORIO do outro', () async {
+      final t = await criarDoX();
+      final url = '/treinos/${t['id_treino']}';
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          url,
+          identidade: admin,
+          corpo: {'id_professor': profB.id},
+        ),
+        400,
+        'CAMPO_OBRIGATORIO',
+        campo: 'id_aluno',
+      );
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          url,
+          identidade: admin,
+          corpo: {'id_aluno': alunoY.id},
+        ),
+        400,
+        'CAMPO_OBRIGATORIO',
+        campo: 'id_professor',
+      );
+    });
+
+    test('aluno ou professor inexistente -> CAMPO_INVALIDO', () async {
+      final t = await criarDoX();
+      final url = '/treinos/${t['id_treino']}';
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          url,
+          identidade: admin,
+          corpo: {'id_aluno': 2147483000, 'id_professor': profB.id},
+        ),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'id_aluno',
+      );
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          url,
+          identidade: admin,
+          corpo: {'id_aluno': alunoY.id, 'id_professor': 2147483000},
+        ),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'id_professor',
+      );
+      // Nada mudou.
+      final depois = await json(await chamar('GET', url, identidade: admin));
+      expect(depois['id_aluno'], alunoX.id);
+    });
+
+    test('so o admin troca: professor e aluno recebem 403', () async {
+      final t = await criarDoX();
+      final url = '/treinos/${t['id_treino']}';
+      final corpo = {'id_aluno': alunoY.id, 'id_professor': profB.id};
+      await esperaErro(
+        await chamar('PATCH', url, identidade: profA, corpo: corpo),
+        403,
+        'ACESSO_NEGADO',
+      );
+      await esperaErro(
+        await chamar('PATCH', url, identidade: alunoX, corpo: corpo),
+        403,
+        'ACESSO_NEGADO',
+      );
+    });
+
+    test('treino livre nao ganha aluno nem professor', () async {
+      final livre = await criarLivre();
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          '/treinos/${livre['id_treino']}',
+          identidade: admin,
+          corpo: {'id_aluno': alunoX.id, 'id_professor': profA.id},
+        ),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'id_aluno',
+      );
+    });
+
+    test(
+      'o detalhe e a lista de treinos livres seguem sem aluno e professor',
+      () async {
+        final livre = await criarLivre();
+        expect(livre['aluno_nome'], isNull);
+        expect(livre['professor_nome'], isNull);
+        final r = await chamar(
+          'GET',
+          '/treinos/livres/${livre['id_treino']}',
+          identidade: alunoX,
+        );
+        expect((await json(r))['aluno_nome'], isNull);
+      },
+    );
+  });
+
   group('listar', () {
     test('filtra por id_aluno e respeita o escopo de cada perfil', () async {
       final t = await criarDoX();
@@ -760,45 +1015,42 @@ void main() {
       },
     );
 
-    test(
-      'origem nao muda; corpo vazio, nulo e inexistente sao recusados',
-      () async {
-        final t = await criarDoX();
-        final url = '/treinos/${t['id_treino']}';
-        await esperaErro(
-          await chamar(
-            'PATCH',
-            url,
-            identidade: admin,
-            corpo: {'id_aluno': alunoY.id},
-          ),
-          400,
-          'CAMPO_INVALIDO',
-          campo: 'id_aluno',
-        );
-        await esperaErro(
-          await chamar('PATCH', url, identidade: admin, corpo: {}),
-          400,
-          'CAMPO_OBRIGATORIO',
-        );
-        await esperaErro(
-          await chamar('PATCH', url, identidade: admin, corpo: {'nome': null}),
-          400,
-          'CAMPO_INVALIDO',
-          campo: 'nome',
-        );
-        await esperaErro(
-          await chamar(
-            'PATCH',
-            '/treinos/2147483000',
-            identidade: admin,
-            corpo: {'nome': nomeNovo()},
-          ),
-          404,
-          'REGISTRO_NAO_ENCONTRADO',
-        );
-      },
-    );
+    test('aluno sozinho nao troca (o par vai junto); corpo vazio, nulo e inexistente sao recusados', () async {
+      final t = await criarDoX();
+      final url = '/treinos/${t['id_treino']}';
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          url,
+          identidade: admin,
+          corpo: {'id_aluno': alunoY.id},
+        ),
+        400,
+        'CAMPO_OBRIGATORIO',
+        campo: 'id_professor',
+      );
+      await esperaErro(
+        await chamar('PATCH', url, identidade: admin, corpo: {}),
+        400,
+        'CAMPO_OBRIGATORIO',
+      );
+      await esperaErro(
+        await chamar('PATCH', url, identidade: admin, corpo: {'nome': null}),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'nome',
+      );
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          '/treinos/2147483000',
+          identidade: admin,
+          corpo: {'nome': nomeNovo()},
+        ),
+        404,
+        'REGISTRO_NAO_ENCONTRADO',
+      );
+    });
 
     test('exercicio inexistente na troca nao desfaz a lista atual', () async {
       final t = await criarLivre();

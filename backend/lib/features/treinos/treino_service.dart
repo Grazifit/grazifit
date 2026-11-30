@@ -98,15 +98,15 @@ class TreinoService {
 
     return _repository.transacao(() async {
       if (alunoDono != null && professorDono != null) {
-        if (!await _repository.vinculoAtivo(professorDono, alunoDono)) {
-          if (identidade.papel == Papel.professor) {
+        if (identidade.papel == Papel.professor) {
+          // D16: o professor so age sobre aluno com vinculo ativo.
+          if (!await _repository.vinculoAtivo(professorDono, alunoDono)) {
             throw const AcessoNegado();
           }
-          // Admin informou um par sem vinculo ativo (ou inexistente).
-          throw const TreinoValidationException(
-            CodigoErro.campoInvalido,
-            campo: 'id_professor',
-          );
+        } else {
+          // Admin liga qualquer aluno e professor (decisao do time: o Admin
+          // ainda nao controla vinculos). So precisam existir.
+          await _exigirPessoas(alunoDono, professorDono);
         }
       }
       final itens = await _itens(exercicios);
@@ -145,40 +145,82 @@ class TreinoService {
   Future<({List<Treino> itens, int total})> listar({
     required Identidade identidade,
     int? idAluno,
+    String? origem,
     required int limit,
     required int offset,
   }) async {
     final itens = await _repository.listar(
       identidade,
       idAluno: idAluno,
+      origem: origem,
       limit: limit,
       offset: offset,
     );
-    final total = await _repository.contar(identidade, idAluno: idAluno);
+    final total = await _repository.contar(
+      identidade,
+      idAluno: idAluno,
+      origem: origem,
+    );
     return (itens: itens, total: total);
   }
 
   /// Altera so o que vier. [exercicios] nao nulo substitui a lista inteira.
-  /// Origem (`id_admin`, `id_aluno`, `id_professor`) nao muda nunca.
+  ///
+  /// Livre e personalizado nao se convertem um no outro. So o **admin** troca o
+  /// aluno e o professor de um personalizado, e os dois vao juntos
+  /// (`ck_treino_origem` exige o par).
   Future<Treino> atualizar(
     int idTreino, {
     required Identidade identidade,
     String? nome,
     String? tipo,
+    int? idAluno,
+    int? idProfessor,
     List<EntradaExercicio>? exercicios,
   }) async {
     if (identidade.papel == Papel.aluno) throw const AcessoNegado();
+    final trocaPessoas = idAluno != null || idProfessor != null;
+    if (trocaPessoas && identidade.papel != Papel.admin) {
+      throw const AcessoNegado();
+    }
+    if (trocaPessoas) {
+      if (idAluno == null) {
+        throw const TreinoValidationException(
+          CodigoErro.campoObrigatorio,
+          campo: 'id_aluno',
+        );
+      }
+      if (idProfessor == null) {
+        throw const TreinoValidationException(
+          CodigoErro.campoObrigatorio,
+          campo: 'id_professor',
+        );
+      }
+    }
 
     return _repository.transacao(() async {
       final atual = await _repository.buscarPorId(idTreino, bloquear: true);
       if (atual == null) throw const TreinoNotFoundException();
       await _exigirEscrita(identidade, atual);
 
+      if (trocaPessoas) {
+        // Treino livre nao tem aluno nem professor.
+        if (atual.livre) {
+          throw const TreinoValidationException(
+            CodigoErro.campoInvalido,
+            campo: 'id_aluno',
+          );
+        }
+        await _exigirPessoas(idAluno!, idProfessor!);
+      }
+
       final itens = exercicios == null ? null : await _itens(exercicios);
       final treino = await _repository.atualizar(
         idTreino,
         nome: nome?.trim(),
         tipo: tipo,
+        idAluno: idAluno,
+        idProfessor: idProfessor,
         exercicios: itens,
       );
       return treino!;
@@ -226,6 +268,22 @@ class TreinoService {
     if (treino.idProfessor != identidade.id ||
         !await _repository.vinculoAtivo(identidade.id, treino.idAluno!)) {
       throw const AcessoNegado();
+    }
+  }
+
+  /// O aluno e o professor informados precisam existir.
+  Future<void> _exigirPessoas(int idAluno, int idProfessor) async {
+    if (!await _repository.alunoExiste(idAluno)) {
+      throw const TreinoValidationException(
+        CodigoErro.campoInvalido,
+        campo: 'id_aluno',
+      );
+    }
+    if (!await _repository.professorExiste(idProfessor)) {
+      throw const TreinoValidationException(
+        CodigoErro.campoInvalido,
+        campo: 'id_professor',
+      );
     }
   }
 

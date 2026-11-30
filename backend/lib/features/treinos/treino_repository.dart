@@ -61,6 +61,8 @@ class Treino {
     this.idAdmin,
     this.idAluno,
     this.idProfessor,
+    this.alunoNome,
+    this.professorNome,
     required this.nome,
     required this.tipo,
     required this.exercicios,
@@ -70,6 +72,10 @@ class Treino {
   final int? idAdmin;
   final int? idAluno;
   final int? idProfessor;
+
+  /// Nomes lidos de `aluno` e `professor` (so no treino personalizado).
+  final String? alunoNome;
+  final String? professorNome;
   final String nome;
   final String tipo;
   final List<TreinoItem> exercicios;
@@ -86,9 +92,14 @@ class TreinoRepository {
 
   final GraziDatabase _db;
 
-  static const String _colunas =
-      'id_treino, id_admin, id_aluno, id_professor, '
-      'nome, tipo';
+  /// `treino` com o nome do aluno e do professor (so o personalizado os tem,
+  /// por isso `LEFT JOIN`).
+  static const String _selectTreino =
+      'SELECT t.id_treino, t.id_admin, t.id_aluno, t.id_professor, '
+      't.nome, t.tipo, a.nome AS aluno_nome, p.nome AS professor_nome '
+      'FROM treino t '
+      'LEFT JOIN aluno a ON a.id_aluno = t.id_aluno '
+      'LEFT JOIN professor p ON p.id_professor = t.id_professor';
 
   Future<T> transacao<T>(Future<T> Function() acao) => _db.transaction(acao);
 
@@ -133,8 +144,8 @@ class TreinoRepository {
   Future<Treino?> buscarPorId(int idTreino, {bool bloquear = false}) async {
     final linha = await _db
         .customSelect(
-          'SELECT $_colunas FROM treino WHERE id_treino = \$1'
-          '${bloquear ? ' FOR UPDATE' : ''}',
+          '$_selectTreino WHERE t.id_treino = \$1'
+          '${bloquear ? ' FOR UPDATE OF t' : ''}',
           variables: [Variable.withInt(idTreino)],
         )
         .getSingleOrNull();
@@ -148,17 +159,18 @@ class TreinoRepository {
   Future<List<Treino>> listar(
     Identidade identidade, {
     int? idAluno,
+    String? origem,
     required int limit,
     required int offset,
   }) async {
     final variaveis = <Variable>[];
-    final filtro = _filtro(identidade, idAluno, variaveis);
+    final filtro = _filtro(identidade, idAluno, origem, variaveis);
     variaveis
       ..add(Variable.withInt(limit))
       ..add(Variable.withInt(offset));
     final linhas = await _db
         .customSelect(
-          'SELECT $_colunas FROM treino t WHERE $filtro '
+          '$_selectTreino WHERE $filtro '
           'ORDER BY t.nome, t.id_treino '
           'LIMIT \$${variaveis.length - 1} OFFSET \$${variaveis.length}',
           variables: variaveis,
@@ -171,9 +183,13 @@ class TreinoRepository {
     ];
   }
 
-  Future<int> contar(Identidade identidade, {int? idAluno}) async {
+  Future<int> contar(
+    Identidade identidade, {
+    int? idAluno,
+    String? origem,
+  }) async {
     final variaveis = <Variable>[];
-    final filtro = _filtro(identidade, idAluno, variaveis);
+    final filtro = _filtro(identidade, idAluno, origem, variaveis);
     final linha = await _db
         .customSelect(
           'SELECT COUNT(*)::int AS total FROM treino t WHERE $filtro',
@@ -189,6 +205,7 @@ class TreinoRepository {
   String _filtro(
     Identidade identidade,
     int? idAluno,
+    String? origem,
     List<Variable> variaveis,
   ) {
     final partes = <String>[];
@@ -213,6 +230,9 @@ class TreinoRepository {
       variaveis.add(Variable.withInt(idAluno));
       partes.add('t.id_aluno = \$${variaveis.length}');
     }
+    // Origem (`ck_treino_origem`): livre tem `id_admin`; personalizado, nao.
+    if (origem == 'livre') partes.add('t.id_admin IS NOT NULL');
+    if (origem == 'personalizado') partes.add('t.id_admin IS NULL');
     return partes.isEmpty ? 'TRUE' : partes.join(' AND ');
   }
 
@@ -228,6 +248,24 @@ class TreinoRepository {
         .getSingleOrNull();
     return linha != null;
   }
+
+  Future<bool> alunoExiste(int idAluno) async =>
+      await _db
+          .customSelect(
+            'SELECT 1 FROM aluno WHERE id_aluno = \$1',
+            variables: [Variable.withInt(idAluno)],
+          )
+          .getSingleOrNull() !=
+      null;
+
+  Future<bool> professorExiste(int idProfessor) async =>
+      await _db
+          .customSelect(
+            'SELECT 1 FROM professor WHERE id_professor = \$1',
+            variables: [Variable.withInt(idProfessor)],
+          )
+          .getSingleOrNull() !=
+      null;
 
   /// Dos [ids] pedidos, os que existem em `exercicio`.
   Future<Set<int>> exerciciosExistentes(Set<int> ids) async {
@@ -277,8 +315,18 @@ class TreinoRepository {
     int idTreino, {
     String? nome,
     String? tipo,
+    int? idAluno,
+    int? idProfessor,
     List<NovoTreinoItem>? exercicios,
   }) async {
+    // Aluno e professor trocam juntos: `ck_treino_origem` exige o par.
+    if (idAluno != null && idProfessor != null) {
+      await _db.customStatement(
+        'UPDATE treino SET id_aluno = \$1, id_professor = \$2 '
+        'WHERE id_treino = \$3',
+        [idAluno, idProfessor, idTreino],
+      );
+    }
     if (nome != null || tipo != null) {
       await _db.customStatement(
         'UPDATE treino SET nome = COALESCE(\$1, nome), '
@@ -366,6 +414,8 @@ class TreinoRepository {
     idAdmin: linha.readNullable<int>('id_admin'),
     idAluno: linha.readNullable<int>('id_aluno'),
     idProfessor: linha.readNullable<int>('id_professor'),
+    alunoNome: linha.readNullable<String>('aluno_nome'),
+    professorNome: linha.readNullable<String>('professor_nome'),
     nome: linha.read<String>('nome'),
     tipo: linha.read<String>('tipo'),
     exercicios: itens,

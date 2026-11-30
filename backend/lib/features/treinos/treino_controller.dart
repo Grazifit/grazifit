@@ -35,7 +35,13 @@ class TreinoController {
     'id_professor',
     'exercicios',
   ];
-  static const List<String> _camposEdicao = ['nome', 'tipo', 'exercicios'];
+  static const List<String> _camposEdicao = [
+    'nome',
+    'tipo',
+    'id_aluno',
+    'id_professor',
+    'exercicios',
+  ];
   static const List<String> _camposExercicio = [
     'id_exercicio',
     'series',
@@ -144,11 +150,16 @@ class TreinoController {
     if (p['id_aluno'] != null && (idAluno == null || idAluno < 1)) {
       return campoInvalido('id_aluno', 'Deve ser um numero inteiro positivo.');
     }
+    final origem = p['origem'];
+    if (origem != null && origem != 'livre' && origem != 'personalizado') {
+      return campoInvalido('origem', 'Deve ser livre ou personalizado.');
+    }
 
     return _executar(() async {
       final pagina = await _service.listar(
         identidade: identidade,
         idAluno: idAluno,
+        origem: origem,
         limit: limit,
         offset: offset,
       );
@@ -212,7 +223,7 @@ class TreinoController {
         }
       }
 
-      final formaInvalida = _validarNomeTipo(payload);
+      final formaInvalida = _validarNomeTipo(payload) ?? _validarIds(payload);
       if (formaInvalida != null) return formaInvalida;
 
       List<EntradaExercicio>? itens;
@@ -227,6 +238,8 @@ class TreinoController {
         identidade: identidade,
         nome: payload['nome'] as String?,
         tipo: payload['tipo'] as String?,
+        idAluno: payload['id_aluno'] as int?,
+        idProfessor: payload['id_professor'] as int?,
         exercicios: itens,
       );
       return jsonResposta(200, _treinoJson(treino));
@@ -429,6 +442,8 @@ class TreinoController {
     idAdmin: treino.idAdmin,
     idAluno: treino.idAluno,
     idProfessor: treino.idProfessor,
+    alunoNome: treino.alunoNome,
+    professorNome: treino.professorNome,
     nome: treino.nome,
     tipo: treino.tipo,
     exercicios: [

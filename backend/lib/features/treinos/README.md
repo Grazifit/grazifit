@@ -16,7 +16,9 @@ F-06, F-07, F-14, F-22
 
 ## Nota
 
-Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tabela. `historico_treino` fica aqui porque **D29** amarra a confirmação de execução à geração do histórico. Treino personalizado exige vínculo **ativo** (**D16**) — nenhuma constraint garante isso.
+Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tabela. `historico_treino` fica aqui porque **D29** amarra a confirmação de execução à geração do histórico. Treino personalizado exige vínculo **ativo** (**D16**) — nenhuma constraint garante isso — **exceto quando quem escreve é o admin** (veja *Escopo* abaixo).
+
+> **Exceção à D16 (decisão do time, 2026-11-29).** O Admin ainda não controla vínculos, só os visualiza. Por isso ele liga **qualquer** aluno e professor a um treino personalizado (os dois só precisam existir). O professor continua sujeito à D16. Um treino do admin para um par sem vínculo não aparece para o professor, que só vê o que tem vínculo ativo.
 
 ## Rotas
 
@@ -25,12 +27,12 @@ Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tab
 | `GET /treinos/livres` | todos os perfis autenticados | Lista os treinos livres (id, nome, tipo). |
 | `GET /treinos/livres/{id}` | todos os perfis autenticados | Detalhe de um treino **livre**, com os exercícios. Personalizado não é achado aqui (404). |
 | `POST /treinos` | admin, professor | Cria o treino com a lista de exercícios, numa transação. |
-| `GET /treinos` | todos | Lista o que o perfil pode ler; filtro opcional `id_aluno`; `limit`/`offset`. |
+| `GET /treinos` | todos | Lista o que o perfil pode ler; filtros opcionais `id_aluno` e `origem` (`livre` ou `personalizado`); `limit`/`offset`. Cada treino traz `aluno_nome` e `professor_nome` (nulos no livre). |
 | `GET /treinos/{id}` | todos, dentro do escopo | Treino com `exercicios`. |
-| `PATCH /treinos/{id}` | admin, professor | Altera `nome`, `tipo` e/ou substitui `exercicios`. A origem nunca muda. |
+| `PATCH /treinos/{id}` | admin, professor | Altera `nome`, `tipo` e/ou substitui `exercicios`. Só o **admin** troca `id_aluno` e `id_professor`, sempre **juntos** (o schema exige o par) e só em treino personalizado. Livre e personalizado não se convertem. |
 | `DELETE /treinos/{id}` | admin, professor | Exclusão real. Com execução em `historico_treino`: 409 `REGISTRO_EM_USO`. |
 
-**Escopo (D16).** Admin cria e gerencia livres e personalizados; no personalizado informa `id_aluno` **e** `id_professor`, e o par precisa de vínculo ativo. Professor só cria e gerencia personalizados **dele**, de aluno com vínculo ativo; livre é só leitura. Aluno só lê os próprios e os livres.
+**Escopo (D16).** Admin cria e gerencia livres e personalizados; no personalizado informa `id_aluno` **e** `id_professor`, que só precisam existir (sem exigir vínculo, ver a exceção acima). Professor só cria e gerencia personalizados **dele**, de aluno com vínculo ativo; livre é só leitura. Aluno só lê os próprios e os livres.
 
 **Exercícios.** Na escrita, cada item traz `id_exercicio`, `series`, `repeticoes` e `carga`. Na leitura, a resposta acrescenta `nome` e `dificuldade` do exercício (vêm de `exercicio`). A `ordem` é a posição na lista (1, 2, 3…) e vem do servidor. `exercicios` no `PATCH` substitui a lista inteira.
 
