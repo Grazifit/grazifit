@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/barra_navegacao_admin.dart';
+import '../../../core/design_system/components/campo_busca_lista.dart';
+import '../../../core/design_system/components/chip_filtro_selecionavel.dart';
 import '../../../core/design_system/components/paginacao_numerada.dart';
 
 import '../../../core/design_system/tokens/cores_provisorias.dart';
@@ -117,19 +119,19 @@ class _BibliotecaExerciciosAdminScreenState
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            _FiltroDificuldade(
+                            ChipFiltroSelecionavel(
                               rotulo: 'Iniciante',
                               selecionado: _dificuldadesSelecionadas
                                   .contains('iniciante'),
                               onTap: () => _alternarDificuldade('iniciante'),
                             ),
-                            _FiltroDificuldade(
+                            ChipFiltroSelecionavel(
                               rotulo: 'Intermediário',
                               selecionado: _dificuldadesSelecionadas
                                   .contains('intermediario'),
                               onTap: () => _alternarDificuldade('intermediario'),
                             ),
-                            _FiltroDificuldade(
+                            ChipFiltroSelecionavel(
                               rotulo: 'Avançado',
                               selecionado: _dificuldadesSelecionadas
                                   .contains('avancado'),
@@ -155,39 +157,14 @@ class _BibliotecaExerciciosAdminScreenState
   }
 
   Widget _campoBusca() {
-    return TextField(
+    return CampoBuscaLista(
       controller: _buscaController,
+      hint: 'Buscar exercício',
       onChanged: (_) => setState(_refiltrar),
-      decoration: InputDecoration(
-        hintText: 'Buscar exercício',
-        hintStyle: const TextStyle(color: Color(0xFF8A9492), fontSize: 14),
-        prefixIcon: const Icon(Icons.search, color: corInstitucional),
-        suffixIcon: _buscaController.text.isEmpty
-            ? null
-            : IconButton(
-                tooltip: 'Limpar busca',
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  _buscaController.clear();
-                  setState(_refiltrar);
-                },
-              ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: Color(0xFFBECBC8)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: Color(0xFFBECBC8)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(5),
-          borderSide: const BorderSide(color: corInstitucional),
-        ),
-      ),
+      onLimpar: () {
+        _buscaController.clear();
+        setState(_refiltrar);
+      },
     );
   }
 
@@ -308,41 +285,6 @@ class _BibliotecaExerciciosAdminScreenState
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(mensagem)));
-  }
-}
-
-class _FiltroDificuldade extends StatelessWidget {
-  const _FiltroDificuldade({
-    required this.rotulo,
-    required this.selecionado,
-    required this.onTap,
-  });
-
-  final String rotulo;
-  final bool selecionado;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selecionado ? corInstitucional : corSuperficieSuave,
-      borderRadius: BorderRadius.circular(5),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Text(
-            rotulo,
-            style: TextStyle(
-              color: selecionado ? Colors.white : const Color(0xFF33413F),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

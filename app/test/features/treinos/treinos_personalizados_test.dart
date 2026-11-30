@@ -467,7 +467,8 @@ void main() {
 
       expect(find.text('Treino da Ana'), findsOneWidget);
       expect(find.text('Ana Lima · Prof. Carla'), findsOneWidget);
-      expect(find.text('Cardio'), findsOneWidget);
+      // Uma vez no chip do filtro por tipo e outra na etiqueta do treino.
+      expect(find.text('Cardio'), findsNWidgets(2));
       // Abas com Personalizados em destaque e as tres presentes.
       expect(find.text('Treinos livres'), findsOneWidget);
       expect(find.text('Exercícios'), findsOneWidget);
