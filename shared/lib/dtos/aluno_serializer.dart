@@ -31,6 +31,7 @@ Map<String, dynamic> alunoCadastroToJson({
   required bool status,
   required String cpf,
   required String dataNascimento,
+  required String dataCadastro,
   required EnderecoDto? endereco,
 }) {
   return {
@@ -43,6 +44,7 @@ Map<String, dynamic> alunoCadastroToJson({
     ),
     'cpf': cpf,
     'data_nascimento': dataNascimento,
+    'data_cadastro': dataCadastro,
     'endereco': endereco?.toJson(),
   };
 }
@@ -60,6 +62,7 @@ Map<String, dynamic> alunoPerfilToJson({
   required String dataNascimento,
   required String? restricaoMedica,
   required String? observacaoSaude,
+  required String dataCadastro,
   required EnderecoDto? endereco,
 }) {
   return {
@@ -72,6 +75,7 @@ Map<String, dynamic> alunoPerfilToJson({
     ),
     'cpf': cpf,
     'data_nascimento': dataNascimento,
+    'data_cadastro': dataCadastro,
     'restricao_medica': restricaoMedica,
     'observacao_saude': observacaoSaude,
     'endereco': endereco?.toJson(),

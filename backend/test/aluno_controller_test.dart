@@ -238,7 +238,7 @@ AlunoData _alunoExistente(int idAluno, {int? idEndereco}) => AlunoData(
   email: 'aluno$idAluno@exemplo.com',
   restricaoMedica: 'Hipertensao',
   status: true,
-  dataCadastro: PgDate.fromDateTime(DateTime.now()),
+  dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
 );
 
 EnderecoData _enderecoFalso() => EnderecoData(
@@ -798,6 +798,7 @@ void main() {
           jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
       expect(corpo['id_aluno'], 3);
       expect(corpo['cpf'], cpfValido);
+      expect(corpo['data_cadastro'], '2025-03-12');
       expect(corpo.containsKey('restricao_medica'), isFalse);
       expect(corpo.containsKey('senha_hash'), isFalse);
     });
@@ -1879,6 +1880,7 @@ void main() {
           jsonDecode(await resposta.readAsString()) as Map<String, dynamic>;
       expect(corpo['cpf'], cpfValido);
       expect(corpo['data_nascimento'], '1995-03-20');
+      expect(corpo['data_cadastro'], '2025-03-12');
       expect(corpo['restricao_medica'], 'Hipertensao');
       expect(corpo.containsKey('observacao_saude'), isTrue);
       expect(corpo['observacao_saude'], isNull);

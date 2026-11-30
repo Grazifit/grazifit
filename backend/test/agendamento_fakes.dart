@@ -230,19 +230,88 @@ class RepositorioAgendamentoFalso implements AgendamentoRepository {
     return alterados;
   }
 
-  @override
-  Future<List<AgendamentoData>> listarDoAluno({
-    required int idAluno,
-    required int limit,
-    required int offset,
-  }) async {
-    final doAluno = agendamentos.where((a) => a.idAluno == idAluno).toList();
-    return doAluno.skip(offset).take(limit).toList();
+  /// Aulas extras para a listagem do aluno, alem de [aula].
+  final List<AulaData> aulas = [];
+
+  /// Nome do professor devolvido pela listagem do aluno.
+  static const nomeProfessor = 'Professor Teste';
+
+  AulaData? _aulaPorId(int idAula) {
+    for (final a in [?aula, ...aulas]) {
+      if (a.idAula == idAula) return a;
+    }
+    return null;
+  }
+
+  /// Inicio e fim da aula em UTC, com o fuso de Brasilia (UTC-3) do SQL.
+  DateTime _inicioEmUtc(AulaData a) =>
+      DateTime.utc(a.data.year, a.data.month, a.data.day)
+          .add(Duration(microseconds: a.horaInicio.microseconds))
+          .add(const Duration(hours: 3));
+
+  DateTime _fimEmUtc(AulaData a) =>
+      DateTime.utc(a.data.year, a.data.month, a.data.day)
+          .add(Duration(microseconds: a.horaFim.microseconds))
+          .add(const Duration(hours: 3));
+
+  /// Agendamentos do aluno com a aula, filtrados e ordenados como o SQL.
+  List<(AgendamentoData, AulaData)> _doAluno(
+    int idAluno,
+    PeriodoAgendamento? periodo,
+  ) {
+    final agora = this.agora().toUtc();
+    final itens = <(AgendamentoData, AulaData)>[
+      for (final g in agendamentos)
+        if (g.idAluno == idAluno && _aulaPorId(g.idAula) != null)
+          (g, _aulaPorId(g.idAula)!),
+    ];
+    if (periodo == null) return itens;
+    final filtrados = [
+      for (final item in itens)
+        if (periodo == PeriodoAgendamento.futuro
+            ? _fimEmUtc(item.$2).isAfter(agora)
+            : !_fimEmUtc(item.$2).isAfter(agora))
+          item,
+    ];
+    filtrados.sort((x, y) {
+      var cmp = _inicioEmUtc(x.$2).compareTo(_inicioEmUtc(y.$2));
+      if (cmp == 0) cmp = x.$1.idAgendamento.compareTo(y.$1.idAgendamento);
+      return periodo == PeriodoAgendamento.futuro ? cmp : -cmp;
+    });
+    return filtrados;
   }
 
   @override
-  Future<int> contarDoAluno(int idAluno) async =>
-      agendamentos.where((a) => a.idAluno == idAluno).length;
+  Future<List<AgendamentoDoAluno>> listarDoAluno({
+    required int idAluno,
+    required int limit,
+    required int offset,
+    PeriodoAgendamento? periodo,
+  }) async {
+    return [
+      for (final (g, a) in _doAluno(idAluno, periodo).skip(offset).take(limit))
+        AgendamentoDoAluno(
+          agendamento: g,
+          dataAula:
+              '${a.data.year.toString().padLeft(4, '0')}-'
+              '${a.data.month.toString().padLeft(2, '0')}-'
+              '${a.data.day.toString().padLeft(2, '0')}',
+          horaInicio: _hora(a.horaInicio),
+          horaFim: _hora(a.horaFim),
+          tipo: a.tipo,
+          categoria: a.categoria,
+          professor: nomeProfessor,
+          vagasMaxima: a.vagasMaxima,
+        ),
+    ];
+  }
+
+  static String _hora(pg.Time t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  @override
+  Future<int> contarDoAluno(int idAluno, {PeriodoAgendamento? periodo}) async =>
+      _doAluno(idAluno, periodo).length;
 }
 
 /// Aula ativa de 20/06/2026, 18:00-19:00, com `vagas` vagas.

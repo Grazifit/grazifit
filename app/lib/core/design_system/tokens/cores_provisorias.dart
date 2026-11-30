@@ -24,6 +24,9 @@ const corDivisor = Color(0xFFE6E6E6);
 /// Valor aproximado, lido do mockup do professor.
 const corAlerta = Color(0xFF8C5A00);
 
+/// Sucesso (chamada encerrada, "Presente"). Valor exato do Figma (semantica/success).
+const corSucesso = Color(0xFF1B6E3C);
+
 /// Erro e ação destrutiva (ex.: aula cancelada, "Cancelar aula").
 /// Valor aproximado, lido do mockup do professor.
 const corErro = Color(0xFFB3261E);

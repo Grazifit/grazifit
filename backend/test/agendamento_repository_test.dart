@@ -5,6 +5,7 @@ import 'package:drift_postgres/drift_postgres.dart' show PgDate, PgDateTime;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/agendamentos/agendamento_repository.dart';
 import 'package:grazifit_backend/features/agendamentos/agendamento_service.dart';
+import 'package:grazifit_backend/features/aulas/aula_repository.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
 import 'package:grazifit_backend/shared/erros/agendamento_exception.dart';
 import 'package:grazifit_backend/shared/erros/aula_exception.dart';
@@ -253,7 +254,128 @@ void main() {
       offset: 0,
     );
     expect(pagina.total, greaterThanOrEqualTo(1));
-    expect(pagina.itens.every((a) => a.idAluno == idAluno1), isTrue);
+    expect(pagina.itens.every((a) => a.agendamento.idAluno == idAluno1), isTrue);
+  });
+
+  group('agenda do aluno (banco)', () {
+    test('listagem traz aula e professor; periodo futuro e passado no SQL', () async {
+      final aluno = await inserirAluno(
+        db,
+        tag: tag,
+        indice: 9,
+        cpfBase: 210000009,
+      );
+      final passada = await inserirAula(
+        db,
+        idProfessor: idProfessor,
+        dataIso: await dataRelativaIso(db, -3),
+        horaInicio: '10:00',
+        horaFim: '11:00',
+      );
+      final encerrada = await inserirAulaEmMinutos(
+        db,
+        idProfessor: idProfessor,
+        minutos: -120,
+      );
+      final proxima = await inserirAulaEmMinutos(
+        db,
+        idProfessor: idProfessor,
+        minutos: 60,
+      );
+      final distante = await inserirAula(
+        db,
+        idProfessor: idProfessor,
+        dataIso: await dataRelativaIso(db, 5),
+        horaInicio: '08:00',
+        horaFim: '09:00',
+      );
+      for (final id in [passada, encerrada, proxima, distante]) {
+        await repo.inserir(idAluno: aluno, idAula: id, dataAgendamento: hoje);
+      }
+
+      Future<List<int>> ids(PeriodoAgendamento? periodo) async {
+        final itens = await repo.listarDoAluno(
+          idAluno: aluno,
+          limit: 20,
+          offset: 0,
+          periodo: periodo,
+        );
+        expect(
+          await repo.contarDoAluno(aluno, periodo: periodo),
+          itens.length,
+        );
+        return [for (final i in itens) i.agendamento.idAula];
+      }
+
+      expect(await ids(PeriodoAgendamento.futuro), [proxima, distante]);
+      expect(await ids(PeriodoAgendamento.passado), [encerrada, passada]);
+      expect(await ids(null), [passada, encerrada, proxima, distante]);
+      expect(await repo.contarDoAluno(aluno), 4);
+
+      final limitada = await repo.listarDoAluno(
+        idAluno: aluno,
+        limit: 1,
+        offset: 1,
+        periodo: PeriodoAgendamento.futuro,
+      );
+      expect([for (final i in limitada) i.agendamento.idAula], [distante]);
+
+      final item = (await repo.listarDoAluno(
+        idAluno: aluno,
+        limit: 20,
+        offset: 0,
+      )).firstWhere((i) => i.agendamento.idAula == passada);
+      expect(item.dataAula, await dataRelativaIso(db, -3));
+      expect(item.horaInicio, '10:00');
+      expect(item.horaFim, '11:00');
+      expect(item.tipo, 'coletiva');
+      expect(item.categoria, 'pilates');
+      expect(item.professor, 'Professor $tag');
+      expect(item.vagasMaxima, 10);
+    });
+
+    test('GET /aulas por dia: aula cancelada entra, com vagas ocupadas', () async {
+      final diaIso = await dataRelativaIso(db, 25);
+      final partes = diaIso.split('-').map(int.parse).toList();
+      final dia = PgDate(year: partes[0], month: partes[1], day: partes[2]);
+      final ativa = await inserirAula(
+        db,
+        idProfessor: idProfessor,
+        dataIso: diaIso,
+        horaInicio: '09:00',
+        horaFim: '10:00',
+      );
+      final cancelada = await inserirAula(
+        db,
+        idProfessor: idProfessor,
+        dataIso: diaIso,
+        horaInicio: '11:00',
+        horaFim: '12:00',
+        ativa: false,
+      );
+      final aluno = await inserirAluno(
+        db,
+        tag: tag,
+        indice: 10,
+        cpfBase: 210000010,
+      );
+      await repo.inserir(idAluno: aluno, idAula: ativa, dataAgendamento: hoje);
+
+      final aulas = AulaRepository(db);
+      final lista = await aulas.listar(
+        limit: 50,
+        offset: 0,
+        data: dia,
+        idProfessor: idProfessor,
+      );
+      final porId = {for (final a in lista) a.aula.idAula: a};
+      expect(porId[ativa]?.aula.status, isTrue);
+      expect(porId[cancelada]?.aula.status, isFalse);
+
+      final ocupadas = await aulas.contarOcupadasPorAula([ativa, cancelada]);
+      expect(ocupadas[ativa], 1);
+      expect(ocupadas[cancelada] ?? 0, 0);
+    });
   });
 
   test('cancelarAgendadosDaAula: so agendado da aula vira cancelado, com o '

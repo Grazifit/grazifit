@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:grazifit_backend/features/agendamentos/agendamento_controller.dart';
 import 'package:grazifit_backend/features/agendamentos/agendamento_service.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
@@ -270,6 +271,115 @@ void main() {
         await chamar('GET', '/agendamentos', identidade: professor),
         403,
         CodigoErro.acessoNegado,
+      );
+    });
+  });
+
+  group('GET /agendamentos: aula, professor e periodo', () {
+    test('item traz data, horario, categoria, tipo, professor e vagas', () async {
+      await chamar('POST', '/agendamentos', corpo: {'id_aula': 1});
+      final r = await chamar('GET', '/agendamentos');
+      expect(r.$1, 200, reason: jsonEncode(r.$2));
+      final itens = (r.$2['itens'] as List).cast<Map<String, dynamic>>();
+      expect(itens.single, {
+        'id_agendamento': 1,
+        'id_aluno': 5,
+        'id_aula': 1,
+        'data_agendamento': '2026-06-10',
+        'status': 'agendado',
+        'data_presenca': null,
+        'data_cancelamento': null,
+        'data_aula': '2026-06-20',
+        'hora_inicio': '18:00',
+        'hora_fim': '19:00',
+        'tipo': 'coletiva',
+        'categoria': 'pilates',
+        'professor': RepositorioAgendamentoFalso.nomeProfessor,
+        'vagas_maxima': 10,
+      });
+    });
+
+    test('periodo separa futuro e passado pelo fim da aula', () async {
+      // Agora fixo: 10/06/2026 12:00 de Brasilia.
+      repo.aula = aulaDe();
+      repo.aulas.addAll([
+        aulaDe(
+          idAula: 2,
+          data: DateTime(2026, 6, 10),
+          horaInicio: const Duration(hours: 13),
+          horaFim: const Duration(hours: 14),
+        ),
+        aulaDe(
+          idAula: 3,
+          data: DateTime(2026, 6, 10),
+          horaInicio: const Duration(hours: 10),
+          horaFim: const Duration(hours: 11),
+        ),
+        aulaDe(
+          idAula: 4,
+          data: DateTime(2026, 6, 9),
+          horaInicio: const Duration(hours: 10),
+          horaFim: const Duration(hours: 11),
+        ),
+      ]);
+      for (final id in [1, 2, 3, 4]) {
+        await repo.inserir(
+          idAluno: 5,
+          idAula: id,
+          dataAgendamento: PgDate.fromDateTime(DateTime(2026, 6, 10)),
+        );
+      }
+
+      Future<Map<String, Object>> ids(String query) async {
+        final r = await chamar('GET', '/agendamentos$query');
+        expect(r.$1, 200, reason: jsonEncode(r.$2));
+        final itens = (r.$2['itens'] as List).cast<Map<String, dynamic>>();
+        return {
+          'ids': [for (final i in itens) i['id_aula'] as int],
+          'total': r.$2['total'] as int,
+        };
+      }
+
+
+      expect(await ids('?periodo=futuro'), {'ids': [2, 1], 'total': 2});
+      expect(await ids('?periodo=passado'), {'ids': [3, 4], 'total': 2});
+      expect(await ids(''), {'ids': [1, 2, 3, 4], 'total': 4});
+      expect(await ids('?periodo=futuro&limit=1'), {'ids': [2], 'total': 2});
+      expect(await ids('?periodo=passado&limit=1&offset=1'), {
+        'ids': [4],
+        'total': 2,
+      });
+    });
+
+    test('periodo invalido: 400 CAMPO_INVALIDO em periodo', () async {
+      esperaErro(
+        await chamar('GET', '/agendamentos?periodo=todos'),
+        400,
+        CodigoErro.campoInvalido,
+        'periodo',
+      );
+      esperaErro(
+        await chamar('GET', '/agendamentos?periodo='),
+        400,
+        CodigoErro.campoInvalido,
+        'periodo',
+      );
+    });
+
+    test('admin: 403 ACESSO_NEGADO', () async {
+      esperaErro(
+        await chamar('GET', '/agendamentos', identidade: admin),
+        403,
+        CodigoErro.acessoNegado,
+      );
+    });
+
+    test('aula cancelada: 409 AULA_INATIVA', () async {
+      repo.aula = aulaDe(status: false);
+      esperaErro(
+        await chamar('POST', '/agendamentos', corpo: {'id_aula': 1}),
+        409,
+        CodigoErro.aulaInativa,
       );
     });
   });

@@ -22,6 +22,14 @@ class AgendadoDaAula {
   });
 }
 
+/// Aula lida com o nome do professor (join, sem consulta extra por aula).
+class AulaComProfessor {
+  final AulaData aula;
+  final String professor;
+
+  const AulaComProfessor({required this.aula, required this.professor});
+}
+
 /// Acesso a tabela `aula`. Sem validacao: erros do banco sobem para o
 /// tradutor. `professor`, `aluno` e `agendamento` sao so lidos.
 class AulaRepository {
@@ -57,37 +65,52 @@ class AulaRepository {
   }
 
   /// `null` quando nao existe. Inclui aulas canceladas.
-  Future<AulaData?> buscarPorId(int idAula) {
-    return (_db.select(
-      _db.aula,
-    )..where((t) => t.idAula.equals(idAula))).getSingleOrNull();
+  Future<AulaComProfessor?> buscarPorId(int idAula) async {
+    final consulta = _selecaoComProfessor()
+      ..where(_db.aula.idAula.equals(idAula))
+      ..limit(1);
+    final linhas = await consulta.get();
+    return linhas.isEmpty ? null : _comProfessor(linhas.single);
   }
 
   /// Ordem cronologica, com desempate por id para paginacao estavel.
-  Future<List<AulaData>> listar({
+  Future<List<AulaComProfessor>> listar({
     required int limit,
     required int offset,
     PgDate? data,
     String? categoria,
     int? idProfessor,
-  }) {
-    return (_db.select(_db.aula)
-          ..where(
-            (t) => _filtro(
-              t,
-              data: data,
-              categoria: categoria,
-              idProfessor: idProfessor,
-            ),
-          )
-          ..orderBy([
-            (t) => OrderingTerm.asc(t.data),
-            (t) => OrderingTerm.asc(t.horaInicio),
-            (t) => OrderingTerm.asc(t.idAula),
-          ])
-          ..limit(limit, offset: offset))
-        .get();
+  }) async {
+    final consulta = _selecaoComProfessor()
+      ..where(
+        _filtro(
+          _db.aula,
+          data: data,
+          categoria: categoria,
+          idProfessor: idProfessor,
+        ),
+      )
+      ..orderBy([
+        OrderingTerm.asc(_db.aula.data),
+        OrderingTerm.asc(_db.aula.horaInicio),
+        OrderingTerm.asc(_db.aula.idAula),
+      ])
+      ..limit(limit, offset: offset);
+    return [for (final linha in await consulta.get()) _comProfessor(linha)];
   }
+
+  /// Join interno com `professor`; a FK garante que a aula sempre tem um.
+  JoinedSelectStatement<HasResultSet, dynamic> _selecaoComProfessor() {
+    final p = _db.professor;
+    return _db.select(_db.aula).join([
+      innerJoin(p, p.idProfessor.equalsExp(_db.aula.idProfessor)),
+    ]);
+  }
+
+  AulaComProfessor _comProfessor(TypedResult linha) => AulaComProfessor(
+    aula: linha.readTable(_db.aula),
+    professor: linha.read(_db.professor.nome)!,
+  );
 
   /// Total com os mesmos filtros de [listar].
   Future<int> contar({

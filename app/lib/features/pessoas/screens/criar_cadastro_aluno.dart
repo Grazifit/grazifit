@@ -6,6 +6,7 @@ import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:shared/validacoes/senha.dart';
 
+import '../../../core/design_system/components/dialogo_confirmacao.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../../core/utils/formatadores.dart';
@@ -512,7 +513,7 @@ class _CriarCadastroAlunoScreenState
           _buildCampo(
             label: 'Nascimento',
             controller: _nascCtrl,
-            hint: 'dd/mm/aaaa, anterior a hoje',
+            hint: 'dd/mm/aaaa',
             keyboardType: TextInputType.datetime,
             inputFormatters: [DataInputFormatter()],
             validator: Validadores.nascimento,
@@ -861,6 +862,16 @@ class _CriarCadastroAlunoScreenState
       return;
     }
     final novo = !_ativo;
+    final confirmou = await mostrarDialogoConfirmacao(
+      context,
+      titulo: novo ? 'Reativar o aluno?' : 'Inativar o aluno?',
+      texto: novo
+          ? 'O aluno volta a conseguir entrar no app.'
+          : 'O aluno deixa de conseguir entrar no app.',
+      acao: novo ? 'Reativar' : 'Inativar',
+    );
+    if (!confirmou || !mounted) return;
+
     setState(() => _alterandoStatus = true);
     try {
       await _repositorio.alterarStatus(id, ativo: novo);

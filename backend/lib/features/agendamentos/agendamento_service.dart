@@ -281,11 +281,12 @@ class AgendamentoService implements CancelamentoDeAgendamentos {
     });
   }
 
-  /// Lista so os proprios agendamentos.
-  Future<({List<AgendamentoData> itens, int total})> listarDoAluno(
+  /// Lista so os proprios agendamentos, com `periodo` opcional.
+  Future<({List<AgendamentoDoAluno> itens, int total})> listarDoAluno(
     Identidade identidade, {
     required int limit,
     required int offset,
+    PeriodoAgendamento? periodo,
   }) async {
     _exigirAluno(identidade);
 
@@ -293,8 +294,12 @@ class AgendamentoService implements CancelamentoDeAgendamentos {
       idAluno: identidade.id,
       limit: limit,
       offset: offset,
+      periodo: periodo,
     );
-    final total = await _repository.contarDoAluno(identidade.id);
+    final total = await _repository.contarDoAluno(
+      identidade.id,
+      periodo: periodo,
+    );
     return (itens: itens, total: total);
   }
 

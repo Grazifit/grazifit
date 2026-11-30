@@ -172,6 +172,7 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
                 CampoTexto(
                   label: 'Rua',
                   controller: _ctrl.rua,
+                  hint: '—',
                   textCapitalization: TextCapitalization.words,
                   inputFormatters: [LengthLimitingTextInputFormatter(150)],
                   validator: _ctrl.obrigatorio,
@@ -184,6 +185,7 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
                       child: CampoTexto(
                         label: 'Número',
                         controller: _ctrl.numero,
+                        hint: '—',
                         inputFormatters: [LengthLimitingTextInputFormatter(10)],
                         validator: _ctrl.obrigatorio,
                       ),
@@ -194,6 +196,7 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
                       child: CampoTexto(
                         label: 'Complemento',
                         controller: _ctrl.complemento,
+                        hint: '—',
                         helper: 'Opcional',
                         inputFormatters: [LengthLimitingTextInputFormatter(60)],
                       ),
@@ -204,6 +207,7 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
                 CampoTexto(
                   label: 'Bairro',
                   controller: _ctrl.bairro,
+                  hint: '—',
                   textCapitalization: TextCapitalization.words,
                   inputFormatters: [LengthLimitingTextInputFormatter(100)],
                   validator: _ctrl.obrigatorio,
@@ -217,6 +221,7 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
                       child: CampoTexto(
                         label: 'Cidade',
                         controller: _ctrl.cidade,
+                        hint: '—',
                         textCapitalization: TextCapitalization.words,
                         inputFormatters: [LengthLimitingTextInputFormatter(100)],
                         validator: _ctrl.obrigatorio,
@@ -242,6 +247,7 @@ class _EnderecoOpcionalState extends State<EnderecoOpcional> {
                 CampoTexto(
                   label: 'País',
                   controller: _ctrl.pais,
+                  hint: '—',
                   textCapitalization: TextCapitalization.words,
                   inputFormatters: [LengthLimitingTextInputFormatter(60)],
                 ),

@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:drift/drift.dart' show DriftWrappedException, Variable;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_repository.dart';
 import 'package:postgres/postgres.dart' as pg;
@@ -286,6 +287,95 @@ void main() {
       });
 
       expect(pagina, isEmpty);
+    });
+  });
+
+  group('gestao pelo admin: senha, exclusao e historico', () {
+    test('atualizarSenha troca o hash e revoga as sessoes abertas', () async {
+      final professor = await gravarProfessor();
+      final jti = DateTime.now().microsecondsSinceEpoch
+          .toRadixString(16)
+          .padLeft(64, 'e');
+      await db.customStatement(
+        'INSERT INTO sessao_auth (jti_hash, papel, id_usuario, expira_em) '
+        "VALUES (\$1, 'professor', \$2, now() + interval '1 hour')",
+        [jti, professor.idProfessor],
+      );
+
+      try {
+        expect(
+          await repository.atualizarSenha(
+            professor.idProfessor,
+            senhaHash: 'hash-novo',
+          ),
+          isTrue,
+        );
+
+        final lido = await repository.buscarPorId(professor.idProfessor);
+        expect(lido!.senhaHash, 'hash-novo');
+        final ativas = await db
+            .customSelect(
+              'SELECT count(*)::int AS total FROM sessao_auth '
+              "WHERE papel = 'professor' AND id_usuario = \$1 "
+              'AND revogada_em IS NULL',
+              variables: [Variable.withInt(professor.idProfessor)],
+            )
+            .getSingle();
+        expect(ativas.read<int>('total'), 0);
+      } finally {
+        await db.customStatement(
+          'DELETE FROM sessao_auth WHERE jti_hash = \$1',
+          [jti],
+        );
+      }
+    });
+
+    test('atualizarSenha de professor inexistente devolve false', () async {
+      expect(
+        await repository.atualizarSenha(-1, senhaHash: 'hash-qualquer'),
+        isFalse,
+      );
+    });
+
+    test('deletar sem historico apaga o professor e o endereco', () async {
+      final rua = '$marca excluido';
+      final professor = await gravarProfessor(endereco: endereco(rua));
+      final idEndereco = professor.idEndereco!;
+
+      expect(await repository.deletar(professor.idProfessor), isTrue);
+
+      expect(await repository.buscarPorId(professor.idProfessor), isNull);
+      expect(await repository.buscarEndereco(idEndereco), isNull);
+    });
+
+    test('deletar com aula devolve erro 23001 e nao apaga nada', () async {
+      final rua = '$marca com aula';
+      final professor = await gravarProfessor(endereco: endereco(rua));
+      final idEndereco = professor.idEndereco!;
+      await db.customStatement(
+        'INSERT INTO aula (id_professor, data, hora_inicio, hora_fim, tipo, '
+        'categoria, vagas_maxima, status) VALUES (\$1, CURRENT_DATE + 30, '
+        "'08:00', '09:00', 'coletiva', 'pilates', 10, TRUE)",
+        [professor.idProfessor],
+      );
+
+      try {
+        final falha = await repository
+            .deletar(professor.idProfessor)
+            .then<Object?>((_) => null, onError: (Object e) => e);
+
+        final causa = falha is DriftWrappedException ? falha.cause : falha;
+        expect(
+          causa,
+          isA<pg.ServerException>().having((e) => e.code, 'code', '23001'),
+        );
+        expect(await repository.buscarPorId(professor.idProfessor), isNotNull);
+        expect(await repository.buscarEndereco(idEndereco), isNotNull);
+      } finally {
+        await db.customStatement('DELETE FROM aula WHERE id_professor = \$1', [
+          professor.idProfessor,
+        ]);
+      }
     });
   });
 

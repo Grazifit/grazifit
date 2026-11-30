@@ -26,6 +26,28 @@ void main() {
     vagasOcupadas: vagasOcupadas,
   );
 
+  test('professor so entra no JSON quando informado (campo aditivo)', () {
+    expect(json().containsKey('professor'), isFalse);
+    final com = aulaToJson(
+      idAula: 7,
+      idProfessor: 10,
+      idCronograma: null,
+      data: DateTime(2026, 6, 20),
+      horaInicio: const Duration(hours: 7, minutes: 5),
+      horaFim: const Duration(hours: 8),
+      tipo: 'coletiva',
+      categoria: 'pilates',
+      vagasMaxima: 10,
+      status: true,
+      dataCancelamento: null,
+      idProfessorCancelou: null,
+      idAdminCancelou: null,
+      vagasOcupadas: 0,
+      professor: 'Professora Ana',
+    );
+    expect(com['professor'], 'Professora Ana');
+  });
+
   test('aula ativa: data_cancelamento e cancelado_por nulos', () {
     final j = json();
     expect(j['data_cancelamento'], isNull);
