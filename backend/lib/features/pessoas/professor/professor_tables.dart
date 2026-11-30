@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:drift_postgres/drift_postgres.dart';
 
 class Professor extends Table {
   IntColumn get idProfessor => integer().autoIncrement()();
@@ -10,6 +11,8 @@ class Professor extends Table {
   TextColumn get telefone => text().withLength(max: 20)(); // sem nullable
   TextColumn get email => text().withLength(max: 255).unique()();
   BoolColumn get status => boolean().withDefault(const Constant(true))();
+  PgDateColumn get dataCadastro => customType(PgTypes.date)
+      .withDefault(const CustomExpression<PgDate>('CURRENT_DATE'))();
 
   @override
   String get tableName => 'professor';

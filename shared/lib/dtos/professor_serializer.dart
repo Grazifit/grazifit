@@ -6,6 +6,7 @@ Map<String, dynamic> professorToPublicJson({
   required String email,
   required String telefone,
   required bool status,
+  required String dataCadastro,
 }) {
   return {
     'id_professor': idProfessor,
@@ -13,6 +14,7 @@ Map<String, dynamic> professorToPublicJson({
     'email': email,
     'telefone': telefone,
     'status': status,
+    'data_cadastro': dataCadastro,
   };
 }
 
@@ -25,6 +27,7 @@ Map<String, dynamic> professorCadastroToJson({
   required String telefone,
   required bool status,
   required String cpf,
+  required String dataCadastro,
   required EnderecoDto? endereco,
 }) {
   return {
@@ -34,6 +37,7 @@ Map<String, dynamic> professorCadastroToJson({
       email: email,
       telefone: telefone,
       status: status,
+      dataCadastro: dataCadastro,
     ),
     'cpf': cpf,
     'endereco': endereco?.toJson(),

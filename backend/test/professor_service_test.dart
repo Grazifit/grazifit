@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/auth/criptografia.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_repository.dart';
@@ -31,6 +32,7 @@ class _RepositorioFalso implements ProfessorRepository {
   }) async {
     enderecoCriacao = endereco;
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: 1,
       idAdminCriador: idAdminCriador,
       cpf: cpf,
@@ -60,6 +62,7 @@ class _RepositorioFalso implements ProfessorRepository {
     final anterior = await buscarPorId(idProfessor);
     if (anterior == null) return null;
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: anterior.idProfessor,
       idAdminCriador: anterior.idAdminCriador,
       cpf: anterior.cpf,
@@ -255,6 +258,7 @@ void main() {
 
   group('gestao do professor pelo admin', () {
     ProfessorData cadastrado({int? idEndereco}) => ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: 1,
       idAdminCriador: 7,
       idEndereco: idEndereco,
@@ -337,6 +341,7 @@ void main() {
   group('ProfessorService.buscarProfessores', () {
     ProfessorData professor(int id, String nome, {bool ativo = true}) =>
         ProfessorData(
+          dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
           idProfessor: id,
           cpf: '5299822472$id',
           senhaHash: 'hash-nao-publico',

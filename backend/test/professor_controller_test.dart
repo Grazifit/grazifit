@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_controller.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_service.dart';
@@ -37,6 +38,7 @@ class _ServicoFalso implements ProfessorService {
   }) => _responder(() {
     enderecoRecebido = endereco;
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: 1,
       idAdminCriador: identidade.id,
       cpf: cpf,
@@ -132,6 +134,7 @@ class _ServicoFalso implements ProfessorService {
       throw const ProfessorNotFoundException();
     }
     return registro = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: anterior.idProfessor,
       cpf: anterior.cpf,
       senhaHash: senha == null ? anterior.senhaHash : 'hash-alterado',
@@ -369,6 +372,7 @@ void main() {
 
     ProfessorData professor(int id, String nome, {bool ativo = true}) =>
         ProfessorData(
+          dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
           idProfessor: id,
           cpf: '5299822472$id',
           senhaHash: 'hash-nao-publico',
@@ -418,10 +422,21 @@ void main() {
         'email',
         'telefone',
         'status',
+        'data_cadastro',
       });
+      expect(item['data_cadastro'], '2025-03-12');
       expect(item, isNot(contains('cpf')));
       expect(item, isNot(contains('senha_hash')));
       expect(item, isNot(contains('senha')));
+    });
+
+    test('GET /professor/<id> do admin traz data_cadastro AAAA-MM-DD', () async {
+      service.registro = professor(1, 'Diego');
+      final resposta = await _requisitar(controller, 'GET', '/professor/1');
+
+      expect(resposta.statusCode, 200);
+      final corpo = await corpoDe(resposta);
+      expect(corpo['data_cadastro'], '2025-03-12');
     });
 
     test('status=ativo lista so ativos e total conta so ativos', () async {

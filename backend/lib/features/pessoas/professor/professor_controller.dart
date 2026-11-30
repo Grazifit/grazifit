@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:postgres/postgres.dart' as pg;
 import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/dtos/pagina_serializer.dart';
@@ -360,6 +361,7 @@ class ProfessorController {
     email: p.email,
     telefone: p.telefone,
     status: p.status,
+    dataCadastro: _dataIso(p.dataCadastro),
   );
 
   Map<String, dynamic> _cadastroJson(ProfessorData p, EnderecoData? endereco) =>
@@ -370,8 +372,15 @@ class ProfessorController {
         telefone: p.telefone,
         status: p.status,
         cpf: p.cpf,
+        dataCadastro: _dataIso(p.dataCadastro),
         endereco: endereco == null ? null : _enderecoDto(endereco),
       );
+
+  /// `AAAA-MM-DD`, o formato do corpo de criacao.
+  static String _dataIso(PgDate data) =>
+      '${data.year.toString().padLeft(4, '0')}-'
+      '${data.month.toString().padLeft(2, '0')}-'
+      '${data.day.toString().padLeft(2, '0')}';
 
   /// Colunas de `endereco` na forma do `EnderecoDto` do cadastro.
   static EnderecoDto _enderecoDto(EnderecoData endereco) => EnderecoDto(

@@ -14,8 +14,12 @@ const _perfil = PerfilAluno(
 );
 
 class _RepositorioFalso implements PerfilRepository {
+  _RepositorioFalso([this._perfilFalso = _perfil]);
+
+  final PerfilAluno _perfilFalso;
+
   @override
-  Future<PerfilAluno> buscarPerfil() async => _perfil;
+  Future<PerfilAluno> buscarPerfil() async => _perfilFalso;
 
   @override
   Future<void> atualizarPerfil({
@@ -48,5 +52,34 @@ void main() {
     expect(find.text('11987650200'), findsNothing);
     expect(find.text('98700001260'), findsNothing);
     expect(find.text('01/01/1965'), findsOneWidget);
+  });
+
+  testWidgets('cabeçalho mostra Aluno(a) desde a data de cadastro', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: TelaPerfilAluno(repository: _RepositorioFalso())),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aluno(a) desde 12/03/2025'), findsOneWidget);
+  });
+
+  testWidgets('cabeçalho mostra só Aluna sem data de cadastro', (tester) async {
+    const semData = PerfilAluno(
+      nome: 'Ana Beatriz Ramos',
+      desde: '',
+      email: 'ana.ramos@exemplo.com',
+      telefone: '11987650200',
+      cpf: '98700001260',
+      nascimento: '01/01/1965',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TelaPerfilAluno(repository: _RepositorioFalso(semData)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Aluno(a)'), findsOneWidget);
+    expect(find.textContaining('desde'), findsNothing);
   });
 }

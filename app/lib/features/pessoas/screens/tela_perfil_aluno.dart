@@ -29,7 +29,8 @@ class TelaPerfilAluno extends StatefulWidget {
 class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
   static const Color kGreen = Color(0xFF1B5E3C);
   static const Color kHeader = Color(0xFF2A327B); // igual ao fundo da logo
-  static const String kLogoAsset = 'lib/features/pessoas/widgets/logo_perfil.png';
+  static const String kLogoAsset =
+      'lib/features/pessoas/widgets/logo_perfil.png';
   static const Color kBackground = Color(0xFFECEBEE);
   static const Color kHint = Color(0xFF9AA0A6);
 
@@ -57,10 +58,8 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
     // certo; aí recarregamos para mostrar os dados atualizados.
     final salvou = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => EditarPerfilAlunoScreen(
-          perfil: perfil,
-          repository: _repo,
-        ),
+        builder: (_) =>
+            EditarPerfilAlunoScreen(perfil: perfil, repository: _repo),
       ),
     );
     if (salvou == true && mounted) _recarregar();
@@ -215,12 +214,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
         children: [
           // Proporção da imagem (427 x 242). O fundo dela é o mesmo azul do
           // cabeçalho, então a logo se mistura sem moldura.
-          Image.asset(
-            kLogoAsset,
-            width: 99,
-            height: 56,
-            fit: BoxFit.contain,
-          ),
+          Image.asset(kLogoAsset, width: 99, height: 56, fit: BoxFit.contain),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -236,7 +230,9 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Aluna desde ${perfil.desde}',
+                  perfil.desde.isEmpty
+                      ? 'Aluno(a)'
+                      : 'Aluno(a) desde ${perfil.desde}',
                   style: TextStyle(
                     color: Colors.white.withOpacity(0.75),
                     fontSize: 12.5,
@@ -277,10 +273,7 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            rotulo,
-            style: const TextStyle(fontSize: 11.5, color: kHint),
-          ),
+          Text(rotulo, style: const TextStyle(fontSize: 11.5, color: kHint)),
         ],
       ),
     );
@@ -306,8 +299,10 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
               AnimatedRotation(
                 turns: _saudeAberta ? 0.5 : 0,
                 duration: const Duration(milliseconds: 200),
-                child: const Icon(Icons.keyboard_arrow_down,
-                    color: Colors.black54),
+                child: const Icon(
+                  Icons.keyboard_arrow_down,
+                  color: Colors.black54,
+                ),
               ),
             ],
           ),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift_postgres/drift_postgres.dart' show PgDate;
 import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_controller.dart';
 import 'package:grazifit_backend/features/pessoas/professor/professor_service.dart';
@@ -18,6 +19,7 @@ const _aluno = Identidade(id: 3, papel: Papel.aluno);
 const _professor = Identidade(id: 2, papel: Papel.professor);
 
 ProfessorData _professor1({int? idEndereco}) => ProfessorData(
+  dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
   idProfessor: 1,
   idAdminCriador: 7,
   idEndereco: idEndereco,
@@ -112,6 +114,7 @@ class _ServicoGestao implements ProfessorService {
     final anterior = _achar(identidade, idProfessor);
     enderecoAtualizacao = endereco;
     return professores[idProfessor] = ProfessorData(
+      dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
       idProfessor: anterior.idProfessor,
       idAdminCriador: anterior.idAdminCriador,
       idEndereco: anterior.idEndereco,

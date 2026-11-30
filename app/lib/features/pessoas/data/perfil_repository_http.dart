@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/utils/datas.dart';
 import 'perfil_aluno.dart';
 import 'perfil_repository.dart';
 
@@ -29,7 +30,7 @@ class PerfilRepositoryHttp implements PerfilRepository {
     final json = await _api.get('/aluno/$_id');
     return PerfilAluno(
       nome: json['nome'] as String,
-      desde: '',
+      desde: Datas.diaMesAno(json['data_cadastro'] as String?) ?? '',
       email: json['email'] as String,
       telefone: json['telefone'] as String,
       cpf: (json['cpf'] as String?) ?? '',

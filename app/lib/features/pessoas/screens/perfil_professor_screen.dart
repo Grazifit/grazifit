@@ -31,75 +31,79 @@ class PerfilProfessorScreen extends ConsumerWidget {
     final perfil = ref.watch(perfilProfessorProvider);
 
     return Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: EdgeInsets.only(right: 8),
-                  child: BotaoSair(),
-                ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: BotaoSair(),
               ),
-              Expanded(
-                child: EstadoAsync<Professor>(
-                  valor: perfil,
-                  aoTentarNovamente: () =>
-                      ref.invalidate(perfilProfessorProvider),
-                  vazio: (_) => false,
-                  dados: (p) => ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    children: [
-                      _CabecalhoProfessor(nome: p.nome, desde: p.desde),
-                      const SizedBox(height: 12),
-                      // Valor em cima, rótulo embaixo (como no mockup).
-                      CartaoLista(
-                        itens: [
-                          ItemLista(titulo: p.email, subtitulo: 'E-mail'),
-                          ItemLista(
-                            titulo: Formatadores.telefone(p.telefone),
-                            subtitulo: 'Telefone',
+            ),
+            Expanded(
+              child: EstadoAsync<Professor>(
+                valor: perfil,
+                aoTentarNovamente: () =>
+                    ref.invalidate(perfilProfessorProvider),
+                vazio: (_) => false,
+                dados: (p) => ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: [
+                    _CabecalhoProfessor(nome: p.nome, desde: p.desde),
+                    const SizedBox(height: 12),
+                    // Valor em cima, rótulo embaixo (como no mockup).
+                    CartaoLista(
+                      itens: [
+                        ItemLista(titulo: p.email, subtitulo: 'E-mail'),
+                        ItemLista(
+                          titulo: Formatadores.telefone(p.telefone),
+                          subtitulo: 'Telefone',
+                        ),
+                        ItemLista(
+                          titulo: p.cpf == null
+                              ? _semDado
+                              : Formatadores.cpf(p.cpf!),
+                          subtitulo: 'CPF',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      height: 52,
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: corInstitucional,
+                          side: const BorderSide(color: corInstitucional),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          ItemLista(
-                            titulo: p.cpf == null
-                                ? _semDado
-                                : Formatadores.cpf(p.cpf!),
-                            subtitulo: 'CPF',
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                EditarPerfilProfessorScreen(professor: p),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        height: 52,
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: corInstitucional,
-                            side: const BorderSide(color: corInstitucional),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          onPressed: () =>
-                              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => EditarPerfilProfessorScreen(professor: p))),
-                          child: const Text(
-                            'Editar perfil',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        ),
+                        child: const Text(
+                          'Editar perfil',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        bottomNavigationBar: const BarraNavegacao(indiceAtual: 2),
-      );
+      ),
+      bottomNavigationBar: const BarraNavegacao(indiceAtual: 2),
+    );
   }
 }
 
@@ -148,7 +152,7 @@ class _CabecalhoProfessor extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  desde == null ? '' : 'Professora desde $desde',
+                  desde == null ? 'Professor(a)' : 'Professor(a) desde $desde',
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
