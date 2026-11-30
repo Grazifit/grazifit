@@ -10,6 +10,8 @@ Map<String, dynamic> treinoToPublicJson({
   int? idAdmin,
   int? idAluno,
   int? idProfessor,
+  String? alunoNome,
+  String? professorNome,
   required String nome,
   required String tipo,
   required List<Map<String, dynamic>> exercicios,
@@ -19,15 +21,20 @@ Map<String, dynamic> treinoToPublicJson({
     'id_admin': idAdmin,
     'id_aluno': idAluno,
     'id_professor': idProfessor,
+    'aluno_nome': alunoNome,
+    'professor_nome': professorNome,
     'nome': nome,
     'tipo': tipo,
     'exercicios': exercicios,
   };
 }
 
-/// Uma linha de `treino_exercicio`, na ordem de execucao.
+/// Uma linha de `treino_exercicio`, na ordem de execucao. `nome` e
+/// `dificuldade` vem do `exercicio` e so aparecem na leitura.
 Map<String, dynamic> treinoExercicioToPublicJson({
   required int idExercicio,
+  required String nome,
+  required String dificuldade,
   required int ordem,
   required int series,
   required int repeticoes,
@@ -35,6 +42,8 @@ Map<String, dynamic> treinoExercicioToPublicJson({
 }) {
   return {
     'id_exercicio': idExercicio,
+    'nome': nome,
+    'dificuldade': dificuldade,
     'ordem': ordem,
     'series': series,
     'repeticoes': repeticoes,

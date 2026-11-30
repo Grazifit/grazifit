@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/barra_navegacao_admin.dart';
+
 import '../../../core/design_system/tokens/cores_provisorias.dart';
+import '../../treinos/widgets/abas_treinos_admin.dart';
 import '../state/biblioteca_exercicios_admin_state.dart';
 
 /// Biblioteca de exercícios da área Admin. Busca e filtros operam somente
@@ -11,6 +14,7 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
     this.estado = EstadoBibliotecaExerciciosAdmin.vazio,
     this.exercicios = const [],
     this.onAbrirTreinosLivres,
+    this.onAbrirPersonalizados,
     this.onSelecionarExercicio,
     this.onNovoExercicio,
     this.onTentarNovamente,
@@ -20,6 +24,7 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
   final EstadoBibliotecaExerciciosAdmin estado;
   final List<ExercicioBibliotecaAdminItem> exercicios;
   final VoidCallback? onAbrirTreinosLivres;
+  final VoidCallback? onAbrirPersonalizados;
   final ValueChanged<ExercicioBibliotecaAdminItem>? onSelecionarExercicio;
 
   /// Botão "Novo exercício". Sem callback, o botão não aparece.
@@ -80,19 +85,10 @@ class _BibliotecaExerciciosAdminScreenState
                           ),
                         ),
                         const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            _AbaBiblioteca(
-                              rotulo: 'Treinos livres',
-                              selecionada: false,
-                              onTap: _abrirTreinosLivres,
-                            ),
-                            const SizedBox(width: 8),
-                            const _AbaBiblioteca(
-                              rotulo: 'Exercícios',
-                              selecionada: true,
-                            ),
-                          ],
+                        AbasTreinosAdmin(
+                          atual: 1,
+                          onTreinosLivres: _abrirTreinosLivres,
+                          onPersonalizados: _abrirPersonalizados,
                         ),
                         const SizedBox(height: 16),
                         _campoBusca(),
@@ -106,6 +102,12 @@ class _BibliotecaExerciciosAdminScreenState
                               selecionado: _dificuldadesSelecionadas
                                   .contains('iniciante'),
                               onTap: () => _alternarDificuldade('iniciante'),
+                            ),
+                            _FiltroDificuldade(
+                              rotulo: 'Intermediário',
+                              selecionado: _dificuldadesSelecionadas
+                                  .contains('intermediario'),
+                              onTap: () => _alternarDificuldade('intermediario'),
                             ),
                             _FiltroDificuldade(
                               rotulo: 'Avançado',
@@ -123,7 +125,8 @@ class _BibliotecaExerciciosAdminScreenState
                 ],
               ),
             ),
-            bottomNavigationBar: _NavegacaoAdmin(
+            bottomNavigationBar: BarraNavegacaoAdmin(
+              destinoAtual: 3,
               onSelecionar: _navegar,
             ),
           ),
@@ -240,8 +243,21 @@ class _BibliotecaExerciciosAdminScreenState
     _avisar('Treinos livres aguardando integração.');
   }
 
+  void _abrirPersonalizados() {
+    final callback = widget.onAbrirPersonalizados;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    _avisar('Treinos personalizados aguardando integração.');
+  }
+
   void _navegar(int indice) {
-    if (indice == 3) return;
+    // Treinos é a área em que a biblioteca vive: volta para a lista.
+    if (indice == 3) {
+      _abrirTreinosLivres();
+      return;
+    }
     final callback = widget.onNavegar;
     if (callback != null) {
       callback(indice);
@@ -255,41 +271,6 @@ class _BibliotecaExerciciosAdminScreenState
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(mensagem)));
-  }
-}
-
-class _AbaBiblioteca extends StatelessWidget {
-  const _AbaBiblioteca({
-    required this.rotulo,
-    required this.selecionada,
-    this.onTap,
-  });
-
-  final String rotulo;
-  final bool selecionada;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selecionada ? corInstitucional : corSuperficieSuave,
-      borderRadius: BorderRadius.circular(5),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(5),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          child: Text(
-            rotulo,
-            style: TextStyle(
-              color: selecionada ? Colors.white : const Color(0xFF33413F),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -440,65 +421,6 @@ class _EstadoBiblioteca extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _NavegacaoAdmin extends StatelessWidget {
-  const _NavegacaoAdmin({required this.onSelecionar});
-
-  final ValueChanged<int> onSelecionar;
-
-  static const _itens = [
-    (Icons.home_outlined, 'Início'),
-    (Icons.people_outline, 'Pessoas'),
-    (Icons.directions_run, 'Aulas'),
-    (Icons.fitness_center, 'Treinos'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: corInstitucional,
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              for (var indice = 0; indice < _itens.length; indice++)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => onSelecionar(indice),
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 3,
-                          color: indice == 3 ? Colors.white : Colors.transparent,
-                        ),
-                        const SizedBox(height: 7),
-                        Icon(
-                          _itens[indice].$1,
-                          size: 22,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _itens[indice].$2,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }

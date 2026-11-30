@@ -3,22 +3,40 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_texto.dart';
+import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/novo_exercicio_admin_form_state.dart';
 
-/// Formulário de cadastro de exercício da área Admin.
-/// O salvamento é fornecido por callback e não é conectado à API nesta etapa.
+/// Formulário de exercício da área Admin: cadastro e, com [exercicioInicial],
+/// edição. O salvamento e a exclusão são fornecidos por callback.
+///
+/// Sem os parâmetros de edição, a tela é o cadastro de sempre. Com
+/// [onExcluir], mostra a linha "Excluir exercício" no fim do formulário.
 class NovoExercicioAdminScreen extends StatefulWidget {
   const NovoExercicioAdminScreen({
     super.key,
     this.dificuldadeInicial = 'intermediario',
     this.salvando = false,
     this.onSalvar,
+    this.titulo = 'Novo exercício',
+    this.textoBotao = 'Salvar exercício',
+    this.exercicioInicial,
+    this.onExcluir,
+    this.excluindo = false,
   });
 
   final String dificuldadeInicial;
   final bool salvando;
   final ValueChanged<NovoExercicioAdminInput>? onSalvar;
+  final String titulo;
+  final String textoBotao;
+
+  /// Valores que preenchem o formulário (modo edição).
+  final NovoExercicioAdminInput? exercicioInicial;
+
+  /// Quando informado, mostra a linha "Excluir exercício".
+  final VoidCallback? onExcluir;
+  final bool excluindo;
 
   @override
   State<NovoExercicioAdminScreen> createState() =>
@@ -27,11 +45,18 @@ class NovoExercicioAdminScreen extends StatefulWidget {
 
 class _NovoExercicioAdminScreenState extends State<NovoExercicioAdminScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nomeController = TextEditingController();
-  final _instrucoesController = TextEditingController();
-  final _descricaoController = TextEditingController();
+  late final _nomeController = TextEditingController(
+    text: widget.exercicioInicial?.nome,
+  );
+  late final _instrucoesController = TextEditingController(
+    text: widget.exercicioInicial?.instrucoes,
+  );
+  late final _descricaoController = TextEditingController(
+    text: widget.exercicioInicial?.descricao,
+  );
 
-  late String _dificuldade = widget.dificuldadeInicial;
+  late String _dificuldade =
+      widget.exercicioInicial?.dificuldade ?? widget.dificuldadeInicial;
 
   static const _dificuldades = [
     ('iniciante', 'Iniciante'),
@@ -80,7 +105,7 @@ class _NovoExercicioAdminScreenState extends State<NovoExercicioAdminScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: Scaffold(
-            appBar: appBarInterna(context, 'Novo exercício'),
+            appBar: appBarInterna(context, widget.titulo),
             body: SafeArea(
               child: Form(
                 key: _formKey,
@@ -137,13 +162,23 @@ class _NovoExercicioAdminScreenState extends State<NovoExercicioAdminScreen> {
                           ),
                       ],
                     ),
+                    if (widget.onExcluir != null) ...[
+                      const SizedBox(height: 24),
+                      LinhaExcluir(
+                        rotulo: 'Excluir exercício',
+                        carregando: widget.excluindo,
+                        onPressed: widget.salvando || widget.excluindo
+                            ? null
+                            : widget.onExcluir,
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
             bottomNavigationBar: BarraAcaoInferior(
-              texto: 'Salvar exercício',
-              onPressed: widget.salvando ? null : _salvar,
+              texto: widget.textoBotao,
+              onPressed: widget.salvando || widget.excluindo ? null : _salvar,
             ),
           ),
         ),
