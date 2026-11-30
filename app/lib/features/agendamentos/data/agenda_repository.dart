@@ -1,34 +1,25 @@
 import 'agendamento.dart';
 import 'aula.dart';
 
-/// Contrato de acesso aos dados de agenda do aluno: aulas disponíveis e
+/// Contrato de acesso aos dados de agenda do aluno: aulas do dia e
 /// agendamentos. As telas só conhecem esta interface.
-///
-/// Para integrar com o backend, crie uma classe que a implemente (ex.:
-/// `AgendaRepositoryHttp`), usando `Modalidade.fromJson`, `Aula.fromJson` e
-/// `Agendamento.fromJson`, e troque a linha da agenda em
-/// `core/data/repositorios.dart`.
 ///
 /// Os métodos devem lançar uma exceção quando a operação falhar; as telas
 /// tratam isso mostrando mensagem de erro.
 abstract class AgendaRepository {
-  /// Modalidades disponíveis para o filtro da tela.
-  Future<List<Modalidade>> buscarModalidades();
+  /// Aulas do dia [data], opcionalmente só de uma [categoria] (código).
+  Future<List<Aula>> buscarAulas({required DateTime data, String? categoria});
 
-  /// Aulas disponíveis para agendamento.
-  ///
-  /// TODO: a tela ainda não tem seleção de dia. Quando houver, incluir aqui um
-  /// parâmetro de data.
-  Future<List<Aula>> buscarAulas();
-
-  /// Confirma o agendamento do aluno na aula [aulaId].
+  /// Confirma o agendamento do aluno na aula [idAula].
   /// Deve lançar uma exceção se não for possível agendar (ex.: aula lotada).
-  Future<void> agendarAula(String aulaId);
+  Future<void> agendarAula(int idAula);
 
-  /// Agendamentos do aluno.
-  Future<List<Agendamento>> buscarMeusAgendamentos();
+  /// Agendamentos do aluno no [periodo] (futuros ou passados).
+  Future<List<Agendamento>> buscarMeusAgendamentos({
+    required PeriodoAgendamento periodo,
+  });
 
-  /// Cancela o agendamento [agendamentoId].
+  /// Cancela o agendamento [idAgendamento].
   /// Deve lançar uma exceção se não for possível cancelar (ex.: fora do prazo).
-  Future<void> cancelarAgendamento(String agendamentoId);
+  Future<void> cancelarAgendamento(int idAgendamento);
 }

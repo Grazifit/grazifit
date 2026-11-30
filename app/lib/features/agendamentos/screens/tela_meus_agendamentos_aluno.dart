@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../data/agenda_repository.dart';
 import '../data/agendamento.dart';
+import '../widgets/icone_modalidade.dart';
 import '../../treinos/screens/tela_treino_aluno.dart';
 import '../../pessoas/screens/tela_perfil_aluno.dart';
 import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../../core/data/repositorios.dart';
+import '../../../core/design_system/components/dialogo_confirmacao.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/datas.dart';
 
 // Cores da tela (ajuste para o tema do app, se já tiver um).
 const _verde = AppColors.verde;
@@ -14,17 +19,22 @@ const _verdeClaro = AppColors.verdeClaro;
 const _vermelho = AppColors.vermelho;
 const _fundo = AppColors.fundo;
 
-/// Tela "Meus agendamentos" do aluno, com opção de cancelar.
+/// Tela "Meus agendamentos" do aluno: próximos e histórico, com opção de
+/// cancelar os próximos até a antecedência mínima.
 ///
 /// Os dados vêm de um [AgendaRepository]. Se nenhum for informado, usa o
 /// definido em `core/data/repositorios.dart`.
 class TelaMeusAgendamentosAluno extends StatefulWidget {
   final AgendaRepository? repository;
 
-  const TelaMeusAgendamentosAluno({super.key, this.repository});
+  /// Relógio da tela, para a janela de cancelamento. Padrão: o do aparelho.
+  final DateTime Function()? agora;
+
+  const TelaMeusAgendamentosAluno({super.key, this.repository, this.agora});
 
   @override
-  State<TelaMeusAgendamentosAluno> createState() => _TelaMeusAgendamentosAlunoState();
+  State<TelaMeusAgendamentosAluno> createState() =>
+      _TelaMeusAgendamentosAlunoState();
 }
 
 class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
@@ -32,18 +42,28 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
   int _navIndex = 0;
 
   late final AgendaRepository _repo;
-  late Future<List<Agendamento>> _future;
+  late Future<_Secoes> _future;
+
+  DateTime _agora() => widget.agora?.call() ?? DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _repo = widget.repository ?? Repositorios.agenda;
-    _future = _repo.buscarMeusAgendamentos();
+    _future = _carregar();
+  }
+
+  Future<_Secoes> _carregar() async {
+    final resultados = await Future.wait<List<Agendamento>>([
+      _repo.buscarMeusAgendamentos(periodo: PeriodoAgendamento.futuro),
+      _repo.buscarMeusAgendamentos(periodo: PeriodoAgendamento.passado),
+    ]);
+    return _Secoes(proximos: resultados[0], historico: resultados[1]);
   }
 
   void _recarregar() {
     setState(() {
-      _future = _repo.buscarMeusAgendamentos();
+      _future = _carregar();
     });
   }
 
@@ -73,28 +93,16 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
   }
 
   Future<void> _cancelar(Agendamento item) async {
-    final confirmou = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancelar agendamento?'),
-        content: Text(
+    final confirmou = await mostrarDialogoConfirmacao(
+      context,
+      titulo: 'Cancelar agendamento?',
+      texto:
           'Você vai cancelar a aula das ${item.horario} com ${item.professor}.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Voltar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: _vermelho),
-            child: const Text('Cancelar aula'),
-          ),
-        ],
-      ),
+      acao: 'Cancelar aula',
+      destrutivo: true,
     );
 
-    if (confirmou != true || !mounted) return;
+    if (!confirmou || !mounted) return;
 
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -104,11 +112,15 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Agendamento cancelado.')),
       );
-    } catch (_) {
+    } catch (erro) {
       if (!mounted) return;
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível cancelar. Tente novamente.'),
+        SnackBar(
+          content: Text(
+            erro is ApiException
+                ? mensagemDoErro(erro)
+                : 'Não foi possível cancelar. Tente novamente.',
+          ),
         ),
       );
     }
@@ -163,7 +175,7 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
   }
 
   Widget _listaMeusAgendamentos() {
-    return FutureBuilder<List<Agendamento>>(
+    return FutureBuilder<_Secoes>(
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
@@ -172,25 +184,47 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
         if (snapshot.hasError || snapshot.data == null) {
           return _buildErro();
         }
-        final agendamentos = snapshot.data!;
-        if (agendamentos.isEmpty) {
+        final secoes = snapshot.data!;
+        if (secoes.proximos.isEmpty && secoes.historico.isEmpty) {
           return const Center(child: Text('Você não tem agendamentos.'));
         }
-        return ListView.separated(
+        final agora = _agora();
+        return ListView(
           padding: const EdgeInsets.only(bottom: 16),
-          itemCount: agendamentos.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (_, i) {
-            final item = agendamentos[i];
-            return _CardAgendamento(
-              agendamento: item,
-              destaque: i == 0,
-              onCancelar: () => _cancelar(item),
-            );
-          },
+          children: [
+            const _TituloSecao('Próximos'),
+            if (secoes.proximos.isEmpty)
+              const _TextoVazio('Nenhum agendamento próximo.'),
+            ..._cartoes(secoes.proximos, agora, futuro: true),
+            const SizedBox(height: 8),
+            const _TituloSecao('Histórico'),
+            if (secoes.historico.isEmpty)
+              const _TextoVazio('Nenhum agendamento anterior.'),
+            ..._cartoes(secoes.historico, agora, futuro: false),
+          ],
         );
       },
     );
+  }
+
+  List<Widget> _cartoes(
+    List<Agendamento> itens,
+    DateTime agora, {
+    required bool futuro,
+  }) {
+    return [
+      for (var i = 0; i < itens.length; i++)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _CardAgendamento(
+            agendamento: itens[i],
+            agora: agora,
+            destaque: futuro && i == 0,
+            cancelavel: futuro,
+            onCancelar: () => _cancelar(itens[i]),
+          ),
+        ),
+    ];
   }
 
   Widget _buildErro() {
@@ -218,6 +252,48 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Próximos e histórico, já separados pelo backend (`periodo`).
+class _Secoes {
+  final List<Agendamento> proximos;
+  final List<Agendamento> historico;
+
+  const _Secoes({required this.proximos, required this.historico});
+}
+
+class _TituloSecao extends StatelessWidget {
+  final String texto;
+
+  const _TituloSecao(this.texto);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: Text(
+        texto,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+class _TextoVazio extends StatelessWidget {
+  final String texto;
+
+  const _TextoVazio(this.texto);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        texto,
+        style: const TextStyle(fontSize: 13, color: Colors.black54),
       ),
     );
   }
@@ -260,17 +336,26 @@ class _AbaChip extends StatelessWidget {
 
 class _CardAgendamento extends StatelessWidget {
   final Agendamento agendamento;
+  final DateTime agora;
   final bool destaque;
+
+  /// `true` nos próximos: só eles têm o botão de cancelar.
+  final bool cancelavel;
   final VoidCallback onCancelar;
 
   const _CardAgendamento({
     required this.agendamento,
+    required this.agora,
+    required this.cancelavel,
     required this.onCancelar,
     this.destaque = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final item = agendamento;
+    final podeCancelar = item.podeCancelar(agora);
+    final mostrarBotao = cancelavel && !item.cancelado;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -291,38 +376,30 @@ class _CardAgendamento extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                agendamento.horario,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _verde,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  'Agendado',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  item.horario,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
+              _BadgeStatus(texto: item.rotuloStatus, cancelado: item.cancelado),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            Datas.porExtenso(item.dataAula) ?? item.dataAula,
+            style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              const Icon(Icons.sports_gymnastics, size: 18, color: _verde),
+              Icon(iconeDaModalidade(item.categoria), size: 18, color: _verde),
               const SizedBox(width: 6),
               Text(
-                agendamento.modalidade,
+                item.rotuloCategoria,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(width: 8),
@@ -334,7 +411,7 @@ class _CardAgendamento extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  agendamento.tipo,
+                  item.rotuloTipo,
                   style: const TextStyle(fontSize: 11, color: Colors.black54),
                 ),
               ),
@@ -342,38 +419,69 @@ class _CardAgendamento extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            agendamento.professor,
+            item.professor,
             style: const TextStyle(fontSize: 15),
           ),
           const SizedBox(height: 10),
           Text(
-            '${agendamento.vagasOcupadas} de ${agendamento.vagasTotais} vagas',
+            '${item.vagasMaxima} vagas',
             style: const TextStyle(fontSize: 13, color: Colors.black87),
           ),
-          if (agendamento.aviso != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              agendamento.aviso!,
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
-            ),
-          ],
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: onCancelar,
-              icon: const Icon(Icons.close, size: 18),
-              label: const Text('Cancelar agendamento'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _vermelho,
-                side: const BorderSide(color: _vermelho),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+          if (mostrarBotao) ...[
+            const SizedBox(height: 12),
+            if (!podeCancelar) ...[
+              const Text(
+                'Cancelamento só até 2 horas antes da aula.',
+                style: TextStyle(fontSize: 11.5, color: Colors.black54),
+              ),
+              const SizedBox(height: 8),
+            ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: podeCancelar ? onCancelar : null,
+                icon: const Icon(Icons.close, size: 18),
+                label: const Text('Cancelar agendamento'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _vermelho,
+                  disabledForegroundColor: Colors.black26,
+                  side: BorderSide(
+                    color: podeCancelar ? _vermelho : Colors.black26,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _BadgeStatus extends StatelessWidget {
+  final String texto;
+  final bool cancelado;
+
+  const _BadgeStatus({required this.texto, required this.cancelado});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: cancelado ? const Color(0xFFEDEDED) : _verde,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          color: cancelado ? Colors.black54 : Colors.white,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

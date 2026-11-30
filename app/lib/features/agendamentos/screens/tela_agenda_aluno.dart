@@ -1,25 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:shared/dtos/aula_rotulos.dart';
+import 'package:shared/dtos/aula_serializer.dart'
+    show categoriasAula, dataParaJson;
 
-import 'tela_detalhe_aula.dart';
-import 'tela_meus_agendamentos_aluno.dart';
 import '../data/agenda_repository.dart';
 import '../data/aula.dart';
+import '../widgets/icone_modalidade.dart';
+import 'tela_detalhe_aula.dart';
+import 'tela_meus_agendamentos_aluno.dart';
 import '../../treinos/screens/tela_treino_aluno.dart';
 import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../pessoas/screens/tela_perfil_aluno.dart';
 import '../../../core/data/repositorios.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/design_system/components/botao_sair.dart';
+import '../../../core/design_system/components/texto_data_cabecalho.dart';
+import '../../../core/utils/datas.dart';
+import '../../../core/theme/app_colors.dart';
 
-/// Tela de agenda do aluno: abas (Agenda / Meus agendamentos),
-/// filtros por modalidade e lista de aulas disponíveis.
+/// Tela de agenda do aluno: abas (Agenda / Meus agendamentos), seletor de dia,
+/// chips de categoria e lista de aulas do dia.
 ///
 /// Os dados vêm de um [AgendaRepository]. Se nenhum for informado, usa o
 /// definido em `core/data/repositorios.dart`.
 class TelaAgendaAluno extends StatefulWidget {
   final AgendaRepository? repository;
 
-  const TelaAgendaAluno({super.key, this.repository});
+  /// Relógio da tela (dia de hoje). Padrão: o relógio do aparelho.
+  final DateTime Function()? agora;
+
+  const TelaAgendaAluno({super.key, this.repository, this.agora});
 
   @override
   State<TelaAgendaAluno> createState() => _TelaAgendaAlunoState();
@@ -29,34 +38,65 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
   static const Color kGreen = AppColors.verde;
   static const Color kBackground = AppColors.fundo;
 
-  int _abaSelecionada = 0; // 0 = Agenda, 1 = Meus agendamentos
-  int _filtroSelecionado = 0; // índice da modalidade ativa
-  int _navSelecionado = 0;
+  // Cores e fonte do manual de marca, só no seletor de dia (como na aula avulsa).
+  static const _brandPrimary = Color(0xFF02594F);
+  static const _branco = Color(0xFFFFFFFF);
+  static const _n800 = Color(0xFF28312F);
+  static const _n300 = Color(0xFFC0CBC8);
+  static const _n500 = Color(0xFF6C7977);
+  static const _fonte = 'Barlow';
+  // Hover/foco/toque em verde da marca (em vez do roxo padrão do Material).
+  static final _overlayMarca = WidgetStateProperty.resolveWith<Color?>(
+    (estados) =>
+        estados.contains(WidgetState.hovered) ||
+            estados.contains(WidgetState.focused) ||
+            estados.contains(WidgetState.pressed)
+        ? const Color(0x1F02594F)
+        : Colors.transparent,
+  );
 
+  int _abaSelecionada = 0; // 0 = Agenda, 1 = Meus agendamentos
+  int _navSelecionado = 0;
+  String? _categoria; // código; null = todas
+
+  late DateTime _dia;
   late final AgendaRepository _repo;
-  late Future<_DadosAgenda> _future;
+  late Future<List<Aula>> _future;
+
+  DateTime _agora() => widget.agora?.call() ?? DateTime.now();
+
+  DateTime get _hoje {
+    final agora = _agora();
+    return DateTime(agora.year, agora.month, agora.day);
+  }
 
   @override
   void initState() {
     super.initState();
     _repo = widget.repository ?? Repositorios.agenda;
+    _dia = _hoje;
     _future = _carregar();
   }
 
-  Future<_DadosAgenda> _carregar() async {
-    final resultados = await Future.wait<Object>([
-      _repo.buscarModalidades(),
-      _repo.buscarAulas(),
-    ]);
-    return _DadosAgenda(
-      resultados[0] as List<Modalidade>,
-      resultados[1] as List<Aula>,
-    );
-  }
+  Future<List<Aula>> _carregar() =>
+      _repo.buscarAulas(data: _dia, categoria: _categoria);
 
   void _recarregar() {
     setState(() {
-      _filtroSelecionado = 0;
+      _future = _carregar();
+    });
+  }
+
+  void _trocarDia(DateTime dia) {
+    setState(() {
+      _dia = dia;
+      _future = _carregar();
+    });
+  }
+
+  void _selecionarCategoria(String? codigo) {
+    setState(() {
+      _categoria = codigo;
       _future = _carregar();
     });
   }
@@ -68,30 +108,15 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
       body: Stack(
         children: [
           SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            const _CabecalhoAgenda(),
-            _buildAbas(),
-            Expanded(
-              child: FutureBuilder<_DadosAgenda>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: kGreen),
-                    );
-                  }
-                  if (snapshot.hasError || snapshot.data == null) {
-                    return _buildErro();
-                  }
-                  return _buildCorpo(snapshot.data!);
-                },
-              ),
+            bottom: false,
+            child: Column(
+              children: [
+                const _CabecalhoAgenda(),
+                _buildAbas(),
+                Expanded(child: _buildCorpo()),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
           const Positioned(
             top: 0,
             right: 4,
@@ -132,52 +157,52 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
     );
   }
 
-  Widget _buildCorpo(_DadosAgenda dados) {
-    final modalidades = dados.modalidades;
-    final indiceFiltro =
-        _filtroSelecionado < modalidades.length ? _filtroSelecionado : 0;
-    final filtro = modalidades.isEmpty ? null : modalidades[indiceFiltro];
-    final aulas = filtro == null
-        ? dados.aulas
-        : dados.aulas.where((a) => a.modalidade == filtro.nome).toList();
-
+  Widget _buildCorpo() {
     return Column(
       children: [
-        if (modalidades.isNotEmpty) _buildFiltros(modalidades, indiceFiltro),
+        _buildSeletorDia(),
+        _buildFiltros(),
         Expanded(
-          child: aulas.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Nenhuma aula disponível.',
-                    style: TextStyle(fontSize: 14, color: Colors.black54),
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  itemCount: aulas.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final aula = aulas[index];
-                    return GestureDetector(
-                      onTap: aula.status == StatusAula.lotada
-                          ? null
-                          : () => _abrirDetalhe(aula),
-                      child: _buildCardAula(aula),
-                    );
-                  },
-                ),
+          child: FutureBuilder<List<Aula>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Center(
+                  child: CircularProgressIndicator(color: kGreen),
+                );
+              }
+              if (snapshot.hasError || snapshot.data == null) {
+                return _buildErro();
+              }
+              return _buildLista(snapshot.data!);
+            },
+          ),
         ),
       ],
     );
   }
 
-  /// Recarrega as aulas (as vagas mudam ao agendar ou cancelar), mantendo o
-  /// filtro escolhido.
-  void _atualizarAulas() {
-    if (!mounted) return;
-    setState(() {
-      _future = _carregar();
-    });
+  Widget _buildLista(List<Aula> aulas) {
+    if (aulas.isEmpty) {
+      return const Center(
+        child: Text(
+          'Nenhuma aula disponível.',
+          style: TextStyle(fontSize: 14, color: Colors.black54),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      itemCount: aulas.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final aula = aulas[index];
+        return GestureDetector(
+          onTap: () => _abrirDetalhe(aula),
+          child: _buildCardAula(aula),
+        );
+      },
+    );
   }
 
   Future<void> _abrirDetalhe(Aula aula) async {
@@ -186,17 +211,19 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
         builder: (_) => TelaDetalheAula(aula: aula, repository: _repo),
       ),
     );
-    if (agendou == true) _atualizarAulas();
+    if (agendou == true) _recarregar();
   }
 
   Future<void> _selecionarAba(int index) async {
     if (index == 1) {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => TelaMeusAgendamentosAluno(repository: _repo),
+          builder: (_) => TelaMeusAgendamentosAluno(
+            repository: _repo,
+            agora: widget.agora,
+          ),
         ),
       );
-      _atualizarAulas();
       return;
     }
     setState(() => _abaSelecionada = index);
@@ -225,20 +252,6 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
       return;
     }
     setState(() => _navSelecionado = index);
-  }
-
-  /// Ícone pelo código da categoria. É só apresentação: códigos que não
-  /// estejam aqui usam o ícone padrão.
-  IconData _iconeDaModalidade(String codigo) {
-    switch (codigo) {
-      case 'musculacao':
-        return Icons.sports_gymnastics;
-      case 'pilates':
-        return Icons.self_improvement;
-      case 'funcional':
-      default:
-        return Icons.fitness_center;
-    }
   }
 
   Widget _buildAbas() {
@@ -279,19 +292,131 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
     );
   }
 
-  Widget _buildFiltros(List<Modalidade> modalidades, int indiceAtivo) {
+  /// Dia exibido por extenso; toque para escolher outro.
+  Widget _buildSeletorDia() {
+    final hoje = _hoje;
+    final podeVoltar = _dia.isAfter(hoje);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Dia anterior',
+            onPressed: podeVoltar
+                ? () => _trocarDia(DateTime(_dia.year, _dia.month, _dia.day - 1))
+                : null,
+            icon: const Icon(Icons.chevron_left, color: kGreen),
+          ),
+          Expanded(
+            child: TextButton(
+              onPressed: _escolherDia,
+              style: TextButton.styleFrom(
+                foregroundColor: _brandPrimary,
+              ).copyWith(overlayColor: _overlayMarca),
+              child: TextoDataCabecalho(
+                _textoDia(_dia),
+                centralizar: true,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Próximo dia',
+            onPressed: () =>
+                _trocarDia(DateTime(_dia.year, _dia.month, _dia.day + 1)),
+            icon: const Icon(Icons.chevron_right, color: kGreen),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _textoDia(DateTime dia) =>
+      Datas.porExtenso(dataParaJson(dia)) ?? dataParaJson(dia);
+
+  Future<void> _escolherDia() async {
+    final hoje = _hoje;
+    final escolhido = await showDatePicker(
+      context: context,
+      initialDate: _dia,
+      firstDate: hoje,
+      lastDate: DateTime(hoje.year + 2, hoje.month, hoje.day),
+      builder: _temaCalendario,
+    );
+    if (escolhido == null || !mounted) return;
+    _trocarDia(DateTime(escolhido.year, escolhido.month, escolhido.day));
+  }
+
+  /// Tema local do seletor de dia: cores e Barlow da marca, sem mudar o tema global.
+  Widget _temaCalendario(BuildContext context, Widget? child) {
+    final tema = Theme.of(context);
+    WidgetStateColor selecionado(Color sim, Color nao) =>
+        WidgetStateColor.resolveWith(
+          (estados) => estados.contains(WidgetState.selected) ? sim : nao,
+        );
+    final botao = TextButton.styleFrom(
+      foregroundColor: _brandPrimary,
+      textStyle: const TextStyle(
+        fontFamily: _fonte,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return Theme(
+      data: tema.copyWith(
+        colorScheme: tema.colorScheme.copyWith(
+          primary: _brandPrimary,
+          onPrimary: _branco,
+          secondary: _brandPrimary,
+          onSecondary: _branco,
+          surface: _branco,
+          onSurface: _n800,
+          onSurfaceVariant: _n500,
+          outline: _n300,
+          outlineVariant: _n300,
+          surfaceTint: _branco,
+          surfaceContainerHigh: _branco,
+          surfaceContainerHighest: _branco,
+        ),
+        textTheme: tema.textTheme.apply(
+          fontFamily: _fonte,
+          bodyColor: _n800,
+          displayColor: _n800,
+        ),
+        primaryTextTheme: tema.primaryTextTheme.apply(fontFamily: _fonte),
+        textButtonTheme: TextButtonThemeData(style: botao),
+        datePickerTheme: DatePickerThemeData(
+          backgroundColor: _branco,
+          surfaceTintColor: _branco,
+          headerBackgroundColor: _brandPrimary,
+          headerForegroundColor: _branco,
+          dividerColor: _n300,
+          weekdayStyle: const TextStyle(fontFamily: _fonte, color: _n500),
+          dayForegroundColor: selecionado(_branco, _n800),
+          dayBackgroundColor: selecionado(_brandPrimary, Colors.transparent),
+          todayForegroundColor: selecionado(_branco, _brandPrimary),
+          todayBackgroundColor: selecionado(_brandPrimary, Colors.transparent),
+          todayBorder: const BorderSide(color: _brandPrimary, width: 1.5),
+          cancelButtonStyle: botao,
+          confirmButtonStyle: botao,
+        ),
+      ),
+      child: child ?? const SizedBox.shrink(),
+    );
+  }
+
+  /// Chips de categoria: toque no ativo limpa o filtro.
+  Widget _buildFiltros() {
     return SizedBox(
       height: 40,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        itemCount: modalidades.length,
+        itemCount: categoriasAula.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final modalidade = modalidades[index];
-          final selecionada = indiceAtivo == index;
+          final codigo = categoriasAula.elementAt(index);
+          final selecionada = _categoria == codigo;
           return GestureDetector(
-            onTap: () => setState(() => _filtroSelecionado = index),
+            onTap: () => _selecionarCategoria(selecionada ? null : codigo),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
@@ -302,13 +427,13 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    _iconeDaModalidade(modalidade.id),
+                    iconeDaModalidade(codigo),
                     size: 16,
                     color: selecionada ? Colors.white : Colors.black54,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    modalidade.nome,
+                    rotuloCategoriaAula(codigo),
                     style: TextStyle(
                       color: selecionada ? Colors.white : Colors.black87,
                       fontWeight: FontWeight.w500,
@@ -325,6 +450,7 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
   }
 
   Widget _buildCardAula(Aula aula) {
+    final cancelada = aula.status == StatusAula.cancelada;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -346,10 +472,12 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
             children: [
               Text(
                 '${aula.horarioInicio} – ${aula.horarioFim}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: cancelada ? Colors.black45 : Colors.black87,
+                  decoration:
+                      cancelada ? TextDecoration.lineThrough : null,
                 ),
               ),
               _buildBadgeStatus(aula.status),
@@ -359,13 +487,13 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
           Row(
             children: [
               Icon(
-                _iconeDaModalidade(aula.categoria),
+                iconeDaModalidade(aula.categoria),
                 size: 14,
                 color: Colors.black54,
               ),
               const SizedBox(width: 6),
               Text(
-                aula.modalidade,
+                aula.rotuloCategoria,
                 style: const TextStyle(fontSize: 13, color: Colors.black87),
               ),
               const SizedBox(width: 8),
@@ -376,26 +504,26 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  aula.tipo,
+                  aula.rotuloTipo,
                   style: const TextStyle(fontSize: 11.5, color: Colors.black54),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            aula.professor,
-            style: const TextStyle(fontSize: 13.5, color: Colors.black87),
-          ),
-          const SizedBox(height: 6),
+          if (aula.professor?.isNotEmpty ?? false) ...[
+            Text(
+              aula.professor!,
+              style: const TextStyle(fontSize: 13, color: Colors.black54),
+            ),
+            const SizedBox(height: 8),
+          ],
           Text(
             '${aula.vagasOcupadas} de ${aula.vagasTotais} vagas',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: aula.status == StatusAula.ultimasVagas
-                  ? const Color(0xFFB07300)
-                  : Colors.black54,
+              color: Colors.black54,
             ),
           ),
         ],
@@ -405,19 +533,19 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
 
   Widget _buildBadgeStatus(StatusAula status) {
     switch (status) {
-      case StatusAula.ultimasVagas:
+      case StatusAula.disponivel:
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFFF2C572),
+            color: AppColors.verdeClaro,
             borderRadius: BorderRadius.circular(6),
           ),
           child: const Text(
-            'Últimas vagas',
+            'Disponível',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF6B4300),
+              color: kGreen,
             ),
           ),
         );
@@ -426,8 +554,22 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
           'Lotada',
           style: TextStyle(fontSize: 12.5, color: Colors.black45),
         );
-      case StatusAula.normal:
-        return const SizedBox.shrink();
+      case StatusAula.cancelada:
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF9E3E1),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: const Text(
+            'Cancelada',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.vermelho,
+            ),
+          ),
+        );
     }
   }
 
@@ -474,13 +616,6 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
       ),
     );
   }
-}
-
-/// Resultado do carregamento: modalidades dos filtros e aulas da lista.
-class _DadosAgenda {
-  final List<Modalidade> modalidades;
-  final List<Aula> aulas;
-  const _DadosAgenda(this.modalidades, this.aulas);
 }
 
 /// Cabeçalho da tela: título "Agenda" à esquerda e o logo

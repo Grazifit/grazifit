@@ -10,6 +10,13 @@ Map<String, dynamic> agendamentoToJson({
   required String status,
   required DateTime? dataPresenca,
   required DateTime? dataCancelamento,
+  String? dataAula,
+  String? horaInicio,
+  String? horaFim,
+  String? tipo,
+  String? categoria,
+  String? professor,
+  int? vagasMaxima,
 }) {
   return {
     'id_agendamento': idAgendamento,
@@ -19,5 +26,12 @@ Map<String, dynamic> agendamentoToJson({
     'status': status,
     'data_presenca': dataPresenca?.toUtc().toIso8601String(),
     'data_cancelamento': dataCancelamento?.toUtc().toIso8601String(),
+    if (dataAula != null) 'data_aula': dataAula,
+    if (horaInicio != null) 'hora_inicio': horaInicio,
+    if (horaFim != null) 'hora_fim': horaFim,
+    if (tipo != null) 'tipo': tipo,
+    if (categoria != null) 'categoria': categoria,
+    if (professor != null) 'professor': professor,
+    if (vagasMaxima != null) 'vagas_maxima': vagasMaxima,
   };
 }
