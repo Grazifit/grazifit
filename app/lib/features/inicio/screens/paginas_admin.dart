@@ -17,6 +17,7 @@ import '../../pessoas/screens/cadastro_professor_screen.dart';
 import '../../pessoas/screens/criar_cadastro_aluno.dart';
 import '../../pessoas/screens/tela_usuarios_admin.dart';
 import '../../treinos/screens/treino_livre_detalhe_admin_screen.dart';
+import '../../treinos/screens/pagina_montar_treino_livre_admin.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
 import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
@@ -239,6 +240,11 @@ class PaginaTreinosLivresAdmin extends ConsumerWidget {
       onAbrirExercicios: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => const PaginaBibliotecaExerciciosAdmin(),
+        ),
+      ),
+      onNovoTreino: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const PaginaMontarTreinoLivreAdmin(),
         ),
       ),
       onTentarNovamente: () => ref.invalidate(treinosLivresAdminProvider),

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/data/repositorios.dart';
+import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_texto.dart';
 import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
 import '../../inicio/screens/paginas_admin.dart';
@@ -11,7 +13,7 @@ import 'montar_treino_livre_admin_screen.dart';
 /// Liga "Montar treino livre" ao backend.
 ///
 /// - Adicionar exercício: abre a biblioteca em modo de seleção e, escolhido o
-///   exercício, pede séries, repetições e carga (a API exige os três).
+///   exercício, abre a tela que pede séries, repetições e carga (a API exige os três).
 /// - Salvar: `POST /treinos` (treino livre). Em caso de erro a tela mostra a
 ///   mensagem dela; ao salvar, atualiza a lista de treinos livres e fecha.
 class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
@@ -27,9 +29,10 @@ class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
     if (escolhido is! ExercicioBibliotecaAdminItem || !context.mounted) {
       return null;
     }
-    return showDialog<ExercicioTreinoLivreAdmin>(
-      context: context,
-      builder: (_) => _DialogoSeriesRepeticoesCarga(exercicio: escolhido),
+    return Navigator.of(context).push<ExercicioTreinoLivreAdmin>(
+      MaterialPageRoute(
+        builder: (_) => _DadosDoExercicioNoTreino(exercicio: escolhido),
+      ),
     );
   }
 
@@ -68,20 +71,20 @@ class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
       );
 }
 
-/// Pede o que `treino_exercicio` exige: séries e repetições (inteiros
-/// positivos) e carga (texto de 1 a 30 caracteres).
-class _DialogoSeriesRepeticoesCarga extends StatefulWidget {
-  const _DialogoSeriesRepeticoesCarga({required this.exercicio});
+/// Tela que pede o que `treino_exercicio` exige: séries e repetições
+/// (inteiros positivos) e carga (texto de 1 a 30 caracteres). Mesmo layout
+/// dos formulários do Admin (ex.: "Novo exercício"). Voltar cancela.
+class _DadosDoExercicioNoTreino extends StatefulWidget {
+  const _DadosDoExercicioNoTreino({required this.exercicio});
 
   final ExercicioBibliotecaAdminItem exercicio;
 
   @override
-  State<_DialogoSeriesRepeticoesCarga> createState() =>
-      _DialogoSeriesRepeticoesCargaState();
+  State<_DadosDoExercicioNoTreino> createState() =>
+      _DadosDoExercicioNoTreinoState();
 }
 
-class _DialogoSeriesRepeticoesCargaState
-    extends State<_DialogoSeriesRepeticoesCarga> {
+class _DadosDoExercicioNoTreinoState extends State<_DadosDoExercicioNoTreino> {
   static const int _cargaMax = 30;
   static const int _int4Max = 2147483647;
 
@@ -100,8 +103,9 @@ class _DialogoSeriesRepeticoesCargaState
 
   String? _inteiroPositivo(String? valor) {
     final n = int.tryParse((valor ?? '').trim());
-    if (n == null || n < 1 || n > _int4Max)
+    if (n == null || n < 1 || n > _int4Max) {
       return 'Informe um número maior que 0';
+    }
     return null;
   }
 
@@ -127,47 +131,58 @@ class _DialogoSeriesRepeticoesCargaState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.exercicio.nome),
-      content: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CampoTexto(
-                label: 'Séries',
-                controller: _series,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: _inteiroPositivo,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: Scaffold(
+          appBar: appBarInterna(context, 'Adicionar exercício'),
+          body: SafeArea(
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  Text(
+                    widget.exercicio.nome,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF26312F),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  CampoTexto(
+                    label: 'Séries',
+                    controller: _series,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    validator: _inteiroPositivo,
+                  ),
+                  const SizedBox(height: 20),
+                  CampoTexto(
+                    label: 'Repetições',
+                    controller: _repeticoes,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    validator: _inteiroPositivo,
+                  ),
+                  const SizedBox(height: 20),
+                  CampoTexto(
+                    label: 'Carga',
+                    controller: _carga,
+                    hint: 'Ex.: 20 kg',
+                    validator: _validarCarga,
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              CampoTexto(
-                label: 'Repetições',
-                controller: _repeticoes,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: _inteiroPositivo,
-              ),
-              const SizedBox(height: 12),
-              CampoTexto(
-                label: 'Carga',
-                controller: _carga,
-                hint: 'Ex.: 20 kg',
-                validator: _validarCarga,
-              ),
-            ],
+            ),
+          ),
+          bottomNavigationBar: BarraAcaoInferior(
+            texto: 'Adicionar ao treino',
+            onPressed: _confirmar,
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
-        ),
-        TextButton(onPressed: _confirmar, child: const Text('Adicionar')),
-      ],
     );
   }
 }

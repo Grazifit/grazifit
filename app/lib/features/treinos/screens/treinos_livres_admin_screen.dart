@@ -12,6 +12,7 @@ class TreinosLivresAdminScreen extends StatelessWidget {
     this.treinos = const [],
     this.onAbrirTreino,
     this.onAbrirExercicios,
+    this.onNovoTreino,
     this.onTentarNovamente,
     this.onNavegar,
     this.mostrarNavegacaoInferior = true,
@@ -22,6 +23,9 @@ class TreinosLivresAdminScreen extends StatelessWidget {
   final List<TreinoLivreAdminItem> treinos;
   final ValueChanged<TreinoLivreAdminItem>? onAbrirTreino;
   final VoidCallback? onAbrirExercicios;
+
+  /// Quando informado, mostra o botão "Novo treino".
+  final VoidCallback? onNovoTreino;
   final VoidCallback? onTentarNovamente;
   final ValueChanged<int>? onNavegar;
 
@@ -31,13 +35,27 @@ class TreinosLivresAdminScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: Scaffold(
+            floatingActionButton: onNovoTreino == null
+                ? null
+                : FloatingActionButton.extended(
+                    onPressed: onNovoTreino,
+                    backgroundColor: corInstitucional,
+                    foregroundColor: Colors.white,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Novo treino'),
+                  ),
             body: SafeArea(
               bottom: false,
               child: Column(
                 children: [
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        16,
+                        16,
+                        onNovoTreino == null ? 20 : 88,
+                      ),
                       children: [
                         const Text(
                           'Treinos',
