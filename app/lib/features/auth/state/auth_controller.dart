@@ -3,6 +3,7 @@ import 'package:shared/dtos/auth_dto.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../data/auth_repository.dart';
 import 'auth_state.dart';
 
@@ -35,6 +36,7 @@ class AuthController extends Notifier<AuthState> {
         status: erro.statusCode == 401
             ? AuthStatus.credenciaisInvalidas
             : AuthStatus.falha,
+        erro: erro.codigoErro == null ? null : mensagemDoErro(erro),
       );
       return null;
     } on Object {

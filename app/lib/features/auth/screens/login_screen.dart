@@ -22,16 +22,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   static const _borda = Color(0xFFBDCECA);
   static const _vermelho = Color(0xFFF21D1D);
   static const _fonte = 'Barlow';
+  static const _erroCredenciais = 'E-mail ou senha inválidos';
 
   final _emailController = TextEditingController();
   final _senhaController = TextEditingController();
 
-  late bool _credenciaisInvalidas;
+  late String? _mensagemErro;
+  bool _senhaVisivel = false;
 
   @override
   void initState() {
     super.initState();
-    _credenciaisInvalidas = widget.iniciarComErro;
+    _mensagemErro = widget.iniciarComErro ? _erroCredenciais : null;
   }
 
   @override
@@ -42,27 +44,50 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   void _limparErro() {
-    if (_credenciaisInvalidas) {
-      setState(() => _credenciaisInvalidas = false);
+    if (_mensagemErro != null) {
+      setState(() => _mensagemErro = null);
     }
   }
 
   Future<void> _entrar() async {
+    if (ref.read(authControllerProvider).status == AuthStatus.autenticando) {
+      return;
+    }
+
+    final email = _emailController.text;
+    final senha = _senhaController.text;
+    final mensagemCamposVazios = switch ((
+      email.trim().isEmpty,
+      senha.trim().isEmpty,
+    )) {
+      (true, true) => 'Informe o e-mail e a senha.',
+      (true, false) => 'Informe o e-mail.',
+      (false, true) => 'Informe a senha.',
+      (false, false) => null,
+    };
+    if (mensagemCamposVazios != null) {
+      setState(() => _mensagemErro = mensagemCamposVazios);
+      return;
+    }
+
     _limparErro();
 
     final sessao = await ref
         .read(authControllerProvider.notifier)
-        .login(_emailController.text, _senhaController.text);
+        .login(email, senha);
 
     if (!mounted) return;
 
     if (sessao == null) {
-      final credenciaisInvalidas =
-          ref.read(authControllerProvider).status ==
-          AuthStatus.credenciaisInvalidas;
-      if (_credenciaisInvalidas != credenciaisInvalidas) {
-        setState(() => _credenciaisInvalidas = credenciaisInvalidas);
-      }
+      final estado = ref.read(authControllerProvider);
+      setState(() {
+        _mensagemErro = switch (estado.status) {
+          AuthStatus.credenciaisInvalidas => _erroCredenciais,
+          AuthStatus.falha =>
+            estado.erro ?? 'Não foi possível entrar. Tente novamente.',
+          _ => null,
+        };
+      });
       return;
     }
 
@@ -173,27 +198,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _campo(
             rotulo: 'Senha',
             controller: _senhaController,
-            ocultarTexto: true,
-            destacarErro: _credenciaisInvalidas,
+            ocultarTexto: !_senhaVisivel,
+            destacarErro: _mensagemErro == _erroCredenciais,
+            sufixo: IconButton(
+              tooltip: _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
+              onPressed: () => setState(() => _senhaVisivel = !_senhaVisivel),
+              icon: Icon(
+                _senhaVisivel ? Icons.visibility_off : Icons.visibility,
+                size: 20,
+                color: _verde,
+              ),
+            ),
           ),
-          SizedBox(
-            height: 33,
-            child: _credenciaisInvalidas
-                ? const Align(
-                    alignment: Alignment.topLeft,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 33),
+            child: _mensagemErro == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Semantics(
+                      liveRegion: true,
                       child: Text(
-                        'E-mail ou senha inválidos',
-                        style: TextStyle(
+                        _mensagemErro!,
+                        style: const TextStyle(
                           color: _vermelho,
                           fontSize: 12,
                           height: 1.1,
                         ),
                       ),
                     ),
-                  )
-                : null,
+                  ),
           ),
           SizedBox(
             height: 48,
@@ -214,26 +248,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 48,
-            child: Center(
-              child: TextButton(
-                // A recuperação de senha está fora do escopo F-01.
-                onPressed: () {},
-                style: TextButton.styleFrom(
-                  foregroundColor: _verde,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Esqueci minha senha',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                ),
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -245,6 +259,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     TextInputType? tipoTeclado,
     bool ocultarTexto = false,
     bool destacarErro = false,
+    Widget? sufixo,
   }) {
     final corBorda = destacarErro ? _vermelho : _borda;
 
@@ -267,7 +282,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             keyboardType: tipoTeclado,
             obscureText: ocultarTexto,
             autocorrect: false,
-            enableSuggestions: !ocultarTexto,
+            enableSuggestions: sufixo == null,
             textAlignVertical: TextAlignVertical.center,
             style: const TextStyle(
               fontSize: 14,
@@ -279,6 +294,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               isDense: true,
               filled: true,
               fillColor: Colors.white,
+              suffixIcon: sufixo,
               // O TextField afrouxa a altura imposta pelo SizedBox; a altura de 48
               // vem daqui: linha de 14 x 1,2 = 16,8 + 2 x 15,6 de respiro.
               contentPadding: const EdgeInsets.symmetric(
