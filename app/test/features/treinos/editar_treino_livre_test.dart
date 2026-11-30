@@ -142,8 +142,8 @@ void main() {
         nome: 'Full body 2',
         tipo: 'cardio',
         exercicios: const [
-          (idExercicio: 9, series: 4, repeticoes: 8, carga: 'peso do corpo'),
-          (idExercicio: 5, series: 3, repeticoes: 10, carga: '20 kg'),
+          (idExercicio: 9, series: 4, repeticoes: 8, carga: 'peso do corpo', duracaoMinutos: null, duracaoSegundos: null),
+          (idExercicio: 5, series: 3, repeticoes: 10, carga: '20 kg', duracaoMinutos: null, duracaoSegundos: null),
         ],
       );
 

@@ -13,10 +13,14 @@ class ExercicioBibliotecaAdminItem {
     required this.id,
     required this.nome,
     required this.dificuldade,
+    this.tipo = 'musculacao',
   });
 
   final int id;
   final String nome;
+
+  /// Valor de domínio: musculacao, cardio ou mobilidade.
+  final String tipo;
 
   /// Valor de domínio: iniciante, intermediario ou avancado.
   final String dificuldade;

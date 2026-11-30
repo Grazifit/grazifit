@@ -328,7 +328,7 @@ void main() {
         idAluno: 1,
         idProfessor: 10,
         exercicios: const [
-          (idExercicio: 5, series: 3, repeticoes: 10, carga: '20 kg'),
+          (idExercicio: 5, series: 3, repeticoes: 10, carga: '20 kg', duracaoMinutos: null, duracaoSegundos: null),
         ],
       );
 

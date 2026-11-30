@@ -14,12 +14,27 @@ import '../../treinos/state/treinos_livres_admin_state.dart';
 import 'inicio_admin_data.dart';
 
 /// Exercício de um treino livre a ser criado.
+///
+/// A prescrição tem a forma do tipo do exercício: musculação usa [series],
+/// [repeticoes] e [carga]; cardio, [duracaoMinutos]; mobilidade, [series] e
+/// [duracaoSegundos]. O que não é do tipo vai nulo e não é enviado.
 typedef ExercicioDoTreinoLivre = ({
   int idExercicio,
-  int series,
-  int repeticoes,
-  String carga,
+  int? series,
+  int? repeticoes,
+  String? carga,
+  int? duracaoMinutos,
+  int? duracaoSegundos,
 });
+
+Map<String, Object> _exercicioDoTreinoJson(ExercicioDoTreinoLivre e) => {
+      'id_exercicio': e.idExercicio,
+      'series': ?e.series,
+      'repeticoes': ?e.repeticoes,
+      'carga': ?e.carga,
+      'duracao_minutos': ?e.duracaoMinutos,
+      'duracao_segundos': ?e.duracaoSegundos,
+    };
 
 abstract class AdminRepository {
   /// Painel inicial: aulas do dia, ocupação, pessoas inativas.
@@ -229,9 +244,12 @@ class AdminRepositoryHttp implements AdminRepository {
                 nome: e['nome'] as String,
                 dificuldade: e['dificuldade'] as String,
                 ordem: e['ordem'] as int,
-                series: e['series'] as int,
-                repeticoes: e['repeticoes'] as int,
-                carga: e['carga'] as String,
+                tipo: (e['tipo'] as String?) ?? 'musculacao',
+                series: e['series'] as int?,
+                repeticoes: e['repeticoes'] as int?,
+                carga: e['carga'] as String?,
+                duracaoMinutos: e['duracao_minutos'] as int?,
+                duracaoSegundos: e['duracao_segundos'] as int?,
               ))
           .toList(),
     );
@@ -293,15 +311,7 @@ class AdminRepositoryHttp implements AdminRepository {
 
   List<Map<String, Object>> _exerciciosJson(
     List<ExercicioDoTreinoLivre> exercicios,
-  ) => [
-        for (final e in exercicios)
-          {
-            'id_exercicio': e.idExercicio,
-            'series': e.series,
-            'repeticoes': e.repeticoes,
-            'carga': e.carga,
-          },
-      ];
+  ) => [for (final e in exercicios) _exercicioDoTreinoJson(e)];
 
   @override
   Future<void> criarTreinoPersonalizado({
@@ -355,6 +365,7 @@ class AdminRepositoryHttp implements AdminRepository {
               id: e['id_exercicio'] as int,
               nome: e['nome'] as String,
               dificuldade: e['dificuldade'] as String,
+              tipo: (e['tipo'] as String?) ?? 'musculacao',
             ))
         .toList();
   }
@@ -368,6 +379,7 @@ class AdminRepositoryHttp implements AdminRepository {
       instrucoes: e['instrucoes'] as String,
       descricao: e['descricao'] as String?,
       dificuldade: e['dificuldade'] as String,
+      tipo: (e['tipo'] as String?) ?? 'musculacao',
     );
   }
 
@@ -378,6 +390,7 @@ class AdminRepositoryHttp implements AdminRepository {
       'instrucoes': dados.instrucoes,
       if (dados.descricao != null) 'descricao': dados.descricao,
       'dificuldade': dados.dificuldade,
+      'tipo': dados.tipo,
     });
   }
 
@@ -390,15 +403,7 @@ class AdminRepositoryHttp implements AdminRepository {
     await _api.post('/treinos', {
       'nome': nome,
       'tipo': tipo,
-      'exercicios': [
-        for (final e in exercicios)
-          {
-            'id_exercicio': e.idExercicio,
-            'series': e.series,
-            'repeticoes': e.repeticoes,
-            'carga': e.carga,
-          },
-      ],
+      'exercicios': _exerciciosJson(exercicios),
     });
   }
 
@@ -412,15 +417,7 @@ class AdminRepositoryHttp implements AdminRepository {
     await _api.patch('/treinos/$id', {
       'nome': nome,
       'tipo': ?tipo,
-      'exercicios': [
-        for (final e in exercicios)
-          {
-            'id_exercicio': e.idExercicio,
-            'series': e.series,
-            'repeticoes': e.repeticoes,
-            'carga': e.carga,
-          },
-      ],
+      'exercicios': _exerciciosJson(exercicios),
     });
   }
 

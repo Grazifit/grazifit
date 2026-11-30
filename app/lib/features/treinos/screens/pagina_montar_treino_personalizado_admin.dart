@@ -206,9 +206,12 @@ class _PaginaEditarTreinoPersonalizadoAdminState
           ExercicioTreinoLivreAdmin(
             id: '${e.idExercicio}',
             nome: e.nome,
+            tipo: e.tipo,
             series: e.series,
             repeticoes: e.repeticoes,
             carga: e.carga,
+            duracaoMinutos: e.duracaoMinutos,
+            duracaoSegundos: e.duracaoSegundos,
           ),
       ],
       onAdicionarExercicio: () => escolherExercicioParaTreino(context),

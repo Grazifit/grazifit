@@ -5,8 +5,13 @@ class NovoExercicioAdminInput {
     required this.nome,
     required this.instrucoes,
     required this.dificuldade,
+    this.tipo = 'musculacao',
     this.descricao,
   });
+
+  /// musculacao, cardio ou mobilidade. Só vale no cadastro: depois de criado,
+  /// o tipo do exercício não muda.
+  final String tipo;
 
   final String nome;
   final String instrucoes;

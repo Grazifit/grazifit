@@ -7,8 +7,12 @@ class ExercicioDetalheAdminItem {
     required this.nome,
     required this.instrucoes,
     required this.dificuldade,
+    this.tipo = 'musculacao',
     this.descricao,
   });
+
+  /// Valor de domínio: musculacao, cardio ou mobilidade.
+  final String tipo;
 
   final int id;
   final String nome;

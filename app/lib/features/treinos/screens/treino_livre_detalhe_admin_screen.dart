@@ -162,8 +162,7 @@ class _LinhaExercicio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resumo = '${exercicio.series} séries · '
-        '${exercicio.repeticoes} repetições · ${exercicio.carga}';
+    final resumo = exercicio.resumo;
     return InkWell(
       onTap: onTap,
       child: Padding(

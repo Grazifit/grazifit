@@ -8,6 +8,7 @@ import '../../../core/design_system/components/paginacao_numerada.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../treinos/widgets/abas_treinos_admin.dart';
 import '../state/biblioteca_exercicios_admin_state.dart';
+import '../state/tipo_exercicio.dart';
 
 /// Biblioteca de exercícios da área Admin. Busca e filtros operam somente
 /// sobre os itens recebidos pela integração.
@@ -44,6 +45,7 @@ class _BibliotecaExerciciosAdminScreenState
     extends State<BibliotecaExerciciosAdminScreen> {
   final _buscaController = TextEditingController();
   final _dificuldadesSelecionadas = <String>{};
+  final _tiposSelecionados = <String>{};
 
   // Resultado de busca + filtro, calculado só quando algo muda (não a cada
   // rebuild), e a página atual dele.
@@ -115,6 +117,19 @@ class _BibliotecaExerciciosAdminScreenState
                         const SizedBox(height: 16),
                         _campoBusca(),
                         const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final (valor, rotulo) in tiposDeExercicio)
+                              ChipFiltroSelecionavel(
+                                rotulo: rotulo,
+                                selecionado: _tiposSelecionados.contains(valor),
+                                onTap: () => _alternarTipo(valor),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -191,7 +206,8 @@ class _BibliotecaExerciciosAdminScreenState
         final exercicios = _filtrados;
         if (exercicios.isEmpty) {
           final temBusca = _buscaController.text.trim().isNotEmpty ||
-              _dificuldadesSelecionadas.isNotEmpty;
+              _dificuldadesSelecionadas.isNotEmpty ||
+              _tiposSelecionados.isNotEmpty;
           return _ListaVazia(
             mensagem: temBusca
                 ? 'Nenhum exercício encontrado para os filtros selecionados.'
@@ -235,8 +251,17 @@ class _BibliotecaExerciciosAdminScreenState
           consulta.isEmpty || exercicio.nome.toLowerCase().contains(consulta);
       final correspondeDificuldade = _dificuldadesSelecionadas.isEmpty ||
           _dificuldadesSelecionadas.contains(exercicio.dificuldade);
-      return correspondeBusca && correspondeDificuldade;
+      final correspondeTipo =
+          _tiposSelecionados.isEmpty || _tiposSelecionados.contains(exercicio.tipo);
+      return correspondeBusca && correspondeDificuldade && correspondeTipo;
     }).toList();
+  }
+
+  void _alternarTipo(String tipo) {
+    setState(() {
+      if (!_tiposSelecionados.add(tipo)) _tiposSelecionados.remove(tipo);
+      _refiltrar();
+    });
   }
 
   void _alternarDificuldade(String dificuldade) {

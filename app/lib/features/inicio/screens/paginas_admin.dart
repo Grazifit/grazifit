@@ -582,6 +582,7 @@ class _PaginaEditarExercicioAdminState
         instrucoes: e.instrucoes,
         descricao: e.descricao,
         dificuldade: e.dificuldade,
+        tipo: e.tipo,
       ),
       salvando: _salvando,
       excluindo: _excluindo,

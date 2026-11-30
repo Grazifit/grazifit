@@ -11,6 +11,7 @@ import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
+import '../../exercicios/state/tipo_exercicio.dart';
 import '../../inicio/data/admin_repository.dart';
 import '../../inicio/screens/paginas_admin.dart';
 import '../state/treino_livre_detalhe_admin_state.dart';
@@ -19,7 +20,9 @@ import 'montar_treino_livre_admin_screen.dart';
 /// Liga "Montar treino livre" ao backend.
 ///
 /// - Adicionar exercício: abre a biblioteca em modo de seleção e, escolhido o
-///   exercício, abre a tela que pede séries, repetições e carga (a API exige os três).
+///   exercício, abre a tela que pede a prescrição na forma do tipo dele
+///   (musculação: séries, repetições e carga; cardio: minutos; mobilidade:
+///   séries e segundos).
 /// - Salvar: `POST /treinos` (treino livre). Em caso de erro a tela mostra a
 ///   mensagem dela; ao salvar, atualiza a lista de treinos livres e fecha.
 class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
@@ -56,7 +59,8 @@ class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
 }
 
 /// Abre a biblioteca em modo de seleção e, escolhido o exercício, a tela que
-/// pede séries, repetições e carga. Nulo se o Admin desistiu em qualquer passo.
+/// pede a prescrição do tipo do exercício. Nulo se o Admin desistiu em qualquer
+/// passo.
 Future<ExercicioTreinoLivreAdmin?> escolherExercicioParaTreino(
   BuildContext context,
 ) async {
@@ -73,12 +77,13 @@ Future<ExercicioTreinoLivreAdmin?> escolherExercicioParaTreino(
       builder: (_) => _DadosDoExercicioNoTreino(
         id: escolhido.id,
         nome: escolhido.nome,
+        tipo: escolhido.tipo,
       ),
     ),
   );
 }
 
-/// Edita séries, repetições e carga de um exercício que já está no treino.
+/// Edita a prescrição de um exercício que já está no treino.
 Future<ExercicioTreinoLivreAdmin?> editarDadosDoExercicioNoTreino(
   BuildContext context,
   ExercicioTreinoLivreAdmin exercicio,
@@ -88,6 +93,7 @@ Future<ExercicioTreinoLivreAdmin?> editarDadosDoExercicioNoTreino(
       builder: (_) => _DadosDoExercicioNoTreino(
         id: int.parse(exercicio.id),
         nome: exercicio.nome,
+        tipo: exercicio.tipo,
         inicial: exercicio,
       ),
     ),
@@ -106,6 +112,8 @@ List<ExercicioDoTreinoLivre> exerciciosParaRepositorio(
       series: e.series,
       repeticoes: e.repeticoes,
       carga: e.carga,
+      duracaoMinutos: e.duracaoMinutos,
+      duracaoSegundos: e.duracaoSegundos,
     ),
 ];
 
@@ -229,9 +237,12 @@ class _PaginaEditarTreinoLivreAdminState
           ExercicioTreinoLivreAdmin(
             id: '${e.idExercicio}',
             nome: e.nome,
+            tipo: e.tipo,
             series: e.series,
             repeticoes: e.repeticoes,
             carga: e.carga,
+            duracaoMinutos: e.duracaoMinutos,
+            duracaoSegundos: e.duracaoSegundos,
           ),
       ],
       onAdicionarExercicio: () => escolherExercicioParaTreino(context),
@@ -243,18 +254,28 @@ class _PaginaEditarTreinoLivreAdminState
   }
 }
 
-/// Tela que pede o que `treino_exercicio` exige: séries e repetições
-/// (inteiros positivos) e carga (texto de 1 a 30 caracteres). Mesmo layout
-/// dos formulários do Admin (ex.: "Novo exercício"). Voltar cancela.
+/// Tela que pede a prescrição do exercício no treino, na forma do tipo dele:
+///
+/// - musculação: séries e repetições (inteiros positivos) e carga (texto de 1 a
+///   30 caracteres);
+/// - cardio: duração em minutos;
+/// - mobilidade: séries e duração em segundos.
+///
+/// Mesmo layout dos formulários do Admin (ex.: "Novo exercício"). Voltar
+/// cancela.
 class _DadosDoExercicioNoTreino extends StatefulWidget {
   const _DadosDoExercicioNoTreino({
     required this.id,
     required this.nome,
+    required this.tipo,
     this.inicial,
   });
 
   final int id;
   final String nome;
+
+  /// musculacao, cardio ou mobilidade.
+  final String tipo;
 
   /// Dados atuais, ao editar um exercício que já está no treino.
   final ExercicioTreinoLivreAdmin? inicial;
@@ -269,19 +290,30 @@ class _DadosDoExercicioNoTreinoState extends State<_DadosDoExercicioNoTreino> {
   static const int _int4Max = 2147483647;
 
   final _formKey = GlobalKey<FormState>();
-  late final _series = TextEditingController(
-    text: widget.inicial == null ? null : '${widget.inicial!.series}',
-  );
+  late final _series = TextEditingController(text: _texto(widget.inicial?.series));
   late final _repeticoes = TextEditingController(
-    text: widget.inicial == null ? null : '${widget.inicial!.repeticoes}',
+    text: _texto(widget.inicial?.repeticoes),
   );
   late final _carga = TextEditingController(text: widget.inicial?.carga);
+  late final _minutos = TextEditingController(
+    text: _texto(widget.inicial?.duracaoMinutos),
+  );
+  late final _segundos = TextEditingController(
+    text: _texto(widget.inicial?.duracaoSegundos),
+  );
+
+  bool get _cardio => widget.tipo == 'cardio';
+  bool get _mobilidade => widget.tipo == 'mobilidade';
+
+  static String? _texto(int? valor) => valor == null ? null : '$valor';
 
   @override
   void dispose() {
     _series.dispose();
     _repeticoes.dispose();
     _carga.dispose();
+    _minutos.dispose();
+    _segundos.dispose();
     super.dispose();
   }
 
@@ -300,21 +332,57 @@ class _DadosDoExercicioNoTreinoState extends State<_DadosDoExercicioNoTreino> {
     return null;
   }
 
+  int _inteiro(TextEditingController c) => int.parse(c.text.trim());
+
   void _confirmar() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    // Só os campos do tipo vão: o resto fica nulo (a API recusa o que não é
+    // do tipo).
     Navigator.of(context).pop(
       ExercicioTreinoLivreAdmin(
         id: '${widget.id}',
         nome: widget.nome,
-        series: int.parse(_series.text.trim()),
-        repeticoes: int.parse(_repeticoes.text.trim()),
-        carga: _carga.text.trim(),
+        tipo: widget.tipo,
+        series: _cardio ? null : _inteiro(_series),
+        repeticoes: _cardio || _mobilidade ? null : _inteiro(_repeticoes),
+        carga: _cardio || _mobilidade ? null : _carga.text.trim(),
+        duracaoMinutos: _cardio ? _inteiro(_minutos) : null,
+        duracaoSegundos: _mobilidade ? _inteiro(_segundos) : null,
       ),
     );
   }
 
+  Widget _campoInteiro(String label, TextEditingController controller) =>
+      CampoTexto(
+        label: label,
+        controller: controller,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        validator: _inteiroPositivo,
+      );
+
   @override
   Widget build(BuildContext context) {
+    final campos = <Widget>[
+      if (_cardio)
+        _campoInteiro('Duração (minutos)', _minutos)
+      else ...[
+        _campoInteiro('Séries', _series),
+        const SizedBox(height: 20),
+        if (_mobilidade)
+          _campoInteiro('Duração (segundos)', _segundos)
+        else ...[
+          _campoInteiro('Repetições', _repeticoes),
+          const SizedBox(height: 20),
+          CampoTexto(
+            label: 'Carga',
+            controller: _carga,
+            hint: 'Ex.: 20 kg',
+            validator: _validarCarga,
+          ),
+        ],
+      ],
+    ];
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 430),
@@ -337,29 +405,16 @@ class _DadosDoExercicioNoTreinoState extends State<_DadosDoExercicioNoTreino> {
                       color: Color(0xFF26312F),
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  CampoTexto(
-                    label: 'Séries',
-                    controller: _series,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    validator: _inteiroPositivo,
+                  const SizedBox(height: 4),
+                  Text(
+                    tipoDeExercicioExibicao(widget.tipo),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF78827F),
+                    ),
                   ),
                   const SizedBox(height: 20),
-                  CampoTexto(
-                    label: 'Repetições',
-                    controller: _repeticoes,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    validator: _inteiroPositivo,
-                  ),
-                  const SizedBox(height: 20),
-                  CampoTexto(
-                    label: 'Carga',
-                    controller: _carga,
-                    hint: 'Ex.: 20 kg',
-                    validator: _validarCarga,
-                  ),
+                  ...campos,
                 ],
               ),
             ),
