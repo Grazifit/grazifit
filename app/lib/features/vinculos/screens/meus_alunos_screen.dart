@@ -24,7 +24,9 @@ import 'aluno_detalhe_screen.dart';
 import 'alunos_inativos_screen.dart';
 
 class MeusAlunosScreen extends ConsumerStatefulWidget {
-  const MeusAlunosScreen({super.key});
+  const MeusAlunosScreen({super.key, this.mostrarNavegacaoInferior = true});
+
+  final bool mostrarNavegacaoInferior;
 
   @override
   ConsumerState<MeusAlunosScreen> createState() => _MeusAlunosScreenState();
@@ -136,7 +138,9 @@ class _MeusAlunosScreenState extends ConsumerState<MeusAlunosScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const BarraNavegacao(indiceAtual: 1),
+      bottomNavigationBar: widget.mostrarNavegacaoInferior
+          ? const BarraNavegacao(indiceAtual: 1)
+          : null,
     );
   }
 }

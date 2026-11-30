@@ -20,8 +20,13 @@ const _fundo = AppColors.fundo;
 /// definido em `core/data/repositorios.dart`.
 class TelaMeusAgendamentosAluno extends StatefulWidget {
   final AgendaRepository? repository;
+  final bool mostrarNavegacaoInferior;
 
-  const TelaMeusAgendamentosAluno({super.key, this.repository});
+  const TelaMeusAgendamentosAluno({
+    super.key,
+    this.repository,
+    this.mostrarNavegacaoInferior = true,
+  });
 
   @override
   State<TelaMeusAgendamentosAluno> createState() => _TelaMeusAgendamentosAlunoState();
@@ -155,10 +160,9 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
           ),
         ),
       ),
-      bottomNavigationBar: _BarraInferior(
-        indexAtual: _navIndex,
-        onTap: _selecionarNav,
-      ),
+      bottomNavigationBar: widget.mostrarNavegacaoInferior
+          ? _BarraInferior(indexAtual: _navIndex, onTap: _selecionarNav)
+          : null,
     );
   }
 

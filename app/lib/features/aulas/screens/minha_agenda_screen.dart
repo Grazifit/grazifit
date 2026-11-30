@@ -18,7 +18,9 @@ import '../widgets/cartao_aula.dart';
 import 'detalhe_aula_screen.dart';
 
 class MinhaAgendaScreen extends ConsumerWidget {
-  const MinhaAgendaScreen({super.key});
+  const MinhaAgendaScreen({super.key, this.mostrarNavegacaoInferior = true});
+
+  final bool mostrarNavegacaoInferior;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,7 +86,9 @@ class MinhaAgendaScreen extends ConsumerWidget {
             ],
           ),
         ),
-        bottomNavigationBar: const BarraNavegacao(indiceAtual: 0),
+        bottomNavigationBar: mostrarNavegacaoInferior
+            ? const BarraNavegacao(indiceAtual: 0)
+            : null,
       );
   }
 }

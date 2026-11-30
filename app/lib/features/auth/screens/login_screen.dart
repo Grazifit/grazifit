@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/auth_controller.dart';
@@ -26,6 +27,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   final _emailController = TextEditingController();
   final _senhaController = TextEditingController();
+  final _focoEmail = FocusNode();
+  final _focoSenha = FocusNode();
 
   late String? _mensagemErro;
   bool _senhaVisivel = false;
@@ -40,6 +43,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void dispose() {
     _emailController.dispose();
     _senhaController.dispose();
+    _focoEmail.dispose();
+    _focoSenha.dispose();
     super.dispose();
   }
 
@@ -47,6 +52,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (_mensagemErro != null) {
       setState(() => _mensagemErro = null);
     }
+  }
+
+  KeyEventResult _processarTecla(FocusNode _, KeyEvent evento) {
+    final tecla = evento.logicalKey;
+    if ((!_focoEmail.hasPrimaryFocus && !_focoSenha.hasPrimaryFocus) ||
+        (tecla != LogicalKeyboardKey.enter &&
+            tecla != LogicalKeyboardKey.numpadEnter)) {
+      return KeyEventResult.ignored;
+    }
+    if (evento is KeyDownEvent) _entrar();
+    return KeyEventResult.handled;
   }
 
   Future<void> _entrar() async {
@@ -102,7 +118,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         textTheme: tema.textTheme.apply(fontFamily: _fonte),
         primaryTextTheme: tema.primaryTextTheme.apply(fontFamily: _fonte),
       ),
-      child: _tela(context),
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: _processarTecla,
+        child: _tela(context),
+      ),
     );
   }
 
@@ -171,6 +191,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Widget _cartaoLogin(double largura) {
+    final autenticando = ref.watch(
+      authControllerProvider.select(
+        (estado) => estado.status == AuthStatus.autenticando,
+      ),
+    );
+
     return Container(
       width: largura,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
@@ -192,12 +218,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _campo(
             rotulo: 'E-mail',
             controller: _emailController,
+            foco: _focoEmail,
             tipoTeclado: TextInputType.emailAddress,
           ),
           const SizedBox(height: 35),
           _campo(
             rotulo: 'Senha',
             controller: _senhaController,
+            foco: _focoSenha,
             ocultarTexto: !_senhaVisivel,
             destacarErro: _mensagemErro == _erroCredenciais,
             sufixo: IconButton(
@@ -232,9 +260,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           SizedBox(
             height: 48,
             child: ElevatedButton(
-              onPressed: _entrar,
+              onPressed: autenticando ? null : _entrar,
               style: ElevatedButton.styleFrom(
                 backgroundColor: _verde,
+                disabledBackgroundColor: _verde,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: EdgeInsets.zero,
@@ -242,10 +271,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text(
-                'Entrar',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-              ),
+              child: autenticando
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        color: Colors.white,
+                        strokeWidth: 2,
+                        semanticsLabel: 'Entrando na conta',
+                      ),
+                    )
+                  : const Text(
+                      'Entrar',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -256,6 +297,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _campo({
     required String rotulo,
     required TextEditingController controller,
+    required FocusNode foco,
     TextInputType? tipoTeclado,
     bool ocultarTexto = false,
     bool destacarErro = false,
@@ -279,7 +321,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           height: 48,
           child: TextField(
             controller: controller,
+            focusNode: foco,
             keyboardType: tipoTeclado,
+            textInputAction: TextInputAction.go,
             obscureText: ocultarTexto,
             autocorrect: false,
             enableSuggestions: sufixo == null,
@@ -290,6 +334,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               color: Color(0xFF2D3836),
             ),
             onChanged: (_) => _limparErro(),
+            onSubmitted: (_) => _entrar(),
             decoration: InputDecoration(
               isDense: true,
               filled: true,

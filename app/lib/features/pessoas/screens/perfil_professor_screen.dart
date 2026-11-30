@@ -21,7 +21,9 @@ import '../state/perfil_professor_providers.dart';
 import 'editar_perfil_professor_screen.dart';
 
 class PerfilProfessorScreen extends ConsumerWidget {
-  const PerfilProfessorScreen({super.key});
+  const PerfilProfessorScreen({super.key, this.mostrarNavegacaoInferior = true});
+
+  final bool mostrarNavegacaoInferior;
 
   /// Campo que o backend ainda não devolve.
   static const _semDado = '—';
@@ -98,7 +100,9 @@ class PerfilProfessorScreen extends ConsumerWidget {
             ],
           ),
         ),
-        bottomNavigationBar: const BarraNavegacao(indiceAtual: 2),
+        bottomNavigationBar: mostrarNavegacaoInferior
+            ? const BarraNavegacao(indiceAtual: 2)
+            : null,
       );
   }
 }

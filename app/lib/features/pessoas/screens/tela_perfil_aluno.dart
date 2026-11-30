@@ -18,8 +18,13 @@ import 'editar_perfil_aluno.dart';
 /// definido em `core/data/repositorios.dart`.
 class TelaPerfilAluno extends StatefulWidget {
   final PerfilRepository? repository;
+  final bool mostrarNavegacaoInferior;
 
-  const TelaPerfilAluno({super.key, this.repository});
+  const TelaPerfilAluno({
+    super.key,
+    this.repository,
+    this.mostrarNavegacaoInferior = true,
+  });
 
   @override
   State<TelaPerfilAluno> createState() => _TelaPerfilAlunoState();
@@ -145,7 +150,8 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
           },
         ),
       ),
-      bottomNavigationBar: _buildNavInferior(),
+      bottomNavigationBar:
+          widget.mostrarNavegacaoInferior ? _buildNavInferior() : null,
     );
   }
 

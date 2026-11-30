@@ -18,8 +18,13 @@ import '../../../core/design_system/components/botao_sair.dart';
 /// definido em `core/data/repositorios.dart`.
 class TelaAgendaAluno extends StatefulWidget {
   final AgendaRepository? repository;
+  final bool mostrarNavegacaoInferior;
 
-  const TelaAgendaAluno({super.key, this.repository});
+  const TelaAgendaAluno({
+    super.key,
+    this.repository,
+    this.mostrarNavegacaoInferior = true,
+  });
 
   @override
   State<TelaAgendaAluno> createState() => _TelaAgendaAlunoState();
@@ -99,7 +104,8 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
           ),
         ],
       ),
-      bottomNavigationBar: _buildNavInferior(),
+      bottomNavigationBar:
+          widget.mostrarNavegacaoInferior ? _buildNavInferior() : null,
     );
   }
 
@@ -176,12 +182,16 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
   void _atualizarAulas() {
     if (!mounted) return;
     setState(() {
-      _future = _carregar();
+      // O FutureBuilder exibe o erro mesmo se a consulta falhar antes do build.
+      _future = _carregar()..ignore();
     });
   }
 
   Future<void> _abrirDetalhe(Aula aula) async {
-    final agendou = await Navigator.of(context).push<bool>(
+    final agendou = await Navigator.of(
+      context,
+      rootNavigator: !widget.mostrarNavegacaoInferior,
+    ).push<bool>(
       MaterialPageRoute(
         builder: (_) => TelaDetalheAula(aula: aula, repository: _repo),
       ),
@@ -193,7 +203,10 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
     if (index == 1) {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => TelaMeusAgendamentosAluno(repository: _repo),
+          builder: (_) => TelaMeusAgendamentosAluno(
+            repository: _repo,
+            mostrarNavegacaoInferior: widget.mostrarNavegacaoInferior,
+          ),
         ),
       );
       _atualizarAulas();

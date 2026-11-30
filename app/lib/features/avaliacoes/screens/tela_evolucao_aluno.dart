@@ -14,7 +14,9 @@ import 'avaliacao_fisica_screen.dart';
 /// Tela de evolução do aluno: peso e IMC atuais, gráfico mensal
 /// e botão para registrar uma nova medida.
 class TelaEvolucaoAluno extends ConsumerStatefulWidget {
-  const TelaEvolucaoAluno({super.key});
+  const TelaEvolucaoAluno({super.key, this.mostrarNavegacaoInferior = true});
+
+  final bool mostrarNavegacaoInferior;
 
   @override
   ConsumerState<TelaEvolucaoAluno> createState() => _TelaEvolucaoAlunoState();
@@ -185,7 +187,8 @@ class _TelaEvolucaoAlunoState extends ConsumerState<TelaEvolucaoAluno> {
           ],
         ),
       ),
-      bottomNavigationBar: _buildNavInferior(),
+      bottomNavigationBar:
+          widget.mostrarNavegacaoInferior ? _buildNavInferior() : null,
     );
   }
 

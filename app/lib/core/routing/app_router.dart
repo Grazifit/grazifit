@@ -4,14 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../dev/menu_dev_screen.dart';
-import '../../features/agendamentos/screens/tela_agenda_aluno.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/state/auth_controller.dart';
 import '../../features/auth/state/auth_state.dart';
-import '../../features/aulas/screens/minha_agenda_screen.dart';
 import '../../features/pessoas/screens/boas_vindas_alunos.dart';
 import '../data/repositorios.dart';
 import 'admin_shell_screen.dart';
+import 'aluno_shell_screen.dart';
+import 'professor_shell_screen.dart';
 import 'rotas.dart';
 
 class _SessaoListenable extends ChangeNotifier {
@@ -55,7 +55,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: Rotas.login, builder: (_, __) => const LoginScreen()),
       GoRoute(
         path: Rotas.aluno,
-        builder: (_, __) => const TelaAgendaAluno(),
+        builder: (_, _) => const AlunoShellScreen(),
       ),
       GoRoute(
         path: Rotas.boasVindasAluno,
@@ -70,7 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: Rotas.professor,
-        builder: (_, __) => const MinhaAgendaScreen(),
+        builder: (_, _) => const ProfessorShellScreen(),
       ),
       GoRoute(
         path: Rotas.admin,
