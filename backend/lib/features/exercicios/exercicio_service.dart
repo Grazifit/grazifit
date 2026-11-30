@@ -17,16 +17,23 @@ class ExercicioService {
     'avancado',
   ];
 
+  /// Espelha `ck_exercicio_tipo`. O tipo define a prescricao do exercicio no
+  /// treino: musculacao (series, repeticoes, carga), cardio (duracao em
+  /// minutos) ou mobilidade (series e duracao em segundos).
+  static const List<String> tipos = ['musculacao', 'cardio', 'mobilidade'];
+
   Future<ExercicioData> criar({
     required Identidade identidade,
     required String nome,
     required String instrucoes,
     String? descricao,
     String dificuldade = 'iniciante',
+    String tipo = 'musculacao',
   }) async {
     exigirAdmin(identidade);
 
     _exigirDificuldadeValida(dificuldade);
+    _exigirTipoValido(tipo);
 
     final nomeLimpo = nome.trim();
     if (nomeLimpo.isEmpty) {
@@ -57,6 +64,7 @@ class ExercicioService {
       instrucoes: instrucoesLimpas,
       descricao: _textoOuNulo(descricao),
       dificuldade: dificuldade,
+      tipo: tipo,
     );
   }
 
@@ -162,6 +170,15 @@ class ExercicioService {
     }
     if (!await _repository.excluir(idExercicio)) {
       throw const ExercicioNotFoundException();
+    }
+  }
+
+  static void _exigirTipoValido(String tipo) {
+    if (!tipos.contains(tipo)) {
+      throw const ExercicioValidationException(
+        CodigoErro.campoInvalido,
+        campo: 'tipo',
+      );
     }
   }
 

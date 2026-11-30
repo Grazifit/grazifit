@@ -3845,6 +3845,17 @@ class $ExercicioTable extends Exercicio
     requiredDuringInsert: false,
     defaultValue: const Constant('iniciante'),
   );
+  static const VerificationMeta _tipoMeta = const VerificationMeta('tipo');
+  @override
+  late final GeneratedColumn<String> tipo = GeneratedColumn<String>(
+    'tipo',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(maxTextLength: 15),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('musculacao'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     idExercicio,
@@ -3853,6 +3864,7 @@ class $ExercicioTable extends Exercicio
     instrucoes,
     descricao,
     dificuldade,
+    tipo,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3917,6 +3929,12 @@ class $ExercicioTable extends Exercicio
         ),
       );
     }
+    if (data.containsKey('tipo')) {
+      context.handle(
+        _tipoMeta,
+        tipo.isAcceptableOrUnknown(data['tipo']!, _tipoMeta),
+      );
+    }
     return context;
   }
 
@@ -3950,6 +3968,10 @@ class $ExercicioTable extends Exercicio
         DriftSqlType.string,
         data['${effectivePrefix}dificuldade'],
       )!,
+      tipo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tipo'],
+      )!,
     );
   }
 
@@ -3966,6 +3988,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
   final String instrucoes;
   final String? descricao;
   final String dificuldade;
+  final String tipo;
   const ExercicioData({
     required this.idExercicio,
     required this.idAdminCriador,
@@ -3973,6 +3996,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     required this.instrucoes,
     this.descricao,
     required this.dificuldade,
+    required this.tipo,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3985,6 +4009,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       map['descricao'] = Variable<String>(descricao);
     }
     map['dificuldade'] = Variable<String>(dificuldade);
+    map['tipo'] = Variable<String>(tipo);
     return map;
   }
 
@@ -3998,6 +4023,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
           ? const Value.absent()
           : Value(descricao),
       dificuldade: Value(dificuldade),
+      tipo: Value(tipo),
     );
   }
 
@@ -4013,6 +4039,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       instrucoes: serializer.fromJson<String>(json['instrucoes']),
       descricao: serializer.fromJson<String?>(json['descricao']),
       dificuldade: serializer.fromJson<String>(json['dificuldade']),
+      tipo: serializer.fromJson<String>(json['tipo']),
     );
   }
   @override
@@ -4025,6 +4052,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       'instrucoes': serializer.toJson<String>(instrucoes),
       'descricao': serializer.toJson<String?>(descricao),
       'dificuldade': serializer.toJson<String>(dificuldade),
+      'tipo': serializer.toJson<String>(tipo),
     };
   }
 
@@ -4035,6 +4063,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     String? instrucoes,
     Value<String?> descricao = const Value.absent(),
     String? dificuldade,
+    String? tipo,
   }) => ExercicioData(
     idExercicio: idExercicio ?? this.idExercicio,
     idAdminCriador: idAdminCriador ?? this.idAdminCriador,
@@ -4042,6 +4071,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     instrucoes: instrucoes ?? this.instrucoes,
     descricao: descricao.present ? descricao.value : this.descricao,
     dificuldade: dificuldade ?? this.dificuldade,
+    tipo: tipo ?? this.tipo,
   );
   ExercicioData copyWithCompanion(ExercicioCompanion data) {
     return ExercicioData(
@@ -4059,6 +4089,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
       dificuldade: data.dificuldade.present
           ? data.dificuldade.value
           : this.dificuldade,
+      tipo: data.tipo.present ? data.tipo.value : this.tipo,
     );
   }
 
@@ -4070,7 +4101,8 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
           ..write('nome: $nome, ')
           ..write('instrucoes: $instrucoes, ')
           ..write('descricao: $descricao, ')
-          ..write('dificuldade: $dificuldade')
+          ..write('dificuldade: $dificuldade, ')
+          ..write('tipo: $tipo')
           ..write(')'))
         .toString();
   }
@@ -4083,6 +4115,7 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
     instrucoes,
     descricao,
     dificuldade,
+    tipo,
   );
   @override
   bool operator ==(Object other) =>
@@ -4093,7 +4126,8 @@ class ExercicioData extends DataClass implements Insertable<ExercicioData> {
           other.nome == this.nome &&
           other.instrucoes == this.instrucoes &&
           other.descricao == this.descricao &&
-          other.dificuldade == this.dificuldade);
+          other.dificuldade == this.dificuldade &&
+          other.tipo == this.tipo);
 }
 
 class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
@@ -4103,6 +4137,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
   final Value<String> instrucoes;
   final Value<String?> descricao;
   final Value<String> dificuldade;
+  final Value<String> tipo;
   const ExercicioCompanion({
     this.idExercicio = const Value.absent(),
     this.idAdminCriador = const Value.absent(),
@@ -4110,6 +4145,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     this.instrucoes = const Value.absent(),
     this.descricao = const Value.absent(),
     this.dificuldade = const Value.absent(),
+    this.tipo = const Value.absent(),
   });
   ExercicioCompanion.insert({
     this.idExercicio = const Value.absent(),
@@ -4118,6 +4154,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     required String instrucoes,
     this.descricao = const Value.absent(),
     this.dificuldade = const Value.absent(),
+    this.tipo = const Value.absent(),
   }) : idAdminCriador = Value(idAdminCriador),
        nome = Value(nome),
        instrucoes = Value(instrucoes);
@@ -4128,6 +4165,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     Expression<String>? instrucoes,
     Expression<String>? descricao,
     Expression<String>? dificuldade,
+    Expression<String>? tipo,
   }) {
     return RawValuesInsertable({
       if (idExercicio != null) 'id_exercicio': idExercicio,
@@ -4136,6 +4174,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
       if (instrucoes != null) 'instrucoes': instrucoes,
       if (descricao != null) 'descricao': descricao,
       if (dificuldade != null) 'dificuldade': dificuldade,
+      if (tipo != null) 'tipo': tipo,
     });
   }
 
@@ -4146,6 +4185,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     Value<String>? instrucoes,
     Value<String?>? descricao,
     Value<String>? dificuldade,
+    Value<String>? tipo,
   }) {
     return ExercicioCompanion(
       idExercicio: idExercicio ?? this.idExercicio,
@@ -4154,6 +4194,7 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
       instrucoes: instrucoes ?? this.instrucoes,
       descricao: descricao ?? this.descricao,
       dificuldade: dificuldade ?? this.dificuldade,
+      tipo: tipo ?? this.tipo,
     );
   }
 
@@ -4178,6 +4219,9 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
     if (dificuldade.present) {
       map['dificuldade'] = Variable<String>(dificuldade.value);
     }
+    if (tipo.present) {
+      map['tipo'] = Variable<String>(tipo.value);
+    }
     return map;
   }
 
@@ -4189,7 +4233,8 @@ class ExercicioCompanion extends UpdateCompanion<ExercicioData> {
           ..write('nome: $nome, ')
           ..write('instrucoes: $instrucoes, ')
           ..write('descricao: $descricao, ')
-          ..write('dificuldade: $dificuldade')
+          ..write('dificuldade: $dificuldade, ')
+          ..write('tipo: $tipo')
           ..write(')'))
         .toString();
   }
@@ -6015,6 +6060,7 @@ typedef $$ExercicioTableCreateCompanionBuilder = ExercicioCompanion Function({
   required String instrucoes,
   Value<String?> descricao,
   Value<String> dificuldade,
+  Value<String> tipo,
 });
 typedef $$ExercicioTableUpdateCompanionBuilder = ExercicioCompanion Function({
   Value<int> idExercicio,
@@ -6023,6 +6069,7 @@ typedef $$ExercicioTableUpdateCompanionBuilder = ExercicioCompanion Function({
   Value<String> instrucoes,
   Value<String?> descricao,
   Value<String> dificuldade,
+  Value<String> tipo,
 });
 
 class $$ExercicioTableFilterComposer
@@ -6061,6 +6108,11 @@ class $$ExercicioTableFilterComposer
 
   ColumnFilters<String> get dificuldade => $composableBuilder(
     column: $table.dificuldade,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tipo => $composableBuilder(
+    column: $table.tipo,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6103,6 +6155,11 @@ class $$ExercicioTableOrderingComposer
     column: $table.dificuldade,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get tipo => $composableBuilder(
+    column: $table.tipo,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ExercicioTableAnnotationComposer
@@ -6139,6 +6196,9 @@ class $$ExercicioTableAnnotationComposer
     column: $table.dificuldade,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get tipo =>
+      $composableBuilder(column: $table.tipo, builder: (column) => column);
 }
 
 class $$ExercicioTableTableManager
@@ -6178,6 +6238,7 @@ class $$ExercicioTableTableManager
                 Value<String> instrucoes = const Value.absent(),
                 Value<String?> descricao = const Value.absent(),
                 Value<String> dificuldade = const Value.absent(),
+                Value<String> tipo = const Value.absent(),
               }) => ExercicioCompanion(
                 idExercicio: idExercicio,
                 idAdminCriador: idAdminCriador,
@@ -6185,6 +6246,7 @@ class $$ExercicioTableTableManager
                 instrucoes: instrucoes,
                 descricao: descricao,
                 dificuldade: dificuldade,
+                tipo: tipo,
               ),
           createCompanionCallback:
               ({
@@ -6194,6 +6256,7 @@ class $$ExercicioTableTableManager
                 required String instrucoes,
                 Value<String?> descricao = const Value.absent(),
                 Value<String> dificuldade = const Value.absent(),
+                Value<String> tipo = const Value.absent(),
               }) => ExercicioCompanion.insert(
                 idExercicio: idExercicio,
                 idAdminCriador: idAdminCriador,
@@ -6201,6 +6264,7 @@ class $$ExercicioTableTableManager
                 instrucoes: instrucoes,
                 descricao: descricao,
                 dificuldade: dificuldade,
+                tipo: tipo,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -203,6 +203,77 @@ void main() {
     });
   });
 
+  group('tipo do exercicio', () {
+    test('sem tipo no corpo, vira musculacao e aparece na resposta', () async {
+      final criado = await criar();
+      expect(criado['tipo'], 'musculacao');
+
+      final lido = await json(
+        await chamar('GET', '/exercicio/${criado['id_exercicio']}'),
+      );
+      expect(lido['tipo'], 'musculacao');
+    });
+
+    test('cria cardio e mobilidade; a listagem traz o tipo', () async {
+      final cardio = await criar(extra: {'tipo': 'cardio'});
+      final mobilidade = await criar(extra: {'tipo': 'mobilidade'});
+      expect(cardio['tipo'], 'cardio');
+      expect(mobilidade['tipo'], 'mobilidade');
+
+      final lista = await json(await chamar('GET', '/exercicio?limit=100'));
+      final porId = {
+        for (final e in (lista['itens'] as List).cast<Map<String, dynamic>>())
+          e['id_exercicio']: e['tipo'],
+      };
+      expect(porId[cardio['id_exercicio']], 'cardio');
+      expect(porId[mobilidade['id_exercicio']], 'mobilidade');
+    });
+
+    test('tipo fora da lista -> 400 CAMPO_INVALIDO', () async {
+      for (final invalido in <Object?>['forca', 'CARDIO', 7, null]) {
+        await esperaErro(
+          await chamar(
+            'POST',
+            '/exercicio',
+            corpo: {'nome': nomeNovo(), 'instrucoes': 'x', 'tipo': invalido},
+          ),
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'tipo',
+        );
+      }
+    });
+
+    test('o tipo nao muda depois de criado (PATCH -> 400)', () async {
+      final criado = await criar(extra: {'tipo': 'cardio'});
+      final id = criado['id_exercicio'];
+
+      for (final novo in ['musculacao', 'mobilidade', 'cardio']) {
+        await esperaErro(
+          await chamar('PATCH', '/exercicio/$id', corpo: {'tipo': novo}),
+          400,
+          'CAMPO_INVALIDO',
+          campo: 'tipo',
+        );
+      }
+      // Junto com campo editavel: nada e alterado.
+      await esperaErro(
+        await chamar(
+          'PATCH',
+          '/exercicio/$id',
+          corpo: {'tipo': 'musculacao', 'dificuldade': 'avancado'},
+        ),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'tipo',
+      );
+
+      final lido = await json(await chamar('GET', '/exercicio/$id'));
+      expect(lido['tipo'], 'cardio');
+      expect(lido['dificuldade'], 'iniciante');
+    });
+  });
+
   group('editar', () {
     test('altera so o que veio e aceita manter o proprio nome', () async {
       final criado = await criar();

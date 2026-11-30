@@ -5,19 +5,24 @@ import '../../shared/erros/treino_exception.dart';
 import 'treino_repository.dart';
 
 /// Um exercicio como o cliente o envia. A `ordem` nao vem do cliente: e a
-/// posicao na lista (1, 2, 3...), atribuida pelo service.
+/// posicao na lista (1, 2, 3...), atribuida pelo service. Quais campos da
+/// prescricao valem depende do tipo do exercicio (ver [TreinoService]).
 class EntradaExercicio {
   const EntradaExercicio({
     required this.idExercicio,
-    required this.series,
-    required this.repeticoes,
-    required this.carga,
+    this.series,
+    this.repeticoes,
+    this.carga,
+    this.duracaoMinutos,
+    this.duracaoSegundos,
   });
 
   final int idExercicio;
-  final int series;
-  final int repeticoes;
-  final String carga;
+  final int? series;
+  final int? repeticoes;
+  final String? carga;
+  final int? duracaoMinutos;
+  final int? duracaoSegundos;
 }
 
 class TreinoService {
@@ -289,19 +294,38 @@ class TreinoService {
 
   // --- Exercicios ---
 
-  /// Confere que todo `id_exercicio` existe e numera por posicao. O erro
-  /// aponta o primeiro item culpado: `exercicios[2].id_exercicio`.
+  /// Campos da prescricao que cada tipo de exercicio pede; os demais nao
+  /// podem vir. Espelha `ck_treino_exercicio_prescricao`.
+  static const Map<String, List<String>> _camposPorTipo = {
+    'musculacao': ['series', 'repeticoes', 'carga'],
+    'cardio': ['duracao_minutos'],
+    'mobilidade': ['series', 'duracao_segundos'],
+  };
+
+  static const List<String> _todosOsCampos = [
+    'series',
+    'repeticoes',
+    'carga',
+    'duracao_minutos',
+    'duracao_segundos',
+  ];
+
+  /// Confere que todo `id_exercicio` existe, que a prescricao tem a forma do
+  /// tipo dele, e numera por posicao. O erro aponta o primeiro item culpado:
+  /// `exercicios[2].id_exercicio` ou `exercicios[2].carga`.
   Future<List<NovoTreinoItem>> _itens(List<EntradaExercicio> entradas) async {
-    final existentes = await _repository.exerciciosExistentes({
+    final tipos = await _repository.tiposDosExercicios({
       for (final e in entradas) e.idExercicio,
     });
     for (var i = 0; i < entradas.length; i++) {
-      if (!existentes.contains(entradas[i].idExercicio)) {
+      final tipo = tipos[entradas[i].idExercicio];
+      if (tipo == null) {
         throw TreinoValidationException(
           CodigoErro.campoInvalido,
           campo: 'exercicios[$i].id_exercicio',
         );
       }
+      _exigirPrescricao(i, tipo, entradas[i]);
     }
     return [
       for (var i = 0; i < entradas.length; i++)
@@ -311,7 +335,36 @@ class TreinoService {
           series: entradas[i].series,
           repeticoes: entradas[i].repeticoes,
           carga: entradas[i].carga,
+          duracaoMinutos: entradas[i].duracaoMinutos,
+          duracaoSegundos: entradas[i].duracaoSegundos,
         ),
     ];
+  }
+
+  /// Os campos do tipo sao obrigatorios; os outros, recusados.
+  void _exigirPrescricao(int i, String tipo, EntradaExercicio e) {
+    final valores = <String, Object?>{
+      'series': e.series,
+      'repeticoes': e.repeticoes,
+      'carga': e.carga,
+      'duracao_minutos': e.duracaoMinutos,
+      'duracao_segundos': e.duracaoSegundos,
+    };
+    final pedidos = _camposPorTipo[tipo] ?? const <String>[];
+    for (final campo in _todosOsCampos) {
+      final presente = valores[campo] != null;
+      if (pedidos.contains(campo) && !presente) {
+        throw TreinoValidationException(
+          CodigoErro.campoObrigatorio,
+          campo: 'exercicios[$i].$campo',
+        );
+      }
+      if (!pedidos.contains(campo) && presente) {
+        throw TreinoValidationException(
+          CodigoErro.campoInvalido,
+          campo: 'exercicios[$i].$campo',
+        );
+      }
+    }
   }
 }

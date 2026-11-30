@@ -8,6 +8,7 @@ Map<String, dynamic> exercicioToPublicJson({
   required String instrucoes,
   String? descricao,
   required String dificuldade,
+  required String tipo,
 }) {
   return {
     'id_exercicio': idExercicio,
@@ -15,5 +16,6 @@ Map<String, dynamic> exercicioToPublicJson({
     'instrucoes': instrucoes,
     'descricao': descricao,
     'dificuldade': dificuldade,
+    'tipo': tipo,
   };
 }

@@ -34,7 +34,15 @@ Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tab
 
 **Escopo (D16).** Admin cria e gerencia livres e personalizados; no personalizado informa `id_aluno` **e** `id_professor`, que só precisam existir (sem exigir vínculo, ver a exceção acima). Professor só cria e gerencia personalizados **dele**, de aluno com vínculo ativo; livre é só leitura. Aluno só lê os próprios e os livres.
 
-**Exercícios.** Na escrita, cada item traz `id_exercicio`, `series`, `repeticoes` e `carga`. Na leitura, a resposta acrescenta `nome` e `dificuldade` do exercício (vêm de `exercicio`). A `ordem` é a posição na lista (1, 2, 3…) e vem do servidor. `exercicios` no `PATCH` substitui a lista inteira.
+**Exercícios.** Na escrita, cada item traz `id_exercicio` e a prescrição, que tem a forma do **tipo do exercício** (`exercicio.tipo`, migration `004`):
+
+| Tipo do exercício | Campos obrigatórios | Campos que não podem vir |
+|---|---|---|
+| `musculacao` | `series`, `repeticoes`, `carga` | `duracao_minutos`, `duracao_segundos` |
+| `cardio` | `duracao_minutos` | `series`, `repeticoes`, `carga`, `duracao_segundos` |
+| `mobilidade` | `series`, `duracao_segundos` | `repeticoes`, `carga`, `duracao_minutos` |
+
+Campo obrigatório ausente → `400 CAMPO_OBRIGATORIO`; campo que não é do tipo → `400 CAMPO_INVALIDO` (`campo`: `exercicios[i].<campo>`). Valores inteiros são positivos; `carga` tem de 1 a 30 caracteres. Na leitura, a resposta acrescenta `nome`, `dificuldade` e `tipo` do exercício (vêm de `exercicio`) e traz `null` no que não é do tipo. A `ordem` é a posição na lista (1, 2, 3…) e vem do servidor. `exercicios` no `PATCH` substitui a lista inteira.
 
 ## Arquivos
 
