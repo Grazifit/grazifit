@@ -52,6 +52,7 @@ const Map<String, CodigoErro> _porRestricao = <String, CodigoErro>{
   'fk_aula_professor': CodigoErro.registroEmUso,
   'fk_treino_professor': CodigoErro.registroEmUso,
   'fk_treino_exercicio_exercicio': CodigoErro.registroEmUso,
+  'fk_historico_treino': CodigoErro.registroEmUso,
 };
 
 /// Traduz a partir dos dois campos crus do erro.
