@@ -46,6 +46,20 @@ abstract class AdminRepository {
   /// Cadastra um exercício (`POST /exercicio`). Lança [ApiException] em erro.
   Future<void> criarExercicio(NovoExercicioAdminInput dados);
 
+  /// Altera um treino livre (`PATCH /treinos/:id`): nome, tipo e a lista de
+  /// exercícios, que **substitui** a anterior (a ordem é a da lista). Sem
+  /// [tipo], o tipo atual permanece. Lança [ApiException] em erro.
+  Future<void> atualizarTreinoLivre(
+    int id, {
+    required String nome,
+    String? tipo,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  });
+
+  /// Exclui um treino livre (`DELETE /treinos/:id`). Treino com execuções no
+  /// histórico sobe como [ApiException] `REGISTRO_EM_USO` (409).
+  Future<void> excluirTreinoLivre(int id);
+
   /// Altera um exercício (`PATCH /exercicio/:id`). O backend não aceita campo
   /// vazio, então uma descrição em branco **não** é enviada: a atual permanece.
   /// Lança [ApiException] em erro (`NOME_EM_USO`, 404...).
@@ -71,7 +85,8 @@ abstract class AdminRepository {
 /// - Treinos livres: `GET /treinos/livres` e o detalhe em `GET /treinos/livres/:id`.
 /// - Exercícios: `GET /exercicio`, `GET /exercicio/:id`, `POST /exercicio`,
 ///   `PATCH /exercicio/:id` e `DELETE /exercicio/:id`.
-/// - Criar treino livre: `POST /treinos`.
+/// - Treino livre: criar em `POST /treinos`, editar em `PATCH /treinos/:id` e
+///   excluir em `DELETE /treinos/:id`.
 /// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
 ///   por vez, com `status` quando há filtro. Professores ficam vazios: não
 ///   existe `GET /professor` de listagem. O complemento (professor do aluno)
@@ -231,6 +246,33 @@ class AdminRepositoryHttp implements AdminRepository {
           },
       ],
     });
+  }
+
+  @override
+  Future<void> atualizarTreinoLivre(
+    int id, {
+    required String nome,
+    String? tipo,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  }) async {
+    await _api.patch('/treinos/$id', {
+      'nome': nome,
+      'tipo': ?tipo,
+      'exercicios': [
+        for (final e in exercicios)
+          {
+            'id_exercicio': e.idExercicio,
+            'series': e.series,
+            'repeticoes': e.repeticoes,
+            'carga': e.carga,
+          },
+      ],
+    });
+  }
+
+  @override
+  Future<void> excluirTreinoLivre(int id) async {
+    await _api.delete('/treinos/$id');
   }
 
   @override

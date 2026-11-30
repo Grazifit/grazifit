@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
 import '../state/treino_livre_detalhe_admin_state.dart';
@@ -14,12 +15,16 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
     this.treino,
     this.onAbrirExercicio,
     this.onTentarNovamente,
+    this.onEditar,
   });
 
   final EstadoTreinoLivreDetalheAdmin estado;
   final TreinoLivreDetalheAdminData? treino;
   final ValueChanged<ExercicioBibliotecaAdminItem>? onAbrirExercicio;
   final VoidCallback? onTentarNovamente;
+
+  /// Quando informado (e há dados), mostra o botão "Editar treino".
+  final VoidCallback? onEditar;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +34,12 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
         child: Scaffold(
           appBar: appBarInterna(context, 'Treino'),
           body: SafeArea(child: _conteudo()),
+          bottomNavigationBar:
+              onEditar != null &&
+                  estado == EstadoTreinoLivreDetalheAdmin.dados &&
+                  treino != null
+              ? BarraAcaoInferior(texto: 'Editar treino', onPressed: onEditar)
+              : null,
         ),
       ),
     );

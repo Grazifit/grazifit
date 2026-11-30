@@ -360,9 +360,24 @@ class PaginaTreinoLivreDetalheAdmin extends ConsumerWidget {
                 : EstadoTreinoLivreDetalheAdmin.erro)
             : EstadoTreinoLivreDetalheAdmin.dados;
 
+    final treino = v.valueOrNull;
     return TreinoLivreDetalheAdminScreen(
       estado: estado,
-      treino: v.valueOrNull,
+      treino: treino,
+      onEditar: treino == null
+          ? null
+          : () async {
+              final navigator = Navigator.of(context);
+              final resultado = await navigator.push<ResultadoEdicaoTreinoLivre>(
+                MaterialPageRoute(
+                  builder: (_) => PaginaEditarTreinoLivreAdmin(treino: treino),
+                ),
+              );
+              // Excluído: o detalhe não tem mais o que mostrar.
+              if (resultado == ResultadoEdicaoTreinoLivre.excluido) {
+                navigator.pop();
+              }
+            },
       onAbrirExercicio: (exercicio) => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),

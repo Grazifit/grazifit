@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_texto.dart';
+import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/novo_exercicio_admin_form_state.dart';
 
@@ -163,7 +164,7 @@ class _NovoExercicioAdminScreenState extends State<NovoExercicioAdminScreen> {
                     ),
                     if (widget.onExcluir != null) ...[
                       const SizedBox(height: 24),
-                      _LinhaExcluir(
+                      LinhaExcluir(
                         rotulo: 'Excluir exercício',
                         carregando: widget.excluindo,
                         onPressed: widget.salvando || widget.excluindo
@@ -225,60 +226,6 @@ class _OpcaoDificuldade extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Linha de ação destrutiva no fim do formulário, no mesmo desenho da linha
-/// "Excluir aluno" do cadastro de aluno: rótulo à esquerda e a ação em
-/// vermelho à direita, entre divisórias.
-class _LinhaExcluir extends StatelessWidget {
-  const _LinhaExcluir({
-    required this.rotulo,
-    required this.carregando,
-    required this.onPressed,
-  });
-
-  final String rotulo;
-  final bool carregando;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    const borda = BorderSide(color: corDivisor);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-      decoration: const BoxDecoration(border: Border(top: borda, bottom: borda)),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            rotulo,
-            style: const TextStyle(fontSize: 15, color: Colors.black87),
-          ),
-          TextButton(
-            onPressed: onPressed,
-            style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(0, 0),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: carregando
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text(
-                    'Excluir',
-                    style: TextStyle(
-                      color: corErro,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-          ),
-        ],
       ),
     );
   }
