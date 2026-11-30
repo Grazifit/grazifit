@@ -4,6 +4,7 @@ import '../../features/agendamentos/screens/tela_agenda_aluno.dart';
 import '../../features/avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../features/pessoas/screens/tela_perfil_aluno.dart';
 import '../../features/treinos/screens/tela_treino_aluno.dart';
+import '../design_system/components/barra_abas_animada.dart';
 import '../theme/app_colors.dart';
 import 'navegacao_abas.dart';
 
@@ -42,15 +43,19 @@ class _AlunoShellScreenState extends State<AlunoShellScreen> {
       },
       child: NavegacaoAbas(
         indiceAtual: _destino.index,
-        destinos: const [
-          (Icons.calendar_today, 'Agenda'),
-          (Icons.fitness_center, 'Treinos'),
-          (Icons.trending_up, 'Evolução'),
-          (Icons.person, 'Perfil'),
-        ],
+        totalAbas: _DestinoAluno.values.length,
         pagina: (indice) => _pagina(_DestinoAluno.values[indice]),
-        onSelecionar: (indice) => _selecionar(_DestinoAluno.values[indice]),
-        corBarra: AppColors.verde,
+        barraInferior: BarraAbasAnimada(
+          indiceAtual: _destino.index,
+          destinos: const [
+            (Icons.calendar_today, 'Agenda'),
+            (Icons.fitness_center, 'Treinos'),
+            (Icons.trending_up, 'Evolução'),
+            (Icons.person, 'Perfil'),
+          ],
+          onSelecionar: (indice) => _selecionar(_DestinoAluno.values[indice]),
+          cor: AppColors.verde,
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../features/aulas/screens/minha_agenda_screen.dart';
 import '../../features/pessoas/screens/perfil_professor_screen.dart';
 import '../../features/vinculos/screens/meus_alunos_screen.dart';
+import '../design_system/components/barra_abas_animada.dart';
 import '../design_system/tokens/cores_provisorias.dart';
 import 'navegacao_abas.dart';
 
@@ -18,22 +19,27 @@ class _ProfessorShellScreenState extends State<ProfessorShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    const destinos = [
+      (Icons.calendar_month_outlined, 'Agenda'),
+      (Icons.groups_outlined, 'Alunos'),
+      (Icons.person_outline, 'Perfil'),
+    ];
     return NavegacaoAbas(
       indiceAtual: _indiceAtual,
-      destinos: const [
-        (Icons.calendar_month_outlined, 'Agenda'),
-        (Icons.groups_outlined, 'Alunos'),
-        (Icons.person_outline, 'Perfil'),
-      ],
+      totalAbas: destinos.length,
       pagina: (indice) => switch (indice) {
         0 => const MinhaAgendaScreen(mostrarNavegacaoInferior: false),
         1 => const MeusAlunosScreen(mostrarNavegacaoInferior: false),
         _ => const PerfilProfessorScreen(mostrarNavegacaoInferior: false),
       },
-      onSelecionar: (indice) {
-        if (_indiceAtual != indice) setState(() => _indiceAtual = indice);
-      },
-      corBarra: corInstitucional,
+      barraInferior: BarraAbasAnimada(
+        indiceAtual: _indiceAtual,
+        destinos: destinos,
+        onSelecionar: (indice) {
+          if (_indiceAtual != indice) setState(() => _indiceAtual = indice);
+        },
+        cor: corInstitucional,
+      ),
     );
   }
 }
