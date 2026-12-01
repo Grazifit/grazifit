@@ -186,6 +186,36 @@ void main() {
     expect(corpo['campo'], campo);
   }
 
+  test(
+    'seleção de alunos só retorna vínculos ativos do professor logado',
+    () async {
+      const rota = '/treinos/alunos-vinculados';
+      final resposta = await chamar('GET', rota, identidade: profA);
+      expect(resposta.statusCode, 200);
+      expect((await json(resposta))['itens'], [
+        {
+          'id_aluno': alunoX.id,
+          'nome': '$_prefixo aluno alunox',
+          'ultima_avaliacao': null,
+        },
+      ]);
+
+      final respostaB = await chamar('GET', rota, identidade: profB);
+      expect(respostaB.statusCode, 200);
+      expect((await json(respostaB))['itens'], [
+        {
+          'id_aluno': alunoY.id,
+          'nome': '$_prefixo aluno alunoy',
+          'ultima_avaliacao': null,
+        },
+      ]);
+
+      expect((await chamar('GET', rota, identidade: alunoX)).statusCode, 403);
+      expect((await chamar('GET', rota, identidade: admin)).statusCode, 403);
+      expect((await chamar('GET', rota)).statusCode, 401);
+    },
+  );
+
   Map<String, dynamic> item(int idExercicio, {int series = 3, int reps = 10}) =>
       {
         'id_exercicio': idExercicio,

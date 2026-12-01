@@ -104,19 +104,18 @@ abstract class VinculosRepository {
   Future<AlunoDetalhe> detalhe(int idAluno);
 }
 
-/// **Não existe backend de `vinculos` ainda** (só README). O único endpoint
-/// de aluno é `GET /aluno` do admin, que não filtra por professor.
-/// Ver docs/integracao-frontend.md (Vínculos).
 class VinculosRepositoryHttp implements VinculosRepository {
-  // ignore: unused_field
   final ApiClient _api;
 
   const VinculosRepositoryHttp(this._api);
 
   @override
   Future<List<AlunoVinculado>> listarAtivos() async {
-    // TODO(backend): vinculo_professor_aluno (status ativo) + última avaliação.
-    throw const ApiException.pendente();
+    final json = await _api.get('/treinos/alunos-vinculados');
+    return (json['itens'] as List)
+        .cast<Map<String, dynamic>>()
+        .map(AlunoVinculado.fromJson)
+        .toList();
   }
 
   @override

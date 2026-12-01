@@ -551,9 +551,17 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
     super.key,
     this.modoSelecao = false,
     this.onNavegar,
+    this.somenteLeitura = false,
+    this.mostrarNavegacaoInferior = true,
+    this.onAbrirTreinosLivres,
+    this.onAbrirPersonalizados,
   });
 
   final bool modoSelecao;
+  final bool somenteLeitura;
+  final bool mostrarNavegacaoInferior;
+  final VoidCallback? onAbrirTreinosLivres;
+  final VoidCallback? onAbrirPersonalizados;
 
   /// Troca de aba na casca quando o Admin sai pelo rodapé (0 Início, 1 Pessoas,
   /// 2 Aulas). Sem ele, o rodapé só fecha a página.
@@ -575,13 +583,18 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
     return BibliotecaExerciciosAdminScreen(
       estado: estado,
       exercicios: v.valueOrNull ?? const [],
+      mostrarNavegacaoInferior: mostrarNavegacaoInferior,
+      modoSelecao: modoSelecao && somenteLeitura,
       // Já estamos dentro da aba Treinos: voltar leva à lista de treinos.
-      onAbrirTreinosLivres: () => Navigator.of(context).maybePop(),
-      onAbrirPersonalizados: () => Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
-        ),
-      ),
+      onAbrirTreinosLivres:
+          onAbrirTreinosLivres ?? () => Navigator.of(context).maybePop(),
+      onAbrirPersonalizados: onAbrirPersonalizados ??
+          () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
+                ),
+              ),
       // Outra aba do rodapé: a casca troca de aba e as telas abertas por cima
       // dela se fecham. Na seleção de exercício (montar treino), só cancela.
       onNavegar: (indice) => navegarPeloRodape(
@@ -593,10 +606,13 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
           ? Navigator.of(context).pop(exercicio)
           : Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),
+                builder: (_) => PaginaExercicioDetalheAdmin(
+                  id: exercicio.id,
+                  somenteLeitura: somenteLeitura,
+                ),
               ),
             ),
-      onNovoExercicio: modoSelecao
+      onNovoExercicio: modoSelecao || somenteLeitura
           ? null
           : () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -610,9 +626,14 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
 
 /// Detalhe de um exercício (Admin), carregado por `GET /exercicio/:id`.
 class PaginaExercicioDetalheAdmin extends ConsumerWidget {
-  const PaginaExercicioDetalheAdmin({super.key, required this.id});
+  const PaginaExercicioDetalheAdmin({
+    super.key,
+    required this.id,
+    this.somenteLeitura = false,
+  });
 
   final int id;
+  final bool somenteLeitura;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -630,7 +651,7 @@ class PaginaExercicioDetalheAdmin extends ConsumerWidget {
       estado: estado,
       exercicio: exercicio,
       onTentarNovamente: () => ref.invalidate(exercicioDetalheAdminProvider(id)),
-      onEditar: exercicio == null
+      onEditar: exercicio == null || somenteLeitura
           ? null
           : () async {
               final navigator = Navigator.of(context);

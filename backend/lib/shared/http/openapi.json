@@ -737,6 +737,19 @@
         }
       }
     },
+    "/treinos/alunos-vinculados": {
+      "get": {
+        "tags": ["Treinos"],
+        "summary": "Listar os alunos vinculados ao professor",
+        "description": "Restrito a professores. O resultado contém os alunos com vínculo ativo com o professor autenticado.",
+        "responses": {
+          "200": {"description":"Alunos vinculados.","content":{"application/json":{"schema":{"type":"object","required":["itens"],"properties":{"itens":{"type":"array","items":{"type":"object","required":["id_aluno","nome","ultima_avaliacao"],"properties":{"id_aluno":{"type":"integer"},"nome":{"type":"string"},"ultima_avaliacao":{"type":"string","format":"date","nullable":true}}}}}}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
     "/treinos/livres": {
       "get": {
         "tags": ["Treinos"],

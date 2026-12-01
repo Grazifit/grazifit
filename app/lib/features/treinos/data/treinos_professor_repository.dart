@@ -1,6 +1,7 @@
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../inicio/data/admin_repository.dart';
 
 /// Treino de um aluno, na visão do professor.
 class TreinoDoAluno {
@@ -57,6 +58,13 @@ class HistoricoAluno {
 }
 
 abstract class TreinosProfessorRepository {
+  Future<void> criarTreinoPersonalizado({
+    required String nome,
+    required String tipo,
+    required int idAluno,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  });
+
   Future<List<TreinoDoAluno>> listarDoAluno(int idAluno);
   Future<HistoricoAluno> historico(int idAluno);
 
@@ -65,13 +73,25 @@ abstract class TreinosProfessorRepository {
   Future<void> confirmarExecucao(int idAluno, String idTreino);
 }
 
-/// **Sem backend de `treinos`/`historico`** ainda: falha com
-/// [ApiException.pendente]. Ver docs/integracao-frontend.md.
 class TreinosProfessorRepositoryHttp implements TreinosProfessorRepository {
-  // ignore: unused_field
   final ApiClient _api;
 
   const TreinosProfessorRepositoryHttp(this._api);
+
+  @override
+  Future<void> criarTreinoPersonalizado({
+    required String nome,
+    required String tipo,
+    required int idAluno,
+    required List<ExercicioDoTreinoLivre> exercicios,
+  }) async {
+    await _api.post('/treinos', {
+      'nome': nome,
+      'tipo': tipo,
+      'id_aluno': idAluno,
+      'exercicios': exercicios.map(exercicioDoTreinoJson).toList(),
+    });
+  }
 
   @override
   Future<List<TreinoDoAluno>> listarDoAluno(int idAluno) async {

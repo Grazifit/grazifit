@@ -7,6 +7,7 @@ import '../../../core/design_system/components/campo_texto.dart';
 import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
+import '../../../core/network/api_exception.dart';
 import '../../exercicios/state/tipo_exercicio.dart';
 import '../state/treinos_personalizados_admin_state.dart';
 
@@ -98,6 +99,7 @@ class MontarTreinoLivreAdminScreen extends StatefulWidget {
     this.exerciciosIniciais = const [],
     this.onAdicionarExercicio,
     this.onSalvarTreino,
+    this.mensagemErroSalvar,
     this.titulo = 'Montar treino livre',
     this.textoBotao = 'Salvar treino livre',
     this.mensagemSalvo = 'Treino livre salvo.',
@@ -108,6 +110,7 @@ class MontarTreinoLivreAdminScreen extends StatefulWidget {
     this.onExcluirTreino,
     this.excluindo = false,
     this.personalizado = false,
+    this.selecionarProfessor = true,
     this.alunoInicial,
     this.professorInicial,
     this.onEscolherAluno,
@@ -118,6 +121,7 @@ class MontarTreinoLivreAdminScreen extends StatefulWidget {
   final List<ExercicioTreinoLivreAdmin> exerciciosIniciais;
   final Future<ExercicioTreinoLivreAdmin?> Function()? onAdicionarExercicio;
   final Future<void> Function(TreinoLivreAdminDraft treino)? onSalvarTreino;
+  final String Function(ApiException erro)? mensagemErroSalvar;
   final String titulo;
   final String textoBotao;
   final String mensagemSalvo;
@@ -142,9 +146,11 @@ class MontarTreinoLivreAdminScreen extends StatefulWidget {
   /// indicador e salvar/excluir ficam desativados.
   final bool excluindo;
 
-  /// Treino personalizado: mostra a escolha do aluno e do professor, que são
-  /// obrigatórios (`ck_treino_origem`).
+  /// Treino personalizado: exige a escolha do aluno.
   final bool personalizado;
+
+  /// O admin escolhe o professor. Na sessão do professor, o servidor o atribui.
+  final bool selecionarProfessor;
   final PessoaAdminItem? alunoInicial;
   final PessoaAdminItem? professorInicial;
 
@@ -265,7 +271,8 @@ class _MontarTreinoLivreAdminScreenState
   Future<void> _salvarTreino() async {
     final formularioValido = _formKey.currentState!.validate();
     final faltaPessoa =
-        widget.personalizado && (_aluno == null || _professor == null);
+        widget.personalizado &&
+        (_aluno == null || (widget.selecionarProfessor && _professor == null));
     if (faltaPessoa) setState(() => _mostrarErroPessoas = true);
     if (!formularioValido || faltaPessoa || _salvando) return;
 
@@ -287,8 +294,15 @@ class _MontarTreinoLivreAdminScreenState
     setState(() => _salvando = true);
     try {
       await salvar(treino);
+      if (mounted && ModalRoute.of(context)?.isCurrent != false) {
+        _mostrarMensagem(widget.mensagemSalvo);
+      }
+    } on ApiException catch (erro) {
       if (!mounted) return;
-      _mostrarMensagem(widget.mensagemSalvo);
+      _mostrarMensagem(
+        widget.mensagemErroSalvar?.call(erro) ??
+            'Não foi possível salvar o treino. Tente novamente.',
+      );
     } catch (_) {
       if (!mounted) return;
       _mostrarMensagem('Não foi possível salvar o treino. Tente novamente.');
@@ -305,7 +319,7 @@ class _MontarTreinoLivreAdminScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    final tela = Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: Scaffold(
@@ -342,16 +356,18 @@ class _MontarTreinoLivreAdminScreenState
                             ? 'Escolha o aluno.'
                             : null,
                       ),
-                      const SizedBox(height: 20),
-                      CampoSelecao(
-                        label: 'Professor',
-                        valor: _professor?.nome,
-                        hint: 'Selecionar professor',
-                        onTap: _escolherProfessor,
-                        erro: _mostrarErroPessoas && _professor == null
-                            ? 'Escolha o professor.'
-                            : null,
-                      ),
+                      if (widget.selecionarProfessor) ...[
+                        const SizedBox(height: 20),
+                        CampoSelecao(
+                          label: 'Professor',
+                          valor: _professor?.nome,
+                          hint: 'Selecionar professor',
+                          onTap: _escolherProfessor,
+                          erro: _mostrarErroPessoas && _professor == null
+                              ? 'Escolha o professor.'
+                              : null,
+                        ),
+                      ],
                     ],
                     const SizedBox(height: 24),
                     const Text(
@@ -406,12 +422,13 @@ class _MontarTreinoLivreAdminScreenState
                               key: _itens[indice].chave,
                               indice: indice,
                               exercicio: _itens[indice].exercicio,
-                              onTap: widget.edicao &&
-                                      widget.onEditarExercicio != null
+                              onTap: widget.onEditarExercicio != null
                                   ? () => _editarExercicio(indice)
                                   : null,
-                              onRemover:
-                                  widget.edicao ? () => _remover(indice) : null,
+                              onRemover: widget.edicao ||
+                                      widget.onEditarExercicio != null
+                                  ? () => _remover(indice)
+                                  : null,
                             ),
                         ],
                       ),
@@ -466,6 +483,10 @@ class _MontarTreinoLivreAdminScreenState
           ),
         ),
       );
+    return PopScope(
+      canPop: !_salvando,
+      child: AbsorbPointer(absorbing: _salvando, child: tela),
+    );
   }
 }
 

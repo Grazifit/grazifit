@@ -1,7 +1,7 @@
 // app/lib/features/vinculos/screens/meus_alunos_screen.dart
 //
 // Meus alunos (professor): alunos com vínculo ativo. Dados de
-// `alunosAtivosProvider` (state/), que ainda depende do backend de vínculos.
+// `alunosAtivosProvider` (state/), carregados com a sessão do professor.
 // Integração: ver docs/integracao-frontend.md.
 
 import 'package:flutter/material.dart';

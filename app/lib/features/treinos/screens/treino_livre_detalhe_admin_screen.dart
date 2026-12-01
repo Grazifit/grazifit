@@ -16,6 +16,7 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
     this.onAbrirExercicio,
     this.onTentarNovamente,
     this.onEditar,
+    this.textoAcao = 'Editar treino',
   });
 
   final EstadoTreinoLivreDetalheAdmin estado;
@@ -25,6 +26,7 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
 
   /// Quando informado (e há dados), mostra o botão "Editar treino".
   final VoidCallback? onEditar;
+  final String textoAcao;
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +40,7 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
               onEditar != null &&
                   estado == EstadoTreinoLivreDetalheAdmin.dados &&
                   treino != null
-              ? BarraAcaoInferior(texto: 'Editar treino', onPressed: onEditar)
+              ? BarraAcaoInferior(texto: textoAcao, onPressed: onEditar)
               : null,
         ),
       ),

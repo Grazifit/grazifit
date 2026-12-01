@@ -65,11 +65,30 @@ class TreinoController {
   Router get router => Router()
     ..get('/treinos/livres', _listarLivres)
     ..get('/treinos/livres/<id>', _buscarLivrePorId)
+    ..get('/treinos/alunos-vinculados', _listarAlunosVinculados)
     ..post('/treinos', _criar)
     ..get('/treinos', _listar)
     ..get('/treinos/<id>', _buscarPorId)
     ..patch('/treinos/<id>', _atualizar)
     ..delete('/treinos/<id>', _excluir);
+
+  Future<Response> _listarAlunosVinculados(Request req) async {
+    final identidade = identidadeDaRequisicao(req);
+    if (identidade == null) return _semToken();
+    return _executar(() async {
+      final alunos = await _service.listarAlunosVinculados(identidade);
+      return jsonResposta(200, {
+        'itens': [
+          for (final aluno in alunos)
+            {
+              'id_aluno': aluno.id,
+              'nome': aluno.nome,
+              'ultima_avaliacao': aluno.ultimaAvaliacao,
+            },
+        ],
+      });
+    });
+  }
 
   Future<Response> _listarLivres(Request req) async {
     final identidade = identidadeDaRequisicao(req);
