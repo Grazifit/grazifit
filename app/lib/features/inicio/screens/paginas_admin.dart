@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/dtos/aula_rotulos.dart';
 import 'package:shared/dtos/aula_serializer.dart' show dataParaJson;
 import 'package:shared/erros/codigo_erro.dart';
 
@@ -16,6 +17,9 @@ import '../../aulas/data/aulas_professor_repository.dart';
 import '../../aulas/screens/aula_avulsa_admin_screen.dart';
 import '../../aulas/screens/detalhe_aula_screen.dart';
 import '../../aulas/screens/tela_aulas_admin.dart';
+import '../../cronogramas/data/cronogramas_admin_data.dart';
+import '../../cronogramas/screens/cronogramas_admin_screen.dart';
+import '../../cronogramas/screens/form_cronograma_admin_screen.dart';
 import '../../exercicios/screens/biblioteca_exercicios_admin_screen.dart';
 import '../../exercicios/screens/exercicio_detalhe_admin_screen.dart';
 import '../../exercicios/screens/novo_exercicio_admin_screen.dart';
@@ -374,7 +378,10 @@ class PaginaEditarAulaAdmin extends ConsumerWidget {
       onEditarCronograma: aula.idCronograma == null
           ? null
           : () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => _EditarCronogramaDaAula(aula: aula),
+              builder: (_) => _EditarCronograma(
+                id: aula.idCronograma!,
+                nomeProfessor: aula.professor,
+              ),
             )),
       inicial: NovaAulaAvulsaAdmin(
         data: DateTime.parse(detalhe.data),
@@ -416,15 +423,19 @@ final _cronogramaDaAulaProvider = FutureProvider.autoDispose.family<
   },
 );
 
-class _EditarCronogramaDaAula extends ConsumerWidget {
-  const _EditarCronogramaDaAula({required this.aula});
+class _EditarCronograma extends ConsumerWidget {
+  const _EditarCronograma({required this.id, this.nomeProfessor});
 
-  final AulaProfessor aula;
+  final int id;
+  final String? nomeProfessor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const titulo = 'Editar cronograma';
-    final id = aula.idCronograma!;
+    final professor = nomeProfessor;
+    final professores = professor == null
+        ? ref.watch(professoresAulaAvulsaProvider).valueOrNull ?? const <ProfessorAulaAvulsaOpcao>[]
+        : const <ProfessorAulaAvulsaOpcao>[];
     final provider = _cronogramaDaAulaProvider(id);
     return ref.watch(provider).when(
       loading: () => Scaffold(
@@ -463,7 +474,9 @@ class _EditarCronogramaDaAula extends ConsumerWidget {
         professores: [
           ProfessorAulaAvulsaOpcao(
             id: cronograma.aula.professorId,
-            nome: aula.professor,
+            nome: professor ?? professores
+                .where((p) => p.id == cronograma.aula.professorId)
+                .firstOrNull?.nome ?? 'Professor #${cronograma.aula.professorId}',
           ),
         ],
         estadoProfessores: EstadoProfessoresAulaAvulsa.dados,
@@ -481,6 +494,134 @@ class _EditarCronogramaDaAula extends ConsumerWidget {
           );
           Navigator.of(context).pop();
         },
+      ),
+    );
+  }
+}
+
+final _cronogramasAtivosProvider =
+    FutureProvider.autoDispose<CronogramasAdminData>((ref) async {
+      final api = ref.watch(apiClientProvider);
+      final cronogramas = <CronogramaResumoAdmin>[];
+      while (true) {
+        final pagina = await api.get('/cronogramas', query: {
+          'status': 'true',
+          'limit': '100',
+          'offset': '${cronogramas.length}',
+        });
+        final itens = (pagina['itens'] as List).cast<Map<String, dynamic>>();
+        for (final cronograma in itens) {
+          cronogramas.add(CronogramaResumoAdmin(
+            id: cronograma['id_cronograma'] as int,
+            nome: rotuloCategoriaAula(cronograma['categoria'] as String),
+            resumo: '${cronograma['hora_inicio']} – ${cronograma['hora_fim']}',
+          ));
+        }
+        final total = pagina['total'] as int;
+        if (itens.isEmpty || cronogramas.length >= total) {
+          return CronogramasAdminData(totalAtivos: total, itens: cronogramas);
+        }
+      }
+    });
+
+class PaginaCronogramasAdmin extends ConsumerWidget {
+  const PaginaCronogramasAdmin({super.key});
+
+  Future<void> _abrir(BuildContext context, WidgetRef ref, Widget tela) async {
+    await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => tela));
+    if (!context.mounted) return;
+    ref.invalidate(_cronogramasAtivosProvider);
+    ref.invalidate(aulasAdminProvider);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final resultado = ref.watch(_cronogramasAtivosProvider);
+    return CronogramasAdminScreen(
+      dados: resultado.valueOrNull ?? CronogramasAdminData.vazio,
+      estado: resultado.when(
+        loading: () => EstadoCronogramasAdmin.carregando,
+        error: (erro, _) => _semRede(erro)
+            ? EstadoCronogramasAdmin.semConexao
+            : EstadoCronogramasAdmin.erro,
+        data: (dados) => dados.itens.isEmpty
+            ? EstadoCronogramasAdmin.vazio
+            : EstadoCronogramasAdmin.dados,
+      ),
+      onTentarNovamente: () => ref.invalidate(_cronogramasAtivosProvider),
+      onNovoCronograma: () => _abrir(context, ref, const _NovoCronogramaAdmin()),
+      onSelecionarCronograma: (item) =>
+          _abrir(context, ref, _EditarCronograma(id: item.id)),
+    );
+  }
+}
+
+class _NovoCronogramaAdmin extends ConsumerStatefulWidget {
+  const _NovoCronogramaAdmin();
+
+  @override
+  ConsumerState<_NovoCronogramaAdmin> createState() => _NovoCronogramaAdminState();
+}
+
+class _NovoCronogramaAdminState extends ConsumerState<_NovoCronogramaAdmin> {
+  bool _salvando = false;
+
+  Future<void> _salvar(NovoCronogramaAdmin cronograma) async {
+    if (_salvando) return;
+    setState(() => _salvando = true);
+    try {
+      await ref.read(apiClientProvider).post('/cronogramas', {
+        'id_professor': cronograma.professorId,
+        'categoria': cronograma.categoria.codigo,
+        'hora_inicio': cronograma.horaInicio,
+        'hora_fim': cronograma.horaFim,
+        'vagas_maxima': cronograma.vagasMaxima,
+        'data_inicio': dataParaJson(cronograma.dataInicio),
+        'dias_semana': cronograma.diasSemana,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cronograma semanal salvo.')),
+      );
+      Navigator.of(context).pop();
+    } on ApiException catch (erro) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(mensagemDoErro(erro))),
+      );
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ref.watch(professoresAulaAvulsaProvider).when(
+      loading: () => Scaffold(
+        appBar: appBarInterna(context, 'Novo cronograma'),
+        body: const Center(child: CircularProgressIndicator()),
+      ),
+      error: (erro, _) => Scaffold(
+        appBar: appBarInterna(context, 'Novo cronograma'),
+        body: Center(
+          child: TextButton(
+            onPressed: () => ref.invalidate(professoresAulaAvulsaProvider),
+            child: const Text('Não foi possível carregar os professores. Tentar novamente'),
+          ),
+        ),
+      ),
+      data: (professores) => PopScope(
+        canPop: !_salvando,
+        child: AbsorbPointer(
+          absorbing: _salvando,
+          child: FormCronogramaAdminScreen(
+            professores: [
+              for (final professor in professores)
+                ProfessorCronogramaOpcao(id: professor.id, nome: professor.nome),
+            ],
+            onSalvar: _salvar,
+          ),
+        ),
       ),
     );
   }
@@ -555,9 +696,17 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
     super.key,
     this.modoSelecao = false,
     this.onNavegar,
+    this.somenteLeitura = false,
+    this.mostrarNavegacaoInferior = true,
+    this.onAbrirTreinosLivres,
+    this.onAbrirPersonalizados,
   });
 
   final bool modoSelecao;
+  final bool somenteLeitura;
+  final bool mostrarNavegacaoInferior;
+  final VoidCallback? onAbrirTreinosLivres;
+  final VoidCallback? onAbrirPersonalizados;
 
   /// Troca de aba na casca quando o Admin sai pelo rodapé (0 Início, 1 Pessoas,
   /// 2 Aulas). Sem ele, o rodapé só fecha a página.
@@ -579,13 +728,18 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
     return BibliotecaExerciciosAdminScreen(
       estado: estado,
       exercicios: v.valueOrNull ?? const [],
+      mostrarNavegacaoInferior: mostrarNavegacaoInferior && !modoSelecao,
+      modoSelecao: modoSelecao,
       // Já estamos dentro da aba Treinos: voltar leva à lista de treinos.
-      onAbrirTreinosLivres: () => Navigator.of(context).maybePop(),
-      onAbrirPersonalizados: () => Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
-        ),
-      ),
+      onAbrirTreinosLivres:
+          onAbrirTreinosLivres ?? () => Navigator.of(context).maybePop(),
+      onAbrirPersonalizados: onAbrirPersonalizados ??
+          () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      PaginaTreinosPersonalizadosAdmin(onNavegar: onNavegar),
+                ),
+              ),
       // Outra aba do rodapé: a casca troca de aba e as telas abertas por cima
       // dela se fecham. Na seleção de exercício (montar treino), só cancela.
       onNavegar: (indice) => navegarPeloRodape(
@@ -597,10 +751,13 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
           ? Navigator.of(context).pop(exercicio)
           : Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => PaginaExercicioDetalheAdmin(id: exercicio.id),
+                builder: (_) => PaginaExercicioDetalheAdmin(
+                  id: exercicio.id,
+                  somenteLeitura: somenteLeitura,
+                ),
               ),
             ),
-      onNovoExercicio: modoSelecao
+      onNovoExercicio: modoSelecao || somenteLeitura
           ? null
           : () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -614,9 +771,14 @@ class PaginaBibliotecaExerciciosAdmin extends ConsumerWidget {
 
 /// Detalhe de um exercício (Admin), carregado por `GET /exercicio/:id`.
 class PaginaExercicioDetalheAdmin extends ConsumerWidget {
-  const PaginaExercicioDetalheAdmin({super.key, required this.id});
+  const PaginaExercicioDetalheAdmin({
+    super.key,
+    required this.id,
+    this.somenteLeitura = false,
+  });
 
   final int id;
+  final bool somenteLeitura;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -634,7 +796,7 @@ class PaginaExercicioDetalheAdmin extends ConsumerWidget {
       estado: estado,
       exercicio: exercicio,
       onTentarNovamente: () => ref.invalidate(exercicioDetalheAdminProvider(id)),
-      onEditar: exercicio == null
+      onEditar: exercicio == null || somenteLeitura
           ? null
           : () async {
               final navigator = Navigator.of(context);
@@ -720,12 +882,14 @@ class _PaginaNovoExercicioAdminState
     final navigator = Navigator.of(context);
     try {
       await Repositorios.admin.criarExercicio(dados);
+      if (!mounted) return;
       ref.invalidate(exerciciosAdminProvider);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text('Exercício cadastrado.')));
-      navigator.maybePop();
+      navigator.pop();
     } on ApiException catch (erro) {
+      if (!mounted) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(mensagemDoErro(erro))));
@@ -735,7 +899,10 @@ class _PaginaNovoExercicioAdminState
 
   @override
   Widget build(BuildContext context) {
-    return NovoExercicioAdminScreen(salvando: _salvando, onSalvar: _salvar);
+    return PopScope(
+      canPop: !_salvando,
+      child: NovoExercicioAdminScreen(salvando: _salvando, onSalvar: _salvar),
+    );
   }
 }
 

@@ -260,20 +260,36 @@ class TreinoService {
     return _repository.registrarExecucao(idTreino, identidade.id);
   }
 
-  /// Historico do proprio aluno: execucoes dos ultimos
-  /// [TreinoRepository.janelaHistoricoDias] dias. So aluno, so o dele.
+  /// O aluno ve o proprio historico. O professor le historico de aluno
+  /// vinculado, dentro do mesmo escopo de leitura dos treinos.
   Future<({List<Execucao> itens, int total})> historico(
     Identidade identidade, {
+    int? idAluno,
     required int limit,
     required int offset,
   }) async {
-    if (identidade.papel != Papel.aluno) throw const AcessoNegado();
+    final professor = identidade.papel == Papel.professor;
+    final aluno = idAluno ?? identidade.id;
+    if (professor) {
+      if (idAluno == null ||
+          !await _repository.vinculoAtivo(identidade.id, aluno)) {
+        throw const AcessoNegado();
+      }
+    } else if (identidade.papel != Papel.aluno || aluno != identidade.id) {
+      throw const AcessoNegado();
+    }
+
+    final idProfessor = professor ? identidade.id : null;
     final itens = await _repository.listarExecucoes(
-      identidade.id,
+      aluno,
+      idProfessor: idProfessor,
       limit: limit,
       offset: offset,
     );
-    final total = await _repository.contarExecucoes(identidade.id);
+    final total = await _repository.contarExecucoes(
+      aluno,
+      idProfessor: idProfessor,
+    );
     return (itens: itens, total: total);
   }
 

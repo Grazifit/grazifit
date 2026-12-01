@@ -1457,6 +1457,48 @@ void main() {
       expect(corpo['total'], 0);
     });
 
+    test('historico professor le apenas alunos com vinculo ativo', () async {
+      final aluno = await alunoNovo();
+      await db.customStatement(
+        'INSERT INTO vinculo_professor_aluno (id_professor, id_aluno) VALUES (\$1, \$2)',
+        [profA.id, aluno.id],
+      );
+      final rota = '/treinos/historico?id_aluno=${aluno.id}';
+      final proprio = await criar(profA, extra: {'id_aluno': aluno.id});
+      final outro = await criar(
+        admin,
+        extra: {'id_aluno': aluno.id, 'id_professor': profB.id},
+      );
+      final livre = await criarLivre();
+      for (final treino in [proprio, outro, livre]) {
+        final resposta = await chamar(
+          'POST',
+          '/treinos/${treino['id_treino']}/execucoes',
+          identidade: aluno,
+        );
+        expect(resposta.statusCode, 201);
+      }
+      final resposta = await chamar('GET', rota, identidade: profA);
+      expect(resposta.statusCode, 200);
+      final pagina = await json(resposta);
+      expect(pagina['total'], 2);
+      final itens = (pagina['itens'] as List).cast<Map<String, dynamic>>();
+      expect(
+        itens.map((e) => e['id_treino']),
+        unorderedEquals([proprio['id_treino'], livre['id_treino']]),
+      );
+      expect((await chamar('GET', rota, identidade: profB)).statusCode, 403);
+      expect((await chamar('GET', rota, identidade: alunoY)).statusCode, 403);
+      expect(
+        (await chamar(
+          'GET',
+          '/treinos/historico?id_aluno=$idAlunoZ',
+          identidade: profA,
+        )).statusCode,
+        403,
+      );
+    });
+
     test('historico: admin e professor 403, sem token 401, limit invalido 400',
         () async {
       for (final quem in [admin, profA]) {

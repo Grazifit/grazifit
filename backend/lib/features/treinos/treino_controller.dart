@@ -132,7 +132,7 @@ class TreinoController {
     });
   }
 
-  /// `GET /treinos/historico`: execucoes do aluno logado nos ultimos 30 dias.
+  /// Execucoes dos ultimos 30 dias do aluno ou de aluno vinculado.
   Future<Response> _historico(Request req) async {
     final identidade = identidadeDaRequisicao(req);
     if (identidade == null) return _semToken();
@@ -150,9 +150,16 @@ class TreinoController {
       return campoInvalido('offset', 'Deve ser um inteiro maior ou igual a 0.');
     }
 
+    final idAluno = int.tryParse(p['id_aluno'] ?? '');
+    if (p.containsKey('id_aluno') &&
+        (idAluno == null || idAluno < 1 || idAluno > _int4Max)) {
+      return campoInvalido('id_aluno', 'Deve ser um inteiro positivo.');
+    }
+
     return _executar(() async {
       final pagina = await _service.historico(
         identidade,
+        idAluno: idAluno,
         limit: limit,
         offset: offset,
       );

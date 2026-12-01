@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../features/aulas/screens/minha_agenda_screen.dart';
 import '../../features/pessoas/screens/perfil_professor_screen.dart';
+import '../../features/treinos/screens/pagina_treinos_professor.dart';
 import '../../features/vinculos/screens/meus_alunos_screen.dart';
 import '../design_system/components/barra_abas_animada.dart';
 import '../design_system/tokens/cores_provisorias.dart';
@@ -22,6 +23,7 @@ class _ProfessorShellScreenState extends State<ProfessorShellScreen> {
     const destinos = [
       (Icons.calendar_month_outlined, 'Agenda'),
       (Icons.groups_outlined, 'Alunos'),
+      (Icons.fitness_center_outlined, 'Treinos'),
       (Icons.person_outline, 'Perfil'),
     ];
     return NavegacaoAbas(
@@ -30,6 +32,7 @@ class _ProfessorShellScreenState extends State<ProfessorShellScreen> {
       pagina: (indice) => switch (indice) {
         0 => const MinhaAgendaScreen(mostrarNavegacaoInferior: false),
         1 => const MeusAlunosScreen(mostrarNavegacaoInferior: false),
+        2 => const PaginaTreinosProfessor(),
         _ => const PerfilProfessorScreen(mostrarNavegacaoInferior: false),
       },
       barraInferior: BarraAbasAnimada(

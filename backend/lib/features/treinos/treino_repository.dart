@@ -405,36 +405,52 @@ class TreinoRepository {
     return _execucao(registrada);
   }
 
+  /// Restricao de leitura de treinos personalizados (D16).
+  String _escopoHistoricoProfessor(String parametro) =>
+      'AND (t.id_admin IS NOT NULL OR t.id_professor = $parametro) '
+      'AND EXISTS (SELECT 1 FROM vinculo_professor_aluno v '
+      'WHERE v.id_aluno = h.id_aluno AND v.id_professor = $parametro '
+      'AND v.status) ';
+
   /// Execucoes de [idAluno] na janela, da mais recente para a mais antiga.
-  /// O desempate por `id_historico` mantem a paginacao estavel.
   Future<List<Execucao>> listarExecucoes(
     int idAluno, {
+    int? idProfessor,
     required int limit,
     required int offset,
   }) async {
+    final escopo = idProfessor == null ? '' : _escopoHistoricoProfessor(r'$4');
     final linhas = await _db
         .customSelect(
           '$_selectExecucao WHERE h.id_aluno = \$1 '
           'AND h.data_execucao > CURRENT_DATE - $janelaHistoricoDias '
+          '$escopo'
           'ORDER BY h.data_execucao DESC, h.id_historico DESC '
           'LIMIT \$2 OFFSET \$3',
           variables: [
             Variable.withInt(idAluno),
             Variable.withInt(limit),
             Variable.withInt(offset),
+            if (idProfessor != null) Variable.withInt(idProfessor),
           ],
         )
         .get();
     return linhas.map(_execucao).toList();
   }
 
-  Future<int> contarExecucoes(int idAluno) async {
+  Future<int> contarExecucoes(int idAluno, {int? idProfessor}) async {
+    final escopo = idProfessor == null ? '' : _escopoHistoricoProfessor(r'$2');
     final linha = await _db
         .customSelect(
-          'SELECT COUNT(*)::int AS total FROM historico_treino '
-          'WHERE id_aluno = \$1 '
-          'AND data_execucao > CURRENT_DATE - $janelaHistoricoDias',
-          variables: [Variable.withInt(idAluno)],
+          'SELECT COUNT(*)::int AS total FROM historico_treino h '
+          'JOIN treino t ON t.id_treino = h.id_treino '
+          'WHERE h.id_aluno = \$1 '
+          'AND h.data_execucao > CURRENT_DATE - $janelaHistoricoDias '
+          '$escopo',
+          variables: [
+            Variable.withInt(idAluno),
+            if (idProfessor != null) Variable.withInt(idProfessor),
+          ],
         )
         .getSingle();
     return linha.read<int>('total');

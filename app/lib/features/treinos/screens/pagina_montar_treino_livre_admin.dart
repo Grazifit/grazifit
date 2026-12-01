@@ -62,11 +62,16 @@ class PaginaMontarTreinoLivreAdmin extends ConsumerWidget {
 /// pede a prescrição do tipo do exercício. Nulo se o Admin desistiu em qualquer
 /// passo.
 Future<ExercicioTreinoLivreAdmin?> escolherExercicioParaTreino(
-  BuildContext context,
-) async {
+  BuildContext context, {
+  bool somenteLeitura = false,
+}) async {
   final escolhido = await Navigator.of(context).push<Object?>(
     MaterialPageRoute(
-      builder: (_) => const PaginaBibliotecaExerciciosAdmin(modoSelecao: true),
+      builder: (_) => PaginaBibliotecaExerciciosAdmin(
+        modoSelecao: true,
+        somenteLeitura: somenteLeitura,
+        mostrarNavegacaoInferior: !somenteLeitura,
+      ),
     ),
   );
   if (escolhido is! ExercicioBibliotecaAdminItem || !context.mounted) {

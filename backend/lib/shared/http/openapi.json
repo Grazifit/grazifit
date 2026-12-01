@@ -181,6 +181,19 @@
       }
     },
     "/professor": {
+      "get": {
+        "tags": ["Professores"],
+        "summary": "Listar professores",
+        "description": "Exclusivo para administradores. Sem o filtro de status, retorna professores ativos e inativos.",
+        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"},{"name":"status","in":"query","description":"Filtra pelo status do professor.","schema":{"type":"string","enum":["ativo","inativo"]}}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaProfessor"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"oneOf":[{"$ref":"#/components/schemas/Erro"},{"$ref":"#/components/schemas/ErroLegado"}]}}}}
+        }
+      },
       "post": {
         "tags": ["Professores"],
         "summary": "Cadastrar professor",
@@ -241,6 +254,24 @@
           "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "404": {"description":"Registro não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "409": {"description":"O registro possui vínculos que impedem a remoção.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"oneOf":[{"$ref":"#/components/schemas/Erro"},{"$ref":"#/components/schemas/ErroLegado"}]}}}}
+        }
+      }
+    },
+    "/professor/{id}/senha": {
+      "patch": {
+        "tags": ["Professores"],
+        "summary": "Redefinir a senha do professor",
+        "description": "Exclusivo para administradores. A redefinição revoga as sessões ativas da conta.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RedefinirSenha"}}}},
+        "responses": {
+          "204": {"description":"Senha redefinida."},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Professor não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "413": {"description":"Corpo da solicitação acima do limite.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"oneOf":[{"$ref":"#/components/schemas/Erro"},{"$ref":"#/components/schemas/ErroLegado"}]}}}}
         }
       }
@@ -336,6 +367,24 @@
           "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "404": {"description":"Registro não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "413": {"description":"Corpo da solicitação acima do limite.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/aluno/{id}/senha": {
+      "patch": {
+        "tags": ["Alunos"],
+        "summary": "Redefinir a senha do aluno",
+        "description": "Exclusivo para administradores. A redefinição revoga as sessões ativas da conta.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RedefinirSenha"}}}},
+        "responses": {
+          "204": {"description":"Senha redefinida."},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Aluno não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "413": {"description":"Corpo da solicitação acima do limite.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
         }
@@ -847,12 +896,102 @@
         }
       }
     },
+    "/treinos/livres/{id}": {
+      "get": {
+        "tags": ["Treinos"],
+        "summary": "Consultar os detalhes de um treino livre",
+        "description": "Disponível para todos os perfis autenticados. Retorna o treino com a prescrição dos exercícios.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Treino"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Treino livre não encontrado. Um ID de treino personalizado também recebe 404.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/treinos": {
+      "get": {
+        "tags": ["Treinos"],
+        "summary": "Listar treinos",
+        "description": "O administrador pode consultar todos os treinos. Todos os perfis autenticados podem ler os treinos livres. O aluno pode ler seus próprios treinos personalizados. O professor pode ler seus treinos personalizados para alunos com vínculo ativo.",
+        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"},{"name":"id_aluno","in":"query","description":"Restringe a lista aos treinos do aluno informado.","schema":{"type":"integer","minimum":1}},{"name":"origem","in":"query","description":"Filtra entre treinos livres e personalizados.","schema":{"type":"string","enum":["livre","personalizado"]}}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaTreino"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      },
+      "post": {
+        "tags": ["Treinos"],
+        "summary": "Cadastrar treino",
+        "description": "O administrador cria um treino livre omitindo os dois IDs de pessoa ou um personalizado informando os IDs de um aluno e um professor existentes. O professor cria apenas treinos personalizados para alunos com vínculo ativo. Nesse caso, informe o ID do aluno. O ID do professor é inferido da sessão e, quando informado, deve corresponder a ela.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TreinoCriar"}}}},
+        "responses": {
+          "201": {"description":"Treino criado com os exercícios informados.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Treino"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "413": {"description":"Corpo da solicitação acima do limite.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/treinos/{id}": {
+      "get": {
+        "tags": ["Treinos"],
+        "summary": "Consultar treino",
+        "description": "O administrador pode consultar todos os treinos. Todos os perfis autenticados podem ler os treinos livres. O aluno pode ler seus próprios treinos personalizados. O professor pode ler seus treinos personalizados para alunos com vínculo ativo.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Treino"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Treino não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      },
+      "patch": {
+        "tags": ["Treinos"],
+        "summary": "Atualizar treino",
+        "description": "O administrador pode gerenciar qualquer treino. O professor pode gerenciar seus treinos personalizados para alunos com vínculo ativo. Quando enviado, o campo exercicios substitui toda a lista. Em um treino personalizado, somente o administrador pode trocar o aluno e o professor, informando os dois IDs juntos. O treino mantém sua origem.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TreinoAtualizar"}}}},
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Treino"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Treino não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "413": {"description":"Corpo da solicitação acima do limite.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      },
+      "delete": {
+        "tags": ["Treinos"],
+        "summary": "Excluir treino",
+        "description": "O administrador pode gerenciar qualquer treino. O professor pode gerenciar seus treinos personalizados para alunos com vínculo ativo.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "204": {"description":"Treino excluído."},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Treino não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "409": {"description":"REGISTRO_EM_USO. O treino tem execuções registradas.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
     "/treinos/historico": {
       "get": {
         "tags": ["Treinos"],
         "summary": "Histórico de treinos do aluno",
-        "description": "Execuções do aluno logado nos últimos 30 dias (hoje e os 29 anteriores), da mais recente para a mais antiga. Só o perfil aluno; cada aluno vê apenas as próprias.",
-        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"}],
+        "description": "Execuções nos últimos 30 dias, da mais recente para a mais antiga. Aluno consulta as próprias. Professor informa id_aluno de aluno com vínculo ativo e consulta execuções de treinos livres e dos personalizados do próprio professor.",
+        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"},{"name":"id_aluno","in":"query","description":"Obrigatório para o professor. O aluno só pode informar o próprio ID.","schema":{"type":"integer","minimum":1}}],
         "responses": {
           "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaExecucaoTreino"}}}},
           "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
@@ -979,13 +1118,113 @@
       },
       "Professor": {
         "type": "object",
-        "required": ["id_professor","nome","email","telefone","status"],
+        "required": ["id_professor","nome","email","telefone","status","data_cadastro"],
         "properties": {
           "id_professor": {"type":"integer","minimum":1,"example":1},
           "nome": {"type":"string"},
           "email": {"type":"string","format":"email","example":"pessoa@example.com"},
           "telefone": {"type":"string"},
-          "status": {"type":"boolean"}
+          "status": {"type":"boolean"},
+          "data_cadastro": {"type":"string","format":"date"}
+        }
+      },
+      "RedefinirSenha": {
+        "type": "object",
+        "required": ["senha"],
+        "additionalProperties": false,
+        "properties": {
+          "senha": {"type":"string","format":"password","minLength":8,"maxLength":12,"writeOnly":true,"description":"Inclua ao menos uma letra maiúscula de A a Z e um caractere especial.","example":"Exemplo123!"}
+        }
+      },
+      "PaginaProfessor": {
+        "type": "object",
+        "required": ["itens","limit","offset","total"],
+        "properties": {
+          "itens": {"type":"array","items":{"$ref":"#/components/schemas/Professor"}},
+          "limit": {"type":"integer","minimum":1},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0}
+        }
+      },
+      "TreinoCriar": {
+        "type": "object",
+        "required": ["nome","tipo","exercicios"],
+        "additionalProperties": false,
+        "example": {"nome":"Treino de força","tipo":"forca","exercicios":[{"id_exercicio":1,"series":3,"repeticoes":12,"carga":"10 kg"}]},
+        "properties": {
+          "nome": {"type":"string","minLength":1,"maxLength":120},
+          "tipo": {"type":"string","enum":["forca","hipertrofia","resistencia","cardio","mobilidade"]},
+          "id_aluno": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "id_professor": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "exercicios": {"type":"array","items":{"$ref":"#/components/schemas/TreinoExercicioEntrada"}}
+        }
+      },
+      "TreinoAtualizar": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "example": {"nome":"Treino A","exercicios":[{"id_exercicio":1,"series":3,"repeticoes":10,"carga":"12 kg"}]},
+        "properties": {
+          "nome": {"type":"string","minLength":1,"maxLength":120},
+          "tipo": {"type":"string","enum":["forca","hipertrofia","resistencia","cardio","mobilidade"]},
+          "id_aluno": {"type":"integer","minimum":1,"maximum":2147483647},
+          "id_professor": {"type":"integer","minimum":1,"maximum":2147483647},
+          "exercicios": {"type":"array","items":{"$ref":"#/components/schemas/TreinoExercicioEntrada"}}
+        }
+      },
+      "TreinoExercicioEntrada": {
+        "type": "object",
+        "required": ["id_exercicio"],
+        "additionalProperties": false,
+        "description": "A prescrição depende do tipo do exercício cadastrado. Musculação exige series, repeticoes e carga. Cardio exige duracao_minutos. Mobilidade exige series e duracao_segundos. Omita ou envie null nos campos de prescrição dos outros tipos.",
+        "properties": {
+          "id_exercicio": {"type":"integer","minimum":1,"maximum":2147483647},
+          "series": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "repeticoes": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "carga": {"type":"string","nullable":true,"minLength":1,"maxLength":30},
+          "duracao_minutos": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "duracao_segundos": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true}
+        }
+      },
+      "TreinoExercicio": {
+        "type": "object",
+        "required": ["id_exercicio","nome","dificuldade","tipo","ordem","series","repeticoes","carga","duracao_minutos","duracao_segundos"],
+        "properties": {
+          "id_exercicio": {"type":"integer","minimum":1,"maximum":2147483647},
+          "nome": {"type":"string"},
+          "dificuldade": {"type":"string","enum":["iniciante","intermediario","avancado"]},
+          "tipo": {"type":"string","enum":["musculacao","cardio","mobilidade"]},
+          "ordem": {"type":"integer","minimum":1,"maximum":2147483647,"description":"Posição na lista, a partir de 1."},
+          "series": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "repeticoes": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "carga": {"type":"string","nullable":true,"minLength":1,"maxLength":30},
+          "duracao_minutos": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "duracao_segundos": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true}
+        }
+      },
+      "Treino": {
+        "type": "object",
+        "required": ["id_treino","id_admin","id_aluno","id_professor","aluno_nome","professor_nome","nome","tipo","exercicios"],
+        "properties": {
+          "id_treino": {"type":"integer","minimum":1,"maximum":2147483647},
+          "id_admin": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true,"description":"Preenchido para treino livre."},
+          "id_aluno": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "id_professor": {"type":"integer","minimum":1,"maximum":2147483647,"nullable":true},
+          "aluno_nome": {"type":"string","nullable":true},
+          "professor_nome": {"type":"string","nullable":true},
+          "nome": {"type":"string","minLength":1,"maxLength":120},
+          "tipo": {"type":"string","enum":["forca","hipertrofia","resistencia","cardio","mobilidade"]},
+          "exercicios": {"type":"array","items":{"$ref":"#/components/schemas/TreinoExercicio"}}
+        }
+      },
+      "PaginaTreino": {
+        "type": "object",
+        "required": ["itens","limit","offset","total"],
+        "properties": {
+          "itens": {"type":"array","items":{"$ref":"#/components/schemas/Treino"}},
+          "limit": {"type":"integer","minimum":1},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0}
         }
       },
       "AlunoCriar": {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/barra_navegacao_admin.dart';
 import '../../../core/design_system/components/campo_busca_lista.dart';
 import '../../../core/design_system/components/chip_filtro_selecionavel.dart';
@@ -21,6 +22,8 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
     this.onAbrirPersonalizados,
     this.onSelecionarExercicio,
     this.onNovoExercicio,
+    this.mostrarNavegacaoInferior = true,
+    this.modoSelecao = false,
     this.onTentarNovamente,
     this.onNavegar,
   });
@@ -33,6 +36,8 @@ class BibliotecaExerciciosAdminScreen extends StatefulWidget {
 
   /// Botão "Novo exercício". Sem callback, o botão não aparece.
   final VoidCallback? onNovoExercicio;
+  final bool mostrarNavegacaoInferior;
+  final bool modoSelecao;
   final VoidCallback? onTentarNovamente;
   final ValueChanged<int>? onNavegar;
 
@@ -100,21 +105,23 @@ class _BibliotecaExerciciosAdminScreenState
                         widget.onNovoExercicio == null ? 20 : 88,
                       ),
                       children: [
-                        const Text(
-                          'Treinos',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF26312F),
+                        if (!widget.modoSelecao) ...[
+                          const Text(
+                            'Treinos',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF26312F),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        AbasTreinosAdmin(
-                          atual: 1,
-                          onTreinosLivres: _abrirTreinosLivres,
-                          onPersonalizados: _abrirPersonalizados,
-                        ),
-                        const SizedBox(height: 16),
+                          const SizedBox(height: 16),
+                          AbasTreinosAdmin(
+                            atual: 1,
+                            onTreinosLivres: _abrirTreinosLivres,
+                            onPersonalizados: _abrirPersonalizados,
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         _campoBusca(),
                         const SizedBox(height: 12),
                         Wrap(
@@ -162,10 +169,12 @@ class _BibliotecaExerciciosAdminScreenState
                 ],
               ),
             ),
-            bottomNavigationBar: BarraNavegacaoAdmin(
-              destinoAtual: 3,
-              onSelecionar: _navegar,
-            ),
+            appBar: widget.modoSelecao
+                ? appBarInterna(context, 'Selecionar exercício')
+                : null,
+            bottomNavigationBar: widget.mostrarNavegacaoInferior
+                ? BarraNavegacaoAdmin(destinoAtual: 3, onSelecionar: _navegar)
+                : null,
           ),
         ),
       );

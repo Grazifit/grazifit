@@ -28,7 +28,7 @@ typedef ExercicioDoTreinoLivre = ({
   int? duracaoSegundos,
 });
 
-Map<String, Object> _exercicioDoTreinoJson(ExercicioDoTreinoLivre e) => {
+Map<String, Object> exercicioDoTreinoJson(ExercicioDoTreinoLivre e) => {
       'id_exercicio': e.idExercicio,
       'series': ?e.series,
       'repeticoes': ?e.repeticoes,
@@ -228,12 +228,8 @@ class AdminRepositoryHttp implements AdminRepository {
 
   @override
   Future<List<TreinoLivreAdminItem>> buscarTreinosLivres() async {
-    final json = await _api.get(
-      '/treinos/livres',
-      query: const {'limit': '100', 'offset': '0'},
-    );
-    return ((json['itens'] as List<dynamic>?) ?? const [])
-        .cast<Map<String, dynamic>>()
+    final itens = await _todosOsItens('/treinos/livres');
+    return itens
         .map((t) => TreinoLivreAdminItem(
               id: t['id_treino'] as int,
               nome: t['nome'] as String,
@@ -295,12 +291,11 @@ class AdminRepositoryHttp implements AdminRepository {
   @override
   Future<List<TreinoPersonalizadoAdminItem>>
       buscarTreinosPersonalizados() async {
-    final json = await _api.get(
+    final itens = await _todosOsItens(
       '/treinos',
-      query: const {'origem': 'personalizado', 'limit': '100', 'offset': '0'},
+      filtros: const {'origem': 'personalizado'},
     );
-    return ((json['itens'] as List<dynamic>?) ?? const [])
-        .cast<Map<String, dynamic>>()
+    return itens
         .map((t) => TreinoPersonalizadoAdminItem(
               id: t['id_treino'] as int,
               nome: t['nome'] as String,
@@ -324,31 +319,36 @@ class AdminRepositoryHttp implements AdminRepository {
     String rota,
     String chaveId,
   ) async {
-    final pessoas = <PessoaAdminItem>[];
-    var offset = 0;
-    while (true) {
-      final json = await _api.get(
-        rota,
-        query: {'limit': '100', 'offset': '$offset'},
-      );
-      final pagina = ((json['itens'] as List<dynamic>?) ?? const [])
-          .cast<Map<String, dynamic>>();
-      pessoas.addAll(
-        pagina.map(
-          (p) => PessoaAdminItem(id: p[chaveId] as int, nome: p['nome'] as String),
-        ),
-      );
-      offset += pagina.length;
-      final total = json['total'] as int? ?? pessoas.length;
-      if (pagina.isEmpty || offset >= total) break;
-    }
+    final itens = await _todosOsItens(rota);
+    final pessoas = [
+      for (final p in itens)
+        PessoaAdminItem(id: p[chaveId] as int, nome: p['nome'] as String),
+    ];
     pessoas.sort((a, b) => a.nome.toLowerCase().compareTo(b.nome.toLowerCase()));
     return pessoas;
   }
 
+  Future<List<Map<String, dynamic>>> _todosOsItens(
+    String rota, {
+    Map<String, String> filtros = const {},
+  }) async {
+    final itens = <Map<String, dynamic>>[];
+    while (true) {
+      final json = await _api.get(
+        rota,
+        query: {...filtros, 'limit': '100', 'offset': '${itens.length}'},
+      );
+      final pagina = ((json['itens'] as List<dynamic>?) ?? const [])
+          .cast<Map<String, dynamic>>();
+      itens.addAll(pagina);
+      final total = json['total'] as int? ?? itens.length;
+      if (pagina.isEmpty || itens.length >= total) return itens;
+    }
+  }
+
   List<Map<String, Object>> _exerciciosJson(
     List<ExercicioDoTreinoLivre> exercicios,
-  ) => [for (final e in exercicios) _exercicioDoTreinoJson(e)];
+  ) => [for (final e in exercicios) exercicioDoTreinoJson(e)];
 
   @override
   Future<void> criarTreinoPersonalizado({
@@ -392,12 +392,8 @@ class AdminRepositoryHttp implements AdminRepository {
 
   @override
   Future<List<ExercicioBibliotecaAdminItem>> buscarExercicios() async {
-    final json = await _api.get(
-      '/exercicio',
-      query: const {'limit': '100', 'offset': '0'},
-    );
-    return ((json['itens'] as List<dynamic>?) ?? const [])
-        .cast<Map<String, dynamic>>()
+    final itens = await _todosOsItens('/exercicio');
+    return itens
         .map((e) => ExercicioBibliotecaAdminItem(
               id: e['id_exercicio'] as int,
               nome: e['nome'] as String,

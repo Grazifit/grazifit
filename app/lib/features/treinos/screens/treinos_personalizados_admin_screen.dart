@@ -20,6 +20,7 @@ class TreinosPersonalizadosAdminScreen extends StatelessWidget {
     this.onNovoTreino,
     this.onTentarNovamente,
     this.onNavegar,
+    this.mostrarNavegacaoInferior = true,
   });
 
   final EstadoTreinosPersonalizadosAdmin estado;
@@ -34,6 +35,7 @@ class TreinosPersonalizadosAdminScreen extends StatelessWidget {
 
   /// Rodapé: outra área do Admin (0 Início, 1 Pessoas, 2 Aulas).
   final ValueChanged<int>? onNavegar;
+  final bool mostrarNavegacaoInferior;
 
   @override
   Widget build(BuildContext context) {
@@ -95,16 +97,18 @@ class TreinosPersonalizadosAdminScreen extends StatelessWidget {
               ],
             ),
           ),
-          bottomNavigationBar: BarraNavegacaoAdmin(
-            destinoAtual: 3,
-            onSelecionar: (indice) {
-              if (indice == 3) {
-                onAbrirTreinosLivres?.call();
-              } else {
-                onNavegar?.call(indice);
-              }
-            },
-          ),
+          bottomNavigationBar: mostrarNavegacaoInferior
+              ? BarraNavegacaoAdmin(
+                  destinoAtual: 3,
+                  onSelecionar: (indice) {
+                    if (indice == 3) {
+                      onAbrirTreinosLivres?.call();
+                    } else {
+                      onNavegar?.call(indice);
+                    }
+                  },
+                )
+              : null,
         ),
       ),
     );

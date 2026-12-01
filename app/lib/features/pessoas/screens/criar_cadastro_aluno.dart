@@ -11,6 +11,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../../core/utils/formatadores.dart';
 import '../../../core/utils/validadores.dart';
+import '../../avaliacoes/screens/avaliacao_fisica_professor_screen.dart';
 import '../data/aluno_cadastro.dart';
 import '../data/aluno_repository.dart';
 import '../state/cadastro_aluno_notifier.dart';
@@ -944,11 +945,23 @@ class _CriarCadastroAlunoScreenState
 
   void _abrirAvaliacao() {
     final abrirAvaliacao = widget.onAbrirAvaliacao;
-    if (abrirAvaliacao == null) {
+    if (abrirAvaliacao != null) {
+      abrirAvaliacao();
+      return;
+    }
+    final idAluno = widget.idAluno;
+    if (idAluno == null) {
       _mostrarMensagem('Avaliação física aguardando integração.');
       return;
     }
-    abrirAvaliacao();
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => AvaliacaoFisicaProfessorScreen(
+          idAluno: idAluno,
+          nomeAluno: _valoresCarregados?['nome'],
+        ),
+      ),
+    );
   }
 
   void _mostrarMensagem(String mensagem) {

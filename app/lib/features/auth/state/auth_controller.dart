@@ -56,6 +56,18 @@ class AuthController extends Notifier<AuthState> {
     encerrarSessao();
   }
 
+  void concluirBoasVindas() {
+    final sessao = state.sessao;
+    if (state.status != AuthStatus.autenticado || sessao?.papel != 'aluno') {
+      return;
+    }
+    state = AuthState(
+      status: state.status,
+      sessao: sessao,
+      boasVindasConcluidas: true,
+    );
+  }
+
   /// Limpa a sessão local. O guard de rotas leva para o login.
   void encerrarSessao() => state = const AuthState();
 }
