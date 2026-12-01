@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 
 class _RepositorioFalso implements AulaRepository {
   @override
-  Future<void> gerarRecorrenciasDoDia(String data) =>
+  Future<void> gerarRecorrenciasDoDia(String data, {int? idProfessor}) =>
       throw UnimplementedError();
 
   AulaData? aula;

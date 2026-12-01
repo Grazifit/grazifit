@@ -88,9 +88,11 @@ class AulaService {
     Identidade identidade,
     DateTime data,
   ) async {
-    exigirAdmin(identidade);
     if (_diaCivil(data).compareTo(_hoje()) < 0) return;
-    await _repository.gerarRecorrenciasDoDia(dataParaJson(data));
+    await _repository.gerarRecorrenciasDoDia(
+      dataParaJson(data),
+      idProfessor: identidade.papel == Papel.professor ? identidade.id : null,
+    );
   }
 
   /// Professor so le a propria aula; outra responde 404, igual a inexistente.

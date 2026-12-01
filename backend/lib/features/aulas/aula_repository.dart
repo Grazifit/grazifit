@@ -65,8 +65,9 @@ class AulaRepository {
   }
 
   /// Gera as ocorrências do dia em lote. Conflitos mantêm a aula já gravada.
-  Future<void> gerarRecorrenciasDoDia(String data) => _db.customStatement(
-    r'''
+  Future<void> gerarRecorrenciasDoDia(String data, {int? idProfessor}) =>
+      _db.customStatement(
+        r'''
       INSERT INTO aula (
         id_admin_criador, id_professor, id_cronograma, data, data_recorrencia,
         hora_inicio, hora_fim, tipo, categoria, vagas_maxima
@@ -78,6 +79,7 @@ class AulaRepository {
       JOIN cronograma_dia AS d ON d.id_cronograma = c.id_cronograma
       JOIN professor AS p ON p.id_professor = c.id_professor
       WHERE c.status AND p.status
+        AND ($2::int IS NULL OR c.id_professor = $2::int)
         AND d.dia_semana = EXTRACT(DOW FROM $1::date)
         AND c.data_inicio <= $1::date
         AND (c.data_fim IS NULL OR c.data_fim >= $1::date)
@@ -90,8 +92,8 @@ class AulaRepository {
       FOR SHARE OF c, p
       ON CONFLICT DO NOTHING
     ''',
-    [data],
-  );
+        [data, idProfessor],
+      );
 
   /// `null` quando nao existe. Inclui aulas canceladas.
   Future<AulaComProfessor?> buscarPorId(int idAula) async {

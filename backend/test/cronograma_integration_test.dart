@@ -208,49 +208,90 @@ void main() {
         String caminho, {
         Object? corpo,
         Papel papel = Papel.admin,
+        int? usuario,
       }) => aulas.call(
         Request(
           metodo,
           Uri.parse('http://localhost/aulas$caminho'),
           body: corpo == null ? null : jsonEncode(corpo),
           context: {
-            chaveIdentidadeContexto: Identidade(id: adminId, papel: papel),
+            chaveIdentidadeContexto: Identidade(
+              id: usuario ?? adminId,
+              papel: papel,
+            ),
           },
         ),
       );
-      Future<List<Map<String, dynamic>>> listar(String dia) async =>
-          ((await json(await agenda('GET', '?data=$dia')))['itens'] as List)
+      Future<List<Map<String, dynamic>>> listar(
+        String dia, {
+        Papel papel = Papel.admin,
+      }) async =>
+          ((await json(
+                    await agenda(
+                      'GET',
+                      '?data=$dia',
+                      papel: papel,
+                      usuario: papel == Papel.professor ? professorId : null,
+                    ),
+                  ))['itens']
+                  as List)
               .cast<Map<String, dynamic>>();
-      Future<void> gerar(String dia) async {
+      Future<void> gerar(
+        String dia, {
+        Papel papel = Papel.admin,
+        int? usuario,
+      }) async {
         final r = await agenda(
           'POST',
           '/gerar-recorrencias',
           corpo: {'data': dia},
+          papel: papel,
+          usuario: usuario,
         );
         expect(r.statusCode, 204, reason: await r.readAsString());
       }
 
       final id = await criar();
-      final fim = await req('PATCH', '/$id', body: {
-        'data_inicio': '2026-01-05',
-        'data_fim': '2026-01-09',
-      });
+      final fim = await req(
+        'PATCH',
+        '/$id',
+        body: {'data_inicio': '2026-01-05', 'data_fim': '2026-01-09'},
+      );
       expect(fim.statusCode, 200);
+      await gerar(
+        '2026-01-05',
+        papel: Papel.professor,
+        usuario: professorId + 1,
+      );
+      expect(await listar('2026-01-05'), isEmpty);
+      await gerar('2026-01-05', papel: Papel.professor, usuario: professorId);
       expect(
-        (await agenda(
-          'POST',
-          '/gerar-recorrencias',
-          corpo: {'data': '2026-01-09'},
-          papel: Papel.aluno,
-        )).statusCode,
-        403,
+        (await listar(
+          '2026-01-05',
+          papel: Papel.professor,
+        )).single['id_cronograma'],
+        id,
       );
       for (final dia in ['2026-01-02', '2026-01-06', '2026-01-12']) {
         await gerar(dia);
         expect(await listar(dia), isEmpty);
       }
-      await Future.wait([gerar('2026-01-09'), gerar('2026-01-09')]);
-      final ocorrencia = (await listar('2026-01-09')).single;
+      await gerar('2026-01-07', papel: Papel.aluno);
+      expect(
+        (await listar(
+          '2026-01-07',
+          papel: Papel.aluno,
+        )).single['id_cronograma'],
+        id,
+      );
+      await Future.wait([
+        gerar('2026-01-09', papel: Papel.aluno),
+        gerar('2026-01-09', papel: Papel.professor, usuario: professorId),
+      ]);
+      final ocorrencia = (await listar(
+        '2026-01-09',
+        papel: Papel.aluno,
+      )).single;
       expect(ocorrencia['id_cronograma'], id);
       expect(ocorrencia['hora_inicio'], '08:00');
       expect(ocorrencia['vagas_maxima'], 10);
@@ -269,7 +310,11 @@ void main() {
       final semPrazo = await criar();
       await gerar('2026-02-02');
       expect((await listar('2026-02-02')).single['id_cronograma'], semPrazo);
-      final inativado = await req('PATCH', '/$semPrazo', body: {'status': false});
+      final inativado = await req(
+        'PATCH',
+        '/$semPrazo',
+        body: {'status': false},
+      );
       expect(inativado.statusCode, 200);
       await gerar('2026-02-09');
       expect(await listar('2026-02-09'), isEmpty);

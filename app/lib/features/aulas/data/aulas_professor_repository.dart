@@ -180,10 +180,12 @@ class AulasProfessorRepositoryHttp implements AulasProfessorRepository {
   @override
   Future<AgendaProfessor> agendaDoDia({String? data}) async {
     final dia = data ?? dataParaJson(DateTime.now());
+    final idProfessor = _id;
+    await _api.post('/aulas/gerar-recorrencias', {'data': dia});
     final pagina = await _todasAsPaginas(
       '/aulas',
       AulaProfessor.fromJson,
-      query: {'data': dia, 'idProfessor': '$_id'},
+      query: {'data': dia, 'idProfessor': '$idProfessor'},
     );
     return AgendaProfessor(data: dia, aulas: pagina.itens);
   }

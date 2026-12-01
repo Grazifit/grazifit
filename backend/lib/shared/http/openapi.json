@@ -499,13 +499,12 @@
       "post": {
         "tags": ["Aulas"],
         "summary": "Gerar as aulas recorrentes de um dia",
-        "description": "Acesso de administrador. Cria ocorrências de cronogramas ativos conforme o dia da semana e o período de vigência. Repetir a chamada preserva as ocorrências existentes. Datas passadas são ignoradas.",
+        "description": "Disponível para perfis autenticados. Cria as ocorrências de cronogramas ativos para o dia consultado. Para o professor, a geração se limita às próprias aulas. Repetir a chamada preserva as ocorrências existentes. Datas passadas são ignoradas.",
         "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["data"],"additionalProperties":false,"properties":{"data":{"type":"string","format":"date"}}}}}},
         "responses": {
           "204": {"description":"Ocorrências do dia sincronizadas."},
           "400": {"description":"Corpo da solicitação inválido.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
-          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
         }
       }

@@ -46,8 +46,9 @@ Exemplo de criacao:
   horários, vagas e status. As alterações valem para as aulas ainda a gerar.
   Alterar o professor, a categoria ou a data inicial, ou excluir o cronograma,
   retorna 409 `REGISTRO_EM_USO`, incluindo vínculos com aulas canceladas.
-- Inativar preserva as aulas existentes. A tela Aulas do Admin usa
-  `POST /aulas/gerar-recorrencias` para gerar as ocorrências do dia selecionado.
+- Inativar preserva as aulas existentes. As agendas de aluno, professor e
+  administrador usam `POST /aulas/gerar-recorrencias` para gerar as ocorrências
+  do dia selecionado. Para o professor, a geração se limita às próprias aulas.
 - Cronograma e dias sao gravados na mesma transacao. Atualizacoes e exclusoes
   bloqueiam a linha do cronograma; listagem usa snapshot consistente.
 - Listagem em lote: tres SELECTs por pagina com itens (contagem, cronogramas,
