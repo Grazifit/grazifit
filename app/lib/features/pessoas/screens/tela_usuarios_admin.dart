@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../vinculos/screens/vinculos_admin_screen.dart';
 import '../data/usuarios_admin_data.dart';
 
 enum EstadoUsuariosAdmin { carregando, vazio, erro, semConexao, dados }
@@ -117,8 +118,6 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
                 const SizedBox(height: 12),
                 _paginacao(),
               ],
-              const SizedBox(height: 16),
-              _cartaoVinculos(),
             ],
           ),
         ),
@@ -212,19 +211,28 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
 
   Widget _filtrosStatus() {
     final aoMudar = widget.onMudarFiltro;
+    final professores = _categoria == CategoriaUsuariosAdmin.professores;
     return Row(
       children: [
-        _FiltroStatus(
-          rotulo: 'Ativos',
-          selecionado: widget.filtro == FiltroUsuariosAdmin.ativos,
-          onTap: () => aoMudar?.call(FiltroUsuariosAdmin.ativos),
+        Expanded(
+          child: _FiltroStatus(
+            rotulo: 'Ativos',
+            selecionado: widget.filtro == FiltroUsuariosAdmin.ativos,
+            onTap: () => aoMudar?.call(FiltroUsuariosAdmin.ativos),
+          ),
         ),
         const SizedBox(width: 8),
-        _FiltroStatus(
-          rotulo: 'Inativos',
-          selecionado: widget.filtro == FiltroUsuariosAdmin.inativos,
-          onTap: () => aoMudar?.call(FiltroUsuariosAdmin.inativos),
+        Expanded(
+          child: _FiltroStatus(
+            rotulo: 'Inativos',
+            selecionado: widget.filtro == FiltroUsuariosAdmin.inativos,
+            onTap: () => aoMudar?.call(FiltroUsuariosAdmin.inativos),
+          ),
         ),
+        if (professores) ...[
+          const SizedBox(width: 8),
+          Expanded(child: _BotaoVinculos(onTap: _abrirVinculos)),
+        ],
       ],
     );
   }
@@ -244,7 +252,7 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
           .ceil();
 
   Widget _paginacao() {
-    return _Paginacao(
+    return PaginacaoUsuariosAdmin(
       pagina: widget.pagina,
       totalPaginas: _totalPaginas,
       onMudarPagina: widget.onMudarPagina,
@@ -310,45 +318,6 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
               const Divider(height: 1, color: Color(0xFFD4DEDB)),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _cartaoVinculos() {
-    return Material(
-      color: Colors.white,
-      child: InkWell(
-        onTap: _abrirVinculos,
-        child: SizedBox(
-          height: 72,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Vínculos professor-aluno',
-                    style: TextStyle(
-                      color: TelaUsuariosAdmin._texto,
-                      fontSize: 14,
-                    ),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                  child: Text(
-                    'Abrir',
-                    style: TextStyle(
-                      color: TelaUsuariosAdmin._verde,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -436,14 +405,8 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
       widget.onAbrirVinculos!();
       return;
     }
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => const _VinculosAguardandoIntegracao(),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const VinculosAdminScreen()),
     );
   }
 
@@ -472,8 +435,10 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
 }
 
 /// Setas e números de página. Mostra até cinco números em volta da atual.
-class _Paginacao extends StatelessWidget {
-  const _Paginacao({
+/// Também usada na lista de vínculos.
+class PaginacaoUsuariosAdmin extends StatelessWidget {
+  const PaginacaoUsuariosAdmin({
+    super.key,
     required this.pagina,
     required this.totalPaginas,
     this.onMudarPagina,
@@ -657,6 +622,51 @@ class _FiltroStatus extends StatelessWidget {
                   fontWeight: selecionado ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botão de ação (não é filtro): mesmo modelo do botão de criação
+/// (fundo verde, ícone e rótulo brancos), sem seleção.
+class _BotaoVinculos extends StatelessWidget {
+  const _BotaoVinculos({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: TelaUsuariosAdmin._verde,
+      borderRadius: BorderRadius.circular(5),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(5),
+        child: const SizedBox(
+          height: 40,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.link, color: Colors.white, size: 18),
+                SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    'Vínculos',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -865,53 +875,6 @@ class _DetalheUsuario extends StatelessWidget {
                 valor: usuario.complemento!,
               ),
             const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: TelaUsuariosAdmin._verde,
-                ),
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Fechar'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _VinculosAguardandoIntegracao extends StatelessWidget {
-  const _VinculosAguardandoIntegracao();
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Vínculos professor-aluno',
-              style: TextStyle(
-                color: TelaUsuariosAdmin._texto,
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Esta área está pronta para receber a navegação e os dados de vínculos.',
-              style: TextStyle(
-                color: TelaUsuariosAdmin._apoio,
-                fontSize: 13,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: FilledButton(

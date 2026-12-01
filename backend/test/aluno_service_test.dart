@@ -3,10 +3,30 @@ import 'package:grazifit_backend/database/database.dart';
 import 'package:grazifit_backend/shared/erros/aluno_exception.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_repository.dart';
 import 'package:grazifit_backend/features/pessoas/aluno/aluno_service.dart';
+import 'package:grazifit_backend/features/vinculos/vinculo_service.dart';
 import 'package:grazifit_backend/shared/autorizacao/identidade.dart';
 import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/erros/codigo_erro.dart';
 import 'package:test/test.dart';
+
+class _VinculosFalso implements VinculoService {
+  _VinculosFalso(this.nomes);
+  final Map<int, String> nomes;
+  List<int>? idsPedidos;
+
+  @override
+  Future<Map<int, String>> professorAtivoPorAluno(List<int> idsAluno) async {
+    idsPedidos = idsAluno;
+    return {
+      for (final id in idsAluno)
+        if (nomes.containsKey(id)) id: nomes[id]!,
+    };
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw StateError('nao usado neste teste');
+}
 
 class _RepositorioFalso implements AlunoRepository {
   bool cpfJaExiste;
@@ -598,6 +618,26 @@ void main() {
       expect(pagina.itens.map((a) => a.idAluno), [3]);
       expect(pagina.total, 2);
     });
+
+    test(
+      'professor do vinculo ativo vem so para os alunos da pagina',
+      () async {
+        final repo = _RepositorioFalso();
+        for (var id = 1; id <= 3; id++) {
+          repo.existentes[id] = _alunoExistente(id);
+        }
+        final vinculos = _VinculosFalso({1: 'Ana', 3: 'Bia'});
+
+        final pagina = await AlunoService(
+          repo,
+          hash: _hashFalso,
+          vinculos: vinculos,
+        ).buscarAlunos(identidade: identidadeAdmin, limit: 2, offset: 0);
+
+        expect(vinculos.idsPedidos, [1, 2]);
+        expect(pagina.professores, {1: 'Ana'});
+      },
+    );
   });
 
   group('AlunoService.buscarAlunoPorId', () {

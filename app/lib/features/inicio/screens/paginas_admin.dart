@@ -30,6 +30,7 @@ import '../../treinos/screens/pagina_treinos_personalizados_admin.dart';
 import '../../treinos/screens/treinos_livres_admin_screen.dart';
 import '../../treinos/state/treino_livre_detalhe_admin_state.dart';
 import '../../treinos/state/treinos_livres_admin_state.dart';
+import '../../vinculos/screens/vinculos_admin_screen.dart';
 import '../data/inicio_admin_data.dart';
 import 'tela_inicio_admin.dart';
 
@@ -196,6 +197,9 @@ class PaginaUsuariosAdmin extends ConsumerWidget {
         ref,
         EditarProfessorAdminScreen(idProfessor: id),
       ),
+      // Ao voltar, o professor do aluno no subtítulo pode ter mudado.
+      onAbrirVinculos: () =>
+          _abrirCadastro(context, ref, const VinculosAdminScreen()),
     );
   }
 

@@ -22,7 +22,7 @@ String mensagemDoErro(ApiException erro) {
       'Fora do prazo permitido para agendar ou cancelar.',
     CodigoErro.agendamentoDuplicado => 'Você já está agendado nesta aula.',
     CodigoErro.horarioConflitante => 'Já existe uma aula nesse horário.',
-    CodigoErro.vinculoJaAtivo => 'Este vínculo já está ativo.',
+    CodigoErro.vinculoJaAtivo => 'Este aluno já tem um professor vinculado.',
     CodigoErro.avaliacaoJaRegistrada => 'Avaliação já registrada.',
     CodigoErro.cpfEmUso => 'CPF já cadastrado.',
     CodigoErro.emailEmUso => 'E-mail já cadastrado.',
@@ -53,3 +53,15 @@ String mensagemDoErro(ApiException erro) {
     CodigoErro.erroInterno => mensagemErroGeral,
   };
 }
+
+/// Como [mensagemDoErro], com os textos próprios das ações de vínculo
+/// professor-aluno (criar e encerrar).
+String mensagemDoErroVinculo(ApiException erro) => switch (erro.codigoErro) {
+  CodigoErro.registroEmUso => 'Este vínculo já foi encerrado.',
+  CodigoErro.registroNaoEncontrado =>
+    erro.campo == 'id_aluno'
+        ? 'Aluno não encontrado ou inativo.'
+        : 'Vínculo não encontrado.',
+  CodigoErro.professorNaoEncontrado => 'Professor não encontrado ou inativo.',
+  _ => mensagemDoErro(erro),
+};

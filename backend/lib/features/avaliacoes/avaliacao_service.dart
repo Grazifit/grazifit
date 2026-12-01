@@ -2,15 +2,25 @@ import 'package:shared/dtos/avaliacao_serializer.dart';
 import 'package:shared/erros/codigo_erro.dart';
 
 import '../../shared/autorizacao/identidade.dart';
+import '../vinculos/vinculo_service.dart';
 import 'avaliacao_exception.dart';
 import 'avaliacao_repository.dart';
 
 class AvaliacaoService {
-  AvaliacaoService(this.repository);
+  AvaliacaoService(this.repository, {this.vinculos});
   final AvaliacaoRepository repository;
 
-  void _autorizar(Identidade identidade, int id) {
-    if (identidade.papel != Papel.admin &&
+  /// Escopo do professor; sem ele, professor sempre recebe 403.
+  final VinculoService? vinculos;
+
+  Future<void> _autorizar(Identidade identidade, int id) async {
+    if (identidade.papel == Papel.professor) {
+      final escopo = vinculos;
+      if (escopo == null ||
+          !await escopo.professorTemVinculoAtivo(identidade.id, id)) {
+        throw const AcessoNegado();
+      }
+    } else if (identidade.papel != Papel.admin &&
         !(identidade.papel == Papel.aluno && identidade.id == id)) {
       throw const AcessoNegado();
     }
@@ -25,8 +35,8 @@ class AvaliacaoService {
     required double peso,
     required double altura,
     String? observacao,
-  }) {
-    _autorizar(identidade, id);
+  }) async {
+    await _autorizar(identidade, id);
     for (final (campo, valor, teto) in [
       ('peso', peso, 500),
       ('altura', altura, 3),
@@ -53,8 +63,8 @@ class AvaliacaoService {
     );
   }
 
-  Future<AvaliacaoDto?> atual(Identidade identidade, int id) {
-    _autorizar(identidade, id);
+  Future<AvaliacaoDto?> atual(Identidade identidade, int id) async {
+    await _autorizar(identidade, id);
     return repository.atual(id);
   }
 
@@ -63,8 +73,8 @@ class AvaliacaoService {
     int id, {
     int limit = 20,
     int offset = 0,
-  }) {
-    _autorizar(identidade, id);
+  }) async {
+    await _autorizar(identidade, id);
     if (limit < 1 || limit > 100) {
       throw const AvaliacaoException(CodigoErro.campoInvalido, campo: 'limit');
     }

@@ -132,7 +132,8 @@ class _ServicoFalso implements AlunoService {
   bool? filtroAtivoPedido;
 
   @override
-  Future<({List<AlunoData> itens, int total})> buscarAlunos({
+  Future<({List<AlunoData> itens, int total, Map<int, String> professores})>
+  buscarAlunos({
     required Identidade identidade,
     required int limit,
     required int offset,
@@ -148,8 +149,12 @@ class _ServicoFalso implements AlunoService {
     return (
       itens: todos.skip(offset).take(limit).toList(),
       total: todos.length,
+      professores: professoresAtivos,
     );
   }
+
+  /// Nome do professor com vinculo ativo, por aluno, devolvido na listagem.
+  Map<int, String> professoresAtivos = {};
 
   /// O que o controller entregou ao `atualizar`, ou nulo se recusou antes.
   Map<String, Object?>? atualizacaoRecebida;
@@ -863,6 +868,22 @@ void main() {
       expect(aluno.containsKey('senha_hash'), isFalse);
       expect(aluno.containsKey('cpf'), isFalse);
     });
+
+    test(
+      'item traz o professor do vinculo ativo, ou nulo sem vinculo',
+      () async {
+        servico.existentes[1] = _alunoExistente(1);
+        servico.existentes[2] = _alunoExistente(2);
+        servico.professoresAtivos = {1: 'Professora Ana'};
+
+        final corpo = await corpoDe(await _get(controller, '/aluno'));
+
+        final itens = (corpo['itens'] as List).cast<Map<String, dynamic>>();
+        expect(itens[0]['professor_nome'], 'Professora Ana');
+        expect(itens[1].containsKey('professor_nome'), isTrue);
+        expect(itens[1]['professor_nome'], isNull);
+      },
+    );
 
     test('limit=100 e o teto, e passa', () async {
       final resposta = await _get(controller, '/aluno?limit=100');
