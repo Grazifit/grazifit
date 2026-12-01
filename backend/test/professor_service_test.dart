@@ -425,6 +425,42 @@ void main() {
     );
   });
 
+  test('professor consulta o próprio cadastro e edita só os dados permitidos', () async {
+    final cadastrado = await repository.create(
+      cpf: '52998224725',
+      senhaHash: 'hash',
+      nome: 'Professora',
+      telefone: '11999998888',
+      email: 'professor@exemplo.com',
+    );
+    const titular = Identidade(id: 1, papel: Papel.professor);
+    const outro = Identidade(id: 2, papel: Papel.professor);
+    final perfil = await service.buscarCadastro(titular, cadastrado.idProfessor);
+    expect(perfil.professor.cpf, '52998224725');
+    final atualizado = await service.atualizar(
+      identidade: titular,
+      idProfessor: cadastrado.idProfessor,
+      nome: 'Nome atualizado',
+      telefone: '11912345678',
+    );
+    expect(atualizado.nome, 'Nome atualizado');
+    await expectLater(
+      service.buscarCadastro(outro, cadastrado.idProfessor),
+      throwsA(isA<AcessoNegado>()),
+    );
+    await expectLater(
+      service.atualizar(
+        identidade: titular,
+        idProfessor: cadastrado.idProfessor,
+        email: 'outro@exemplo.com',
+        status: false,
+      ),
+      throwsA(isA<AcessoNegado>()),
+    );
+    expect(repository.registro?.email, cadastrado.email);
+    expect(repository.registro?.status, isTrue);
+  });
+
   group('endereco do professor', () {
     const endereco = EnderecoDto(
       rua: 'Rua das Flores',

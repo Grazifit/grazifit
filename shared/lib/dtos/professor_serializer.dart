@@ -18,7 +18,7 @@ Map<String, dynamic> professorToPublicJson({
   };
 }
 
-/// Cadastro do professor lido pelo **admin**: dados publicos, CPF e endereco
+/// Cadastro lido pelo administrador ou pelo próprio professor: dados, CPF e endereco
 /// (nulo se nao houver). Nunca o hash.
 Map<String, dynamic> professorCadastroToJson({
   required int idProfessor,

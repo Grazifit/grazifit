@@ -198,7 +198,7 @@
       "get": {
         "tags": ["Professores"],
         "summary": "Consultar professor",
-        "description": "Perfil permitido: administrador.",
+        "description": "O administrador consulta qualquer cadastro. O professor consulta o próprio. A resposta inclui CPF, data de cadastro e endereço, quando cadastrado.",
         "parameters": [{"$ref":"#/components/parameters/Id"}],
         "responses": {
           "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Professor"}}}},
@@ -212,7 +212,7 @@
       "patch": {
         "tags": ["Professores"],
         "summary": "Atualizar professor",
-        "description": "Perfil permitido: administrador.",
+        "description": "O administrador atualiza qualquer cadastro. No próprio perfil, o professor pode atualizar nome, telefone e endereço.",
         "parameters": [{"$ref":"#/components/parameters/Id"}],
         "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProfessorAtualizar"}}}},
         "responses": {
@@ -495,6 +495,20 @@
         }
       }
     },
+    "/aulas/gerar-recorrencias": {
+      "post": {
+        "tags": ["Aulas"],
+        "summary": "Gerar as aulas recorrentes de um dia",
+        "description": "Disponível para perfis autenticados. Cria as ocorrências de cronogramas ativos para o dia consultado. Para o professor, a geração se limita às próprias aulas. Repetir a chamada preserva as ocorrências existentes. Datas passadas são ignoradas.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","required":["data"],"additionalProperties":false,"properties":{"data":{"type":"string","format":"date"}}}}}},
+        "responses": {
+          "204": {"description":"Ocorrências do dia sincronizadas."},
+          "400": {"description":"Corpo da solicitação inválido.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
     "/aulas/{id}": {
       "get": {
         "tags": ["Aulas"],
@@ -680,7 +694,7 @@
       "patch": {
         "tags": ["Cronogramas"],
         "summary": "Atualizar cronograma",
-        "description": "Perfil permitido: administrador.",
+        "description": "Acesso de administrador. Com aulas vinculadas, permite editar dias da semana, data final, horários, vagas e status. Os valores atualizados são usados nas próximas gerações.",
         "parameters": [{"$ref":"#/components/parameters/Id"}],
         "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CronogramaAtualizar"}}}},
         "responses": {

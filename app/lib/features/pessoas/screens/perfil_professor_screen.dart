@@ -1,8 +1,5 @@
 // app/lib/features/pessoas/screens/perfil_professor_screen.dart
 //
-// PROTÓTIPO VISUAL — sem integração com backend. Dados fictícios do mockup.
-// Integração com o backend: ver docs/handoff-front-professor.md
-//
 // Perfil do professor: cabeçalho com nome e data de entrada, cartão com
 // e-mail / telefone / CPF e botão "Editar perfil".
 // A barra inferior (Agenda / Alunos / Perfil) já vem do design system.
@@ -25,7 +22,7 @@ class PerfilProfessorScreen extends ConsumerWidget {
 
   final bool mostrarNavegacaoInferior;
 
-  /// Campo que o backend ainda não devolve.
+  /// Valor de exibição para dados ausentes.
   static const _semDado = '—';
 
   /// Valor vazio ou ausente vira o traço, igual aos campos do perfil do aluno.

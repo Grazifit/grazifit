@@ -33,6 +33,7 @@ class AulaController {
   Router get router {
     final router = Router();
     router.post('/aulas', _criar);
+    router.post('/aulas/gerar-recorrencias', _gerarRecorrencias);
     router.get('/aulas', _listar);
     router.get('/aulas/<id>', _buscarPorId);
     router.patch('/aulas/<id>', _atualizar);
@@ -94,6 +95,30 @@ class AulaController {
         vagasMaxima: c.vagasMaxima!,
       );
       return _json(201, _aulaJson(aula, ocupadas: 0));
+    });
+  }
+
+  Future<Response> _gerarRecorrencias(Request req) async {
+    final identidade = identidadeDaRequisicao(req);
+    if (identidade == null) return _envelope(CodigoErro.tokenInvalido);
+
+    final payload = await _lerObjeto(req);
+    if (payload == null) return _envelope(CodigoErro.jsonInvalido);
+    final dataBruta = payload['data'];
+    if (dataBruta == null) {
+      return _envelope(CodigoErro.campoObrigatorio, campo: 'data');
+    }
+    final data = dataBruta is String ? _dataCivil(dataBruta) : null;
+    if (data == null || payload.length != 1) {
+      return _campoInvalido(
+        'data',
+        'Informe apenas uma data no formato AAAA-MM-DD.',
+      );
+    }
+
+    return _executar(() async {
+      await _service.gerarRecorrenciasDoDia(identidade, data);
+      return Response(204);
     });
   }
 

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grazifit_app/core/data/repositorios.dart';
+import 'package:grazifit_app/core/network/api_client.dart';
 import 'package:grazifit_app/core/network/api_exception.dart';
 import 'package:grazifit_app/features/aulas/data/aula_avulsa_admin_data.dart';
 import 'package:grazifit_app/features/aulas/data/aulas_admin_data.dart';
@@ -18,6 +20,8 @@ import 'package:grazifit_app/features/inicio/screens/paginas_admin.dart';
 import 'package:grazifit_app/features/pessoas/data/usuarios_admin_data.dart';
 import 'package:grazifit_app/features/treinos/state/treino_livre_detalhe_admin_state.dart';
 import 'package:grazifit_app/features/treinos/state/treinos_livres_admin_state.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 const _professores = [
   ProfessorAulaAvulsaOpcao(id: 4, nome: 'Carla Dias'),
@@ -127,7 +131,9 @@ Future<void> _escolherNoMenu(
   String aberto,
   String opcao,
 ) async {
-  await tester.tap(find.text(aberto));
+  await tester.tap(
+    find.ancestor(of: find.text(aberto), matching: find.byType(InputDecorator)),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.text(opcao).last);
   await tester.pumpAndSettle();
@@ -619,10 +625,15 @@ void main() {
       Repositorios.admin = admin;
     });
 
-    Future<void> abrirAba(WidgetTester tester) async {
+    Future<void> abrirAba(WidgetTester tester, {ApiClient? api}) async {
       _telaGrande(tester);
       await tester.pumpWidget(
-        ProviderScope(child: _app(const PaginaAulasAdmin())),
+        ProviderScope(
+          overrides: [
+            if (api != null) apiClientProvider.overrideWithValue(api),
+          ],
+          child: _app(const PaginaAulasAdmin()),
+        ),
       );
       await tester.pumpAndSettle();
     }
@@ -641,6 +652,94 @@ void main() {
       expect(find.text('Carla Dias'), findsWidgets);
       expect(find.text('Diego Reis'), findsWidgets);
     });
+
+    for (final semPrazo in [false, true]) {
+      testWidgets('salva recorrência semanal com semPrazo=$semPrazo', (
+        tester,
+      ) async {
+        final pedidos = <http.Request>[];
+        await abrirAba(
+          tester,
+          api: ApiClient(
+            baseUrl: 'https://example.test',
+            client: MockClient((pedido) async {
+              pedidos.add(pedido);
+              return http.Response('{"id_cronograma":1}', 201);
+            }),
+          ),
+        );
+        await tester.tap(find.text('Nova aula avulsa'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ativar recorrência'));
+        await tester.pumpAndSettle();
+
+        final inicio = DateUtils.addDaysToDate(DateTime.now(), 1);
+        await tester.tap(find.text('Selecionar data'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.edit_outlined));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.byType(TextField),
+          ),
+          MaterialLocalizations.of(tester.element(find.byType(Dialog)))
+              .formatCompactDate(inicio),
+        );
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await _escolherHorario(tester, ('07', '30'), ('08', '15'));
+        await _escolherNoMenu(tester, 'Selecionar professor', 'Carla Dias');
+        await _escolherNoMenu(tester, 'Selecionar categoria', 'Pilates');
+        await tester.tap(find.text('+'));
+        await tester.pump();
+
+        if (semPrazo) {
+          await tester.tap(find.text('Sem data de término'));
+          await tester.pumpAndSettle();
+        } else {
+          await tester.tap(find.text('Selecionar data final'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('OK'));
+          await tester.pumpAndSettle();
+        }
+        await _criar(tester);
+        expect(pedidos, isEmpty);
+
+        const dias = [
+          'Domingo',
+          'Segunda-feira',
+          'Terça-feira',
+          'Quarta-feira',
+          'Quinta-feira',
+          'Sexta-feira',
+          'Sábado',
+        ];
+        final primeiraAula = DateUtils.addDaysToDate(inicio, semPrazo ? 1 : 0);
+        final diaSemana = primeiraAula.weekday % 7;
+        await tester.tap(find.byTooltip(dias[diaSemana]));
+        await tester.pumpAndSettle();
+        await _criar(tester);
+
+        final pedido = pedidos.single;
+        final data = inicio.toIso8601String().substring(0, 10);
+        expect(pedido.method, 'POST');
+        expect(pedido.url.path, '/cronogramas');
+        expect(jsonDecode(pedido.body), {
+          'id_professor': 4,
+          'categoria': 'pilates',
+          'hora_inicio': '07:30',
+          'hora_fim': '08:15',
+          'vagas_maxima': 1,
+          'data_inicio': data,
+          'data_fim': semPrazo ? null : data,
+          'dias_semana': [diaSemana],
+        });
+        expect(admin.criadas, isEmpty);
+        expect(admin.diasConsultados.last, DateUtils.dateOnly(primeiraAula));
+        expect(find.byType(AulaAvulsaAdminScreen), findsNothing);
+      });
+    }
 
     testWidgets('criar aula fecha o formulário e mostra a aula no dia dela', (
       tester,

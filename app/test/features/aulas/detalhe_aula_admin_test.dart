@@ -1,8 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grazifit_app/core/data/repositorios.dart';
+import 'package:grazifit_app/core/network/api_client.dart';
 import 'package:grazifit_app/core/network/api_exception.dart';
 import 'package:grazifit_app/core/network/mensagem_erro.dart';
 import 'package:grazifit_app/features/agendamentos/screens/chamada_screen.dart';
@@ -16,6 +19,8 @@ import 'package:grazifit_app/features/aulas/screens/detalhe_aula_screen.dart';
 import 'package:grazifit_app/features/aulas/widgets/cartao_aula.dart';
 import 'package:grazifit_app/features/inicio/data/admin_repository.dart';
 import 'package:grazifit_app/features/inicio/screens/paginas_admin.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared/dtos/auth_dto.dart';
 
 import 'repositorio_aulas_professor_falso.dart';
@@ -235,6 +240,54 @@ void main() {
   });
 
   group('editar pelo admin', () {
+    testWidgets('edita a regra do cronograma pelo formulário da aula', (tester) async {
+      telaGrande(tester);
+      final requisicoes = <http.Request>[];
+      final api = ApiClient(baseUrl: 'https://example.test', client: MockClient((pedido) async {
+        requisicoes.add(pedido);
+        return http.Response(jsonEncode({
+          'id_professor': 4, 'categoria': 'pilates',
+          'data_inicio': '2026-01-01', 'data_fim': '2030-07-01',
+          'hora_inicio': '09:00', 'hora_fim': '10:00',
+          'vagas_maxima': 12, 'dias_semana': [1],
+        }), 200);
+      }));
+      final aula = AulaProfessor.fromJson({
+        'id_aula': 5, 'id_cronograma': 23, 'id_professor': 4, 'data': '2030-06-10',
+        'hora_inicio': '07:00', 'hora_fim': '08:00', 'categoria': 'pilates',
+        'tipo': 'coletiva', 'professor': 'Carla Dias', 'status': true,
+        'vagas_ocupadas': 2, 'vagas_maxima': 8,
+      });
+      await tester.pumpWidget(ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+        child: MaterialApp(home: PaginaEditarAulaAdmin(detalhe: AulaProfessorDetalhe(
+          aula: aula, data: '2030-06-10', alunos: const [], totalAlunos: 2,
+        ))),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar cronograma'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('09:00 – 10:00'), findsOneWidget);
+      expect(find.text('01/07/2030'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+      await tester.tap(find.byTooltip('Quarta-feira'));
+      await tester.tap(find.text('Sem data de término'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Salvar cronograma'));
+      await tester.pumpAndSettle();
+
+      expect(requisicoes.map((r) => '${r.method} ${r.url.path}'), [
+        'GET /cronogramas/23', 'PATCH /cronogramas/23',
+      ]);
+      expect(jsonDecode(requisicoes.last.body), {
+        'hora_inicio': '09:00', 'hora_fim': '10:00', 'vagas_maxima': 12,
+        'data_fim': null, 'dias_semana': [1, 3],
+      });
+      expect(admin.atualizadas, isEmpty);
+      expect(find.text('Editar aula'), findsOneWidget);
+    });
+
     testWidgets('Editar abre o formulário preenchido com a aula', (tester) async {
       await abrirDetalhe(tester);
       await tester.tap(find.text('Editar'));
@@ -244,6 +297,7 @@ void main() {
       expect(find.text('Editar aula'), findsOneWidget);
       expect(find.text('10/06/2030'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
+      expect(find.text('Editar cronograma'), findsNothing);
     });
 
     testWidgets('salvar envia PATCH da aula e volta ao detalhe', (tester) async {
