@@ -750,6 +750,37 @@
           "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
         }
       }
+    },
+    "/treinos/historico": {
+      "get": {
+        "tags": ["Treinos"],
+        "summary": "Histórico de treinos do aluno",
+        "description": "Execuções do aluno logado nos últimos 30 dias (hoje e os 29 anteriores), da mais recente para a mais antiga. Só o perfil aluno; cada aluno vê apenas as próprias.",
+        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaExecucaoTreino"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/treinos/{id}/execucoes": {
+      "post": {
+        "tags": ["Treinos"],
+        "summary": "Confirmar execução de um treino",
+        "description": "O aluno confirma que executou um treino que ele pode ler (livre ou dele). Sem corpo: o aluno vem do token e a data é a de hoje. Confirmar de novo no mesmo dia registra outra execução. Só o perfil aluno.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "201": {"description":"Execução registrada.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ExecucaoTreino"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Registro não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
     }
   },
   "components": {
@@ -1199,6 +1230,27 @@
           "limit": {"type":"integer","minimum":1,"example":1},
           "offset": {"type":"integer","minimum":0},
           "total": {"type":"integer","minimum":0}
+        }
+      },
+      "ExecucaoTreino": {
+        "type": "object",
+        "required": ["id_historico","id_treino","treino_nome","data_execucao","status"],
+        "properties": {
+          "id_historico": {"type":"integer","minimum":1,"example":1},
+          "id_treino": {"type":"integer","minimum":1,"example":1},
+          "treino_nome": {"type":"string"},
+          "data_execucao": {"type":"string","format":"date","example":"2026-12-01"},
+          "status": {"type":"boolean","description":"Verdadeiro quando a execução foi concluída."}
+        }
+      },
+      "PaginaExecucaoTreino": {
+        "type": "object",
+        "required": ["itens","limit","offset","total"],
+        "properties": {
+          "itens": {"type":"array","items":{"$ref":"#/components/schemas/ExecucaoTreino"}},
+          "limit": {"type":"integer","minimum":1,"example":1},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0,"description":"Execuções na janela de 30 dias, não só desta página."}
         }
       }
     }

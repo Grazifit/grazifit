@@ -17,6 +17,25 @@ class TreinoLivre {
   final String tipo;
 }
 
+/// Execucao de treino registrada em `historico_treino`, com o nome do treino.
+class Execucao {
+  const Execucao({
+    required this.idHistorico,
+    required this.idTreino,
+    required this.treinoNome,
+    required this.dataExecucao,
+    required this.status,
+  });
+
+  final int idHistorico;
+  final int idTreino;
+  final String treinoNome;
+
+  /// `AAAA-MM-DD`.
+  final String dataExecucao;
+  final bool status;
+}
+
 /// Uma linha de `treino_exercicio` a gravar. A prescricao tem a forma do tipo
 /// do exercicio (`ck_treino_exercicio_prescricao`): musculacao usa [series],
 /// [repeticoes] e [carga]; cardio, [duracaoMinutos]; mobilidade, [series] e
@@ -357,6 +376,77 @@ class TreinoRepository {
     }
     return buscarPorId(idTreino);
   }
+
+  /// Janela do historico do aluno, em dias (hoje e os 29 anteriores).
+  static const int janelaHistoricoDias = 30;
+
+  static const String _selectExecucao =
+      'SELECT h.id_historico, h.id_treino, t.nome AS treino_nome, '
+      "to_char(h.data_execucao, 'YYYY-MM-DD') AS data_execucao, h.status "
+      'FROM historico_treino h JOIN treino t ON t.id_treino = h.id_treino';
+
+  /// Registra a execucao de [idTreino] por [idAluno], com a data de hoje e
+  /// `status` verdadeiro (os padroes do schema). Nao ha unicidade: confirmar
+  /// duas vezes no mesmo dia grava duas linhas.
+  Future<Execucao> registrarExecucao(int idTreino, int idAluno) async {
+    final linha = await _db
+        .customSelect(
+          'INSERT INTO historico_treino (id_treino, id_aluno) '
+          'VALUES (\$1, \$2) RETURNING id_historico',
+          variables: [Variable.withInt(idTreino), Variable.withInt(idAluno)],
+        )
+        .getSingle();
+    final registrada = await _db
+        .customSelect(
+          '$_selectExecucao WHERE h.id_historico = \$1',
+          variables: [Variable.withInt(linha.read<int>('id_historico'))],
+        )
+        .getSingle();
+    return _execucao(registrada);
+  }
+
+  /// Execucoes de [idAluno] na janela, da mais recente para a mais antiga.
+  /// O desempate por `id_historico` mantem a paginacao estavel.
+  Future<List<Execucao>> listarExecucoes(
+    int idAluno, {
+    required int limit,
+    required int offset,
+  }) async {
+    final linhas = await _db
+        .customSelect(
+          '$_selectExecucao WHERE h.id_aluno = \$1 '
+          'AND h.data_execucao > CURRENT_DATE - $janelaHistoricoDias '
+          'ORDER BY h.data_execucao DESC, h.id_historico DESC '
+          'LIMIT \$2 OFFSET \$3',
+          variables: [
+            Variable.withInt(idAluno),
+            Variable.withInt(limit),
+            Variable.withInt(offset),
+          ],
+        )
+        .get();
+    return linhas.map(_execucao).toList();
+  }
+
+  Future<int> contarExecucoes(int idAluno) async {
+    final linha = await _db
+        .customSelect(
+          'SELECT COUNT(*)::int AS total FROM historico_treino '
+          'WHERE id_aluno = \$1 '
+          'AND data_execucao > CURRENT_DATE - $janelaHistoricoDias',
+          variables: [Variable.withInt(idAluno)],
+        )
+        .getSingle();
+    return linha.read<int>('total');
+  }
+
+  Execucao _execucao(QueryRow l) => Execucao(
+    idHistorico: l.read<int>('id_historico'),
+    idTreino: l.read<int>('id_treino'),
+    treinoNome: l.read<String>('treino_nome'),
+    dataExecucao: l.read<String>('data_execucao'),
+    status: l.read<bool>('status'),
+  );
 
   /// Exclusao real. Devolve `false` quando o treino nao existe.
   ///

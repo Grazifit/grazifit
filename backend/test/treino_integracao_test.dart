@@ -1288,6 +1288,214 @@ void main() {
     });
   });
 
+  group('execucoes e historico do aluno', () {
+    var seq = 0;
+
+    /// Aluno novo, sem execucoes, para o historico nao depender de outros testes.
+    Future<Identidade> alunoNovo() async {
+      final n = ++seq;
+      final id = await novoAluno(
+        '8800001${n.toString().padLeft(4, '0')}',
+        'exec$n@treino.test',
+      );
+      return Identidade(id: id, papel: Papel.aluno);
+    }
+
+    Future<int> linhas(int idAluno) async =>
+        (await db
+                .customSelect(
+                  'SELECT COUNT(*)::int AS n FROM historico_treino '
+                  'WHERE id_aluno = $idAluno',
+                )
+                .getSingle())
+            .read<int>('n');
+
+    /// Grava uma execucao antiga direto no banco (a API so registra hoje).
+    Future<void> execucaoHa(int dias, int idTreino, int idAluno) =>
+        db.customStatement(
+          'INSERT INTO historico_treino (id_treino, id_aluno, data_execucao) '
+          'VALUES (\$1, \$2, CURRENT_DATE - (\$3)::int)',
+          [idTreino, idAluno, dias],
+        );
+
+    Future<Response> confirmar(Object id, Identidade? quem) =>
+        chamar('POST', '/treinos/$id/execucoes', identidade: quem);
+
+    test('aluno confirma um treino livre: 201 com a data de hoje', () async {
+      final aluno = await alunoNovo();
+      final t = await criarLivre();
+
+      final r = await confirmar(t['id_treino'] as int, aluno);
+      expect(r.statusCode, 201);
+      final corpo = await json(r);
+      expect(corpo['id_treino'], t['id_treino']);
+      expect(corpo['treino_nome'], t['nome']);
+      expect(corpo['status'], isTrue);
+      expect(corpo['id_historico'], isA<int>());
+
+      final hoje = (await db
+              .customSelect("SELECT to_char(CURRENT_DATE, 'YYYY-MM-DD') AS d")
+              .getSingle())
+          .read<String>('d');
+      expect(corpo['data_execucao'], hoje);
+      expect(await linhas(aluno.id), 1);
+    });
+
+    test('aluno confirma um treino personalizado dele', () async {
+      final t = await criarDoX();
+      final r = await confirmar(t['id_treino'] as int, alunoX);
+      expect(r.statusCode, 201);
+      expect((await json(r))['id_treino'], t['id_treino']);
+    });
+
+    test('confirmar duas vezes no mesmo dia registra duas execucoes', () async {
+      final aluno = await alunoNovo();
+      final t = await criarLivre();
+      expect((await confirmar(t['id_treino'] as int, aluno)).statusCode, 201);
+      expect((await confirmar(t['id_treino'] as int, aluno)).statusCode, 201);
+      expect(await linhas(aluno.id), 2);
+    });
+
+    test('personalizado de outro aluno -> 403; nada e gravado', () async {
+      final t = await criarDoX();
+      await esperaErro(
+        await confirmar(t['id_treino'] as int, alunoY),
+        403,
+        'ACESSO_NEGADO',
+      );
+      expect(await linhas(alunoY.id), 0);
+    });
+
+    test('admin e professor nao confirmam: 403', () async {
+      final t = await criarLivre();
+      for (final quem in [admin, profA]) {
+        await esperaErro(
+          await confirmar(t['id_treino'] as int, quem),
+          403,
+          'ACESSO_NEGADO',
+        );
+      }
+    });
+
+    test('treino inexistente 404, id invalido 400, sem token 401', () async {
+      final aluno = await alunoNovo();
+      await esperaErro(
+        await confirmar(999999999, aluno),
+        404,
+        'REGISTRO_NAO_ENCONTRADO',
+      );
+      await esperaErro(
+        await confirmar('abc', aluno),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'id',
+      );
+      await esperaErro(await confirmar(1, null), 401, 'TOKEN_INVALIDO');
+    });
+
+    test('historico: so as execucoes dele, da mais recente para a mais antiga, '
+        'nos ultimos 30 dias', () async {
+      final aluno = await alunoNovo();
+      final outro = await alunoNovo();
+      final a = await criarLivre();
+      final b = await criarLivre();
+
+      await execucaoHa(40, a['id_treino'] as int, aluno.id); // fora
+      await execucaoHa(30, a['id_treino'] as int, aluno.id); // fora
+      await execucaoHa(29, a['id_treino'] as int, aluno.id); // dentro
+      await execucaoHa(5, b['id_treino'] as int, aluno.id);
+      await execucaoHa(1, a['id_treino'] as int, outro.id); // de outro aluno
+      await confirmar(b['id_treino'] as int, aluno); // hoje
+
+      final r = await chamar('GET', '/treinos/historico', identidade: aluno);
+      expect(r.statusCode, 200);
+      final corpo = await json(r);
+      expect(corpo['total'], 3);
+      final itens = (corpo['itens'] as List).cast<Map<String, dynamic>>();
+      expect(itens.map((e) => e['treino_nome']), [
+        b['nome'],
+        b['nome'],
+        a['nome'],
+      ]);
+      final datas = itens.map((e) => e['data_execucao'] as String).toList();
+      expect(datas, [...datas]..sort((x, y) => y.compareTo(x)));
+      expect(itens.every((e) => e['status'] == true), isTrue);
+      expect(itens.first.keys, containsAll([
+        'id_historico',
+        'id_treino',
+        'treino_nome',
+        'data_execucao',
+        'status',
+      ]));
+    });
+
+    test('historico pagina e o total e da janela inteira', () async {
+      final aluno = await alunoNovo();
+      final t = await criarLivre();
+      for (final dias in [0, 1, 2]) {
+        await execucaoHa(dias, t['id_treino'] as int, aluno.id);
+      }
+
+      final r = await chamar(
+        'GET',
+        '/treinos/historico?limit=2&offset=1',
+        identidade: aluno,
+      );
+      final corpo = await json(r);
+      expect(corpo['total'], 3);
+      expect(corpo['limit'], 2);
+      expect(corpo['offset'], 1);
+      expect((corpo['itens'] as List), hasLength(2));
+    });
+
+    test('historico vazio devolve lista vazia', () async {
+      final aluno = await alunoNovo();
+      final corpo = await json(
+        await chamar('GET', '/treinos/historico', identidade: aluno),
+      );
+      expect(corpo['itens'], isEmpty);
+      expect(corpo['total'], 0);
+    });
+
+    test('historico: admin e professor 403, sem token 401, limit invalido 400',
+        () async {
+      for (final quem in [admin, profA]) {
+        await esperaErro(
+          await chamar('GET', '/treinos/historico', identidade: quem),
+          403,
+          'ACESSO_NEGADO',
+        );
+      }
+      await esperaErro(
+        await chamar('GET', '/treinos/historico'),
+        401,
+        'TOKEN_INVALIDO',
+      );
+      final aluno = await alunoNovo();
+      await esperaErro(
+        await chamar('GET', '/treinos/historico?limit=0', identidade: aluno),
+        400,
+        'CAMPO_INVALIDO',
+        campo: 'limit',
+      );
+    });
+
+    test('treino com execucao continua sem poder ser excluido (409)', () async {
+      final aluno = await alunoNovo();
+      final t = await criarLivre();
+      await confirmar(t['id_treino'] as int, aluno);
+      await esperaErro(
+        await chamar(
+          'DELETE',
+          '/treinos/${t['id_treino']}',
+          identidade: admin,
+        ),
+        409,
+        'REGISTRO_EM_USO',
+      );
+    });
+  });
+
   group('excluir', () {
     test('admin exclui; os exercicios do treino saem em cascata', () async {
       final t = await criarLivre();

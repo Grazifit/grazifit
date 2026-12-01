@@ -5,7 +5,7 @@ import '../../features/avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../features/pessoas/screens/tela_perfil_aluno.dart';
 import '../../features/treinos/screens/tela_treino_aluno.dart';
 import '../design_system/components/barra_abas_animada.dart';
-import '../theme/app_colors.dart';
+import '../design_system/components/barra_navegacao_admin.dart';
 import 'navegacao_abas.dart';
 
 enum _DestinoAluno { agenda, treinos, evolucao, perfil }
@@ -54,7 +54,7 @@ class _AlunoShellScreenState extends State<AlunoShellScreen> {
             (Icons.person, 'Perfil'),
           ],
           onSelecionar: (indice) => _selecionar(_DestinoAluno.values[indice]),
-          cor: AppColors.verde,
+          cor: BarraNavegacaoAdmin.cor,
         ),
       ),
     );

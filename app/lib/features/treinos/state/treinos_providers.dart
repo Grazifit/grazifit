@@ -18,6 +18,12 @@ final treinosDoAlunoProvider = FutureProvider.autoDispose
       );
     });
 
+/// Histórico do próprio aluno (visão do aluno): últimos 30 dias.
+final historicoTreinosAlunoProvider =
+    FutureProvider.autoDispose<HistoricoAluno>(
+      (ref) => Repositorios.treinos.buscarHistorico(),
+    );
+
 final historicoAlunoProvider = FutureProvider.autoDispose
     .family<HistoricoAluno, int>(
       (ref, idAluno) => Repositorios.treinosProfessor.historico(idAluno),

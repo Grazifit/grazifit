@@ -245,6 +245,38 @@ class TreinoService {
     });
   }
 
+  /// O aluno confirma que executou um treino que ele pode ler (livre ou dele).
+  /// Grava em `historico_treino` com a data de hoje. Confirmar de novo no mesmo
+  /// dia registra outra execucao. So aluno: professor e admin nao confirmam
+  /// por ele (a tabela nao guarda quem confirmou).
+  Future<Execucao> registrarExecucao(
+    int idTreino, {
+    required Identidade identidade,
+  }) async {
+    if (identidade.papel != Papel.aluno) throw const AcessoNegado();
+    final treino = await _repository.buscarPorId(idTreino);
+    if (treino == null) throw const TreinoNotFoundException();
+    await _exigirLeitura(identidade, treino);
+    return _repository.registrarExecucao(idTreino, identidade.id);
+  }
+
+  /// Historico do proprio aluno: execucoes dos ultimos
+  /// [TreinoRepository.janelaHistoricoDias] dias. So aluno, so o dele.
+  Future<({List<Execucao> itens, int total})> historico(
+    Identidade identidade, {
+    required int limit,
+    required int offset,
+  }) async {
+    if (identidade.papel != Papel.aluno) throw const AcessoNegado();
+    final itens = await _repository.listarExecucoes(
+      identidade.id,
+      limit: limit,
+      offset: offset,
+    );
+    final total = await _repository.contarExecucoes(identidade.id);
+    return (itens: itens, total: total);
+  }
+
   // --- Permissao (D16) ---
 
   /// Admin le tudo; os demais leem os livres. Professor le os personalizados

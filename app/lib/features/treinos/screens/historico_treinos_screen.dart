@@ -52,7 +52,7 @@ class HistoricoTreinosScreen extends ConsumerWidget {
                         // só dd/MM.
                         titulo:
                             '${e.treino}  ·  ${Datas.diaMes(e.data) ?? e.data}',
-                        trailing: _StatusExecucao(concluido: e.concluido),
+                        trailing: StatusExecucaoTreino(concluido: e.concluido),
                       ),
                   ],
                 ),
@@ -64,8 +64,9 @@ class HistoricoTreinosScreen extends ConsumerWidget {
   }
 }
 
-class _StatusExecucao extends StatelessWidget {
-  const _StatusExecucao({required this.concluido});
+/// "Concluído" / "Não concluído", usado nos históricos do professor e do aluno.
+class StatusExecucaoTreino extends StatelessWidget {
+  const StatusExecucaoTreino({super.key, required this.concluido});
 
   final bool concluido;
 
