@@ -5,6 +5,7 @@ import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../inicio/screens/paginas_admin.dart';
+import '../../vinculos/screens/novo_vinculo_screen.dart';
 import '../../vinculos/state/vinculos_providers.dart';
 import '../state/treino_livre_detalhe_admin_state.dart';
 import '../state/treinos_livres_admin_state.dart';
@@ -235,6 +236,17 @@ class _SelecaoAlunoProfessor extends ConsumerWidget {
 
   final int? selecionado;
 
+  Future<void> _vincularAluno(BuildContext context, WidgetRef ref) async {
+    final vinculou = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const NovoVinculoScreen()));
+    if (vinculou != true || !context.mounted) return;
+    ref.invalidate(meusAlunosProvider);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Aluno vinculado.')));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final valor = ref.watch(meusAlunosProvider(''));
@@ -242,6 +254,7 @@ class _SelecaoAlunoProfessor extends ConsumerWidget {
       titulo: 'Selecionar aluno',
       hintBusca: 'Buscar aluno',
       estado: valor.when(
+        skipLoadingOnRefresh: false,
         loading: () => EstadoSelecaoPessoaAdmin.carregando,
         error: (erro, _) => _semConexao(erro)
             ? EstadoSelecaoPessoaAdmin.semConexao
@@ -257,6 +270,7 @@ class _SelecaoAlunoProfessor extends ConsumerWidget {
       selecionadoId: selecionado,
       onSelecionar: (pessoa) => Navigator.of(context).pop(pessoa),
       onTentarNovamente: () => ref.invalidate(meusAlunosProvider('')),
+      onVincularAluno: () => _vincularAluno(context, ref),
     );
   }
 }

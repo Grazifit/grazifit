@@ -22,13 +22,14 @@ Map<String, Object> _vinculo(int idAluno, String alunoNome) => {
 };
 
 void main() {
-  testWidgets('professor monta e aplica treino com exercício da biblioteca', (
+  testWidgets('professor vincula aluno e aplica o treino em montagem', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    Map<String, dynamic>? vinculoCriado;
     Map<String, dynamic>? treinoCriado;
     final api = ApiClient(
       baseUrl: 'http://api.teste',
@@ -38,9 +39,16 @@ void main() {
           treinoCriado = jsonDecode(req.body) as Map<String, dynamic>;
           return http.Response('{}', 201);
         }
+        if (req.method == 'POST' && caminho == '/vinculos') {
+          vinculoCriado = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(jsonEncode(_vinculo(17, 'Ana Lima')), 201);
+        }
         final itens = switch (caminho) {
+          '/vinculos/disponiveis' => [
+            {'id_aluno': 17, 'nome': 'Ana Lima'},
+          ],
           '/vinculos' when req.url.queryParameters['status'] == 'ativo' => [
-            _vinculo(17, 'Ana Lima'),
+            if (vinculoCriado != null) _vinculo(17, 'Ana Lima'),
           ],
           '/exercicio' => [
             {
@@ -98,6 +106,16 @@ void main() {
     await tester.enterText(find.byType(TextFormField).first, 'Treino da Ana');
     await tester.tap(find.text('Selecionar aluno'));
     await avancar();
+    expect(find.text('Ana Lima'), findsNothing);
+    await tester.tap(find.text('Vincular aluno'));
+    await avancar();
+    await tester.tap(find.text('Ana Lima'));
+    await avancar();
+    await tester.tap(find.text('Vincular'));
+    await avancar();
+    await tester.tap(find.text('Vincular').last);
+    await avancar();
+    expect(vinculoCriado, {'id_aluno': 17});
     await tester.tap(find.text('Ana Lima'));
     await avancar();
     await tester.tap(find.text('Adicionar exercício'));

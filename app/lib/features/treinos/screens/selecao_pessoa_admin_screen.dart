@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_personalizados_admin_state.dart';
@@ -18,6 +19,7 @@ class SelecaoPessoaAdminScreen extends StatefulWidget {
     this.selecionadoId,
     this.onSelecionar,
     this.onTentarNovamente,
+    this.onVincularAluno,
   });
 
   final String titulo;
@@ -29,6 +31,7 @@ class SelecaoPessoaAdminScreen extends StatefulWidget {
   final int? selecionadoId;
   final ValueChanged<PessoaAdminItem>? onSelecionar;
   final VoidCallback? onTentarNovamente;
+  final VoidCallback? onVincularAluno;
 
   @override
   State<SelecaoPessoaAdminScreen> createState() =>
@@ -59,6 +62,12 @@ class _SelecaoPessoaAdminScreenState extends State<SelecaoPessoaAdminScreen> {
         constraints: const BoxConstraints(maxWidth: 430),
         child: Scaffold(
           appBar: appBarInterna(context, widget.titulo),
+          bottomNavigationBar: widget.onVincularAluno == null
+              ? null
+              : BarraAcaoInferior(
+                  texto: 'Vincular aluno',
+                  onPressed: widget.onVincularAluno,
+                ),
           body: SafeArea(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
