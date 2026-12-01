@@ -1,133 +1,177 @@
+import 'package:shared/dtos/vinculo_dto.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 
-/// Linha de "Meus alunos" (vínculo ativo do professor logado).
-class AlunoVinculado {
-  final int idAluno;
-  final String nome;
+/// Situação do vínculo no filtro de `GET /vinculos`.
+enum StatusVinculo {
+  ativo('ativo'),
+  encerrado('encerrado');
 
-  /// Data da última avaliação (`AAAA-MM-DD`); nulo = sem avaliação.
-  final String? ultimaAvaliacao;
+  const StatusVinculo(this.valor);
 
-  const AlunoVinculado({
-    required this.idAluno,
-    required this.nome,
-    this.ultimaAvaliacao,
-  });
-
-  factory AlunoVinculado.fromJson(Map<String, dynamic> json) => AlunoVinculado(
-        idAluno: json['id_aluno'] as int,
-        nome: json['nome'] as String,
-        ultimaAvaliacao: json['ultima_avaliacao'] as String?,
-      );
+  final String valor;
 }
 
-/// Aluno vinculado sem acesso recente. A regra dos "30 dias" é do backend.
-class AlunoInativo {
-  final int idAluno;
-  final String nome;
+/// Uma página da API (`itens` e `total` do filtro inteiro).
+class PaginaVinculos<T> {
+  const PaginaVinculos({required this.itens, required this.total});
 
-  /// Nulo = nunca acessou (`aluno.data_ultimo_acesso` nulo).
-  final int? diasSemAcesso;
-
-  const AlunoInativo({
-    required this.idAluno,
-    required this.nome,
-    this.diasSemAcesso,
-  });
-
-  factory AlunoInativo.fromJson(Map<String, dynamic> json) => AlunoInativo(
-        idAluno: json['id_aluno'] as int,
-        nome: json['nome'] as String,
-        diasSemAcesso: (json['dias_sem_acesso'] as num?)?.toInt(),
-      );
-}
-
-/// Detalhe do aluno na visão do **professor**. Traz dado clínico
-/// (`restricao_medica`, `observacao_saude`): precisa de DTO próprio e teste
-/// de RBAC (LGPD). Ver docs/integracao-frontend.md, lacuna I-4.
-class AlunoDetalhe {
-  final int idAluno;
-  final String nome;
-  final String? restricaoMedica;
-  final String? observacaoSaude;
-  final String? vinculoDesde;
-  final int totalTreinos;
-  final int execucoes30Dias;
-  final String? ultimaAvaliacao;
-
-  /// Vem do banco (`avaliacao.imc`); o app não calcula.
-  final double? imc;
-
-  /// Peso (kg) e altura (m) da última avaliação, para pré-preencher a
-  /// avaliação do dia.
-  final double? ultimoPeso;
-  final double? ultimaAltura;
-
-  const AlunoDetalhe({
-    required this.idAluno,
-    required this.nome,
-    this.restricaoMedica,
-    this.observacaoSaude,
-    this.vinculoDesde,
-    this.totalTreinos = 0,
-    this.execucoes30Dias = 0,
-    this.ultimaAvaliacao,
-    this.imc,
-    this.ultimoPeso,
-    this.ultimaAltura,
-  });
-
-  factory AlunoDetalhe.fromJson(Map<String, dynamic> json) => AlunoDetalhe(
-        idAluno: json['id_aluno'] as int,
-        nome: json['nome'] as String,
-        restricaoMedica: json['restricao_medica'] as String?,
-        observacaoSaude: json['observacao_saude'] as String?,
-        vinculoDesde: json['vinculo_desde'] as String?,
-        totalTreinos: (json['total_treinos'] as num?)?.toInt() ?? 0,
-        execucoes30Dias: (json['execucoes_30_dias'] as num?)?.toInt() ?? 0,
-        ultimaAvaliacao: json['ultima_avaliacao'] as String?,
-        imc: json['imc'] == null ? null : double.parse(json['imc'].toString()),
-        ultimoPeso: json['ultimo_peso'] == null
-            ? null
-            : double.parse(json['ultimo_peso'].toString()),
-        ultimaAltura: json['ultima_altura'] == null
-            ? null
-            : double.parse(json['ultima_altura'].toString()),
-      );
+  final List<T> itens;
+  final int total;
 }
 
 abstract class VinculosRepository {
-  Future<List<AlunoVinculado>> listarAtivos();
-  Future<List<AlunoInativo>> listarInativos();
-  Future<AlunoDetalhe> detalhe(int idAluno);
+  /// `GET /vinculos`: o admin vê todos; o professor, só os dele.
+  Future<PaginaVinculos<VinculoDto>> listar({
+    StatusVinculo? status,
+    String busca = '',
+    int limit = 20,
+    int offset = 0,
+  });
+
+  /// Vínculos ativos do professor logado (`status=ativo`), todas as páginas.
+  Future<List<VinculoDto>> listarMeusAlunos({String busca = ''});
+
+  /// `POST /vinculos`. O professor não envia [idProfessor].
+  Future<VinculoDto> criar({required int idAluno, int? idProfessor});
+
+  /// `POST /vinculos/<id>/encerrar` (só admin).
+  Future<VinculoDto> encerrar(int idVinculo);
+
+  /// `GET /vinculos/disponiveis`: alunos ativos sem vínculo ativo.
+  Future<PaginaVinculos<AlunoDisponivelDto>> disponiveis({
+    String busca = '',
+    int limit = 20,
+    int offset = 0,
+  });
+
+  /// `GET /vinculos/inativos` (só professor), todas as páginas.
+  Future<List<AlunoInativoDto>> listarInativos();
+
+  /// `GET /vinculos/alunos/<id>`: dados e saúde (só leitura) do vinculado.
+  Future<AlunoVinculadoDto> detalhe(int idAluno);
 }
 
-/// **Não existe backend de `vinculos` ainda** (só README). O único endpoint
-/// de aluno é `GET /aluno` do admin, que não filtra por professor.
-/// Ver docs/integracao-frontend.md (Vínculos).
 class VinculosRepositoryHttp implements VinculosRepository {
-  // ignore: unused_field
-  final ApiClient _api;
-
   const VinculosRepositoryHttp(this._api);
 
+  final ApiClient _api;
+
+  static const _limiteMaximo = 100;
+
   @override
-  Future<List<AlunoVinculado>> listarAtivos() async {
-    // TODO(backend): vinculo_professor_aluno (status ativo) + última avaliação.
-    throw const ApiException.pendente();
+  Future<PaginaVinculos<VinculoDto>> listar({
+    StatusVinculo? status,
+    String busca = '',
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final json = await _api.get(
+      '/vinculos',
+      query: {
+        'status': ?status?.valor,
+        if (busca.trim().isNotEmpty) 'busca': busca.trim(),
+        'limit': '$limit',
+        'offset': '$offset',
+      },
+    );
+    return _pagina(json, VinculoDto.fromJson);
   }
 
   @override
-  Future<List<AlunoInativo>> listarInativos() async {
-    // TODO(backend): vinculados sem acesso (aluno.data_ultimo_acesso).
-    throw const ApiException.pendente();
+  Future<List<VinculoDto>> listarMeusAlunos({String busca = ''}) => _todas(
+    (offset) => listar(
+      status: StatusVinculo.ativo,
+      busca: busca,
+      limit: _limiteMaximo,
+      offset: offset,
+    ),
+  );
+
+  @override
+  Future<VinculoDto> criar({required int idAluno, int? idProfessor}) async =>
+      _ler(
+        await _api.post('/vinculos', {
+          'id_aluno': idAluno,
+          'id_professor': ?idProfessor,
+        }),
+        VinculoDto.fromJson,
+      );
+
+  @override
+  Future<VinculoDto> encerrar(int idVinculo) async => _ler(
+    await _api.post('/vinculos/$idVinculo/encerrar', const <String, Object>{}),
+    VinculoDto.fromJson,
+  );
+
+  @override
+  Future<PaginaVinculos<AlunoDisponivelDto>> disponiveis({
+    String busca = '',
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    final json = await _api.get(
+      '/vinculos/disponiveis',
+      query: {
+        if (busca.trim().isNotEmpty) 'busca': busca.trim(),
+        'limit': '$limit',
+        'offset': '$offset',
+      },
+    );
+    return _pagina(json, AlunoDisponivelDto.fromJson);
   }
 
   @override
-  Future<AlunoDetalhe> detalhe(int idAluno) async {
-    // TODO(backend): DTO do aluno na visão do professor (L4).
-    throw const ApiException.pendente();
+  Future<List<AlunoInativoDto>> listarInativos() => _todas((offset) async {
+    final json = await _api.get(
+      '/vinculos/inativos',
+      query: {'limit': '$_limiteMaximo', 'offset': '$offset'},
+    );
+    return _pagina(json, AlunoInativoDto.fromJson);
+  });
+
+  @override
+  Future<AlunoVinculadoDto> detalhe(int idAluno) async => _ler(
+    await _api.get('/vinculos/alunos/$idAluno'),
+    AlunoVinculadoDto.fromJson,
+  );
+
+  /// Junta as páginas até alcançar o `total`.
+  Future<List<T>> _todas<T>(
+    Future<PaginaVinculos<T>> Function(int offset) buscar,
+  ) async {
+    final itens = <T>[];
+    while (true) {
+      final pagina = await buscar(itens.length);
+      itens.addAll(pagina.itens);
+      if (pagina.itens.isEmpty || itens.length >= pagina.total) return itens;
+    }
+  }
+
+  PaginaVinculos<T> _pagina<T>(
+    Map<String, dynamic> json,
+    T Function(Map<String, dynamic>) ler,
+  ) {
+    try {
+      final itens = ((json['itens'] as List<dynamic>?) ?? const [])
+          .cast<Map<String, dynamic>>()
+          .map(ler)
+          .toList();
+      return PaginaVinculos(
+        itens: itens,
+        total: (json['total'] as int?) ?? itens.length,
+      );
+    } on TypeError {
+      throw const ApiException(codigo: 'RESPOSTA_INVALIDA');
+    }
+  }
+
+  T _ler<T>(Map<String, dynamic> json, T Function(Map<String, dynamic>) ler) {
+    try {
+      return ler(json);
+    } on TypeError {
+      throw const ApiException(codigo: 'RESPOSTA_INVALIDA');
+    }
   }
 }
