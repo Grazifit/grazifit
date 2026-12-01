@@ -8,7 +8,7 @@ const Map<String, String> rotulosCategoriaAula = {
   'pilates': 'Pilates',
   'crossfit': 'Crossfit',
   'danca': 'Dança',
-  'spinning': 'Spinning',
+  'spinning': 'Karatê',
 };
 
 const Map<String, String> rotulosTipoAula = {
