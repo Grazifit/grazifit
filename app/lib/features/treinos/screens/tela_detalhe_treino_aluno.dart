@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/data/repositorios.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../exercicios/state/tipo_exercicio.dart';
 import '../data/treino_detalhe.dart';
@@ -86,9 +88,7 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.verde),
-            );
+            return const EsqueletoCards(rotulo: 'Carregando treino');
           }
           if (snapshot.hasError || snapshot.data == null) {
             return _buildErro();
@@ -160,7 +160,9 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
           ),
         ),
         Expanded(
-          child: ListView(
+          child: EntradaCascata(
+            chave: treino,
+            child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
               Material(
@@ -176,12 +178,16 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
                           thickness: 1,
                           color: Color(0xFFEFEFEF),
                         ),
-                      _buildExercicio(treino.exercicios[i]),
+                      ItemCascata(
+                        indice: i,
+                        child: _buildExercicio(treino.exercicios[i]),
+                      ),
                     ],
                   ],
                 ),
               ),
             ],
+          ),
           ),
         ),
         SafeArea(

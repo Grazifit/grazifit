@@ -8,6 +8,8 @@ import '../../pessoas/screens/tela_perfil_aluno.dart';
 import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../../core/data/repositorios.dart';
 import '../../../core/design_system/components/dialogo_confirmacao.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../../core/theme/app_colors.dart';
@@ -185,7 +187,10 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator(color: _verde));
+          return const EsqueletoCards(
+            rotulo: 'Carregando agendamentos',
+            recuoLateral: false,
+          );
         }
         if (snapshot.hasError || snapshot.data == null) {
           return _buildErro();
@@ -195,19 +200,27 @@ class _TelaMeusAgendamentosAlunoState extends State<TelaMeusAgendamentosAluno> {
           return const Center(child: Text('Você não tem agendamentos.'));
         }
         final agora = _agora();
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 16),
-          children: [
-            const _TituloSecao('Próximos'),
-            if (secoes.proximos.isEmpty)
-              const _TextoVazio('Nenhum agendamento próximo.'),
-            ..._cartoes(secoes.proximos, agora, futuro: true),
-            const SizedBox(height: 8),
-            const _TituloSecao('Histórico'),
-            if (secoes.historico.isEmpty)
-              const _TextoVazio('Nenhum agendamento anterior.'),
-            ..._cartoes(secoes.historico, agora, futuro: false),
-          ],
+        final blocos = <Widget>[
+          const _TituloSecao('Próximos'),
+          if (secoes.proximos.isEmpty)
+            const _TextoVazio('Nenhum agendamento próximo.'),
+          ..._cartoes(secoes.proximos, agora, futuro: true),
+          const SizedBox(height: 8),
+          const _TituloSecao('Histórico'),
+          if (secoes.historico.isEmpty)
+            const _TextoVazio('Nenhum agendamento anterior.'),
+          ..._cartoes(secoes.historico, agora, futuro: false),
+        ];
+        // Cascata a cada carga (cancelar recarrega e passa pelo skeleton).
+        return EntradaCascata(
+          chave: secoes,
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 16),
+            children: [
+              for (var i = 0; i < blocos.length; i++)
+                ItemCascata(indice: i, child: blocos[i]),
+            ],
+          ),
         );
       },
     );

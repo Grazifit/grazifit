@@ -9,6 +9,9 @@ import 'tela_historico_treinos_aluno.dart';
 import '../../pessoas/screens/tela_perfil_aluno.dart';
 import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../../core/design_system/components/botao_sair.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
+import '../widgets/esqueleto_treino_aluno.dart';
 
 /// Tela de treinos do aluno: treinos montados pelo professor,
 /// treinos livres e acesso ao histórico.
@@ -96,14 +99,17 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: kGreen),
-                    );
+                    // Skeleton com o mesmo conteúdo da tela.
+                    return EsqueletoTreinoAluno(construir: _buildConteudo);
                   }
                   if (snapshot.hasError || snapshot.data == null) {
                     return _buildErro();
                   }
-                  return _buildConteudo(snapshot.data!);
+                  final dados = snapshot.data!;
+                  return EntradaCascata(
+                    chave: dados,
+                    child: _buildConteudo(dados),
+                  );
                 },
               ),
             ),
@@ -155,9 +161,7 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
     final professor = dados.professor;
     final vazio =
         dados.treinosDoProfessor.isEmpty && dados.treinosLivres.isEmpty;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      children: [
+    final blocos = <Widget>[
         if (vazio)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
@@ -184,6 +188,13 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
           ],
         ],
         _buildHistorico(),
+    ];
+    // Cada bloco (seção, espaço, histórico) entra em cascata.
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      children: [
+        for (var i = 0; i < blocos.length; i++)
+          ItemCascata(indice: i, child: blocos[i]),
       ],
     );
   }
@@ -220,8 +231,11 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
   }
 
   Widget _buildLinhaTreino(TreinoResumo treino) {
-    return InkWell(
+    return EscalaToque(
+      ativo: true,
+      builder: (context, aoPressionar) => InkWell(
       onTap: () => _abrirTreino(treino),
+      onHighlightChanged: aoPressionar,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
@@ -247,11 +261,14 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
           ],
         ),
       ),
+      ),
     );
   }
 
   Widget _buildHistorico() {
-    return Container(
+    return EscalaToque(
+      ativo: true,
+      builder: (context, aoPressionar) => Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -259,6 +276,7 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: _abrirHistorico,
+        onHighlightChanged: aoPressionar,
         child: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: 18),
           child: Row(
@@ -279,6 +297,7 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

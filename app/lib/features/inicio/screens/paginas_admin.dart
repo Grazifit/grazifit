@@ -7,6 +7,7 @@ import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
@@ -440,7 +441,8 @@ class _EditarCronograma extends ConsumerWidget {
     return ref.watch(provider).when(
       loading: () => Scaffold(
         appBar: appBarInterna(context, titulo),
-        body: const Center(child: CircularProgressIndicator(color: corInstitucional)),
+        // Formulário ainda sem dados: skeleton no lugar do círculo.
+        body: const EsqueletoCards(rotulo: 'Carregando cronograma'),
       ),
       error: (erro, _) => Scaffold(
         appBar: appBarInterna(context, titulo),
@@ -599,7 +601,7 @@ class _NovoCronogramaAdminState extends ConsumerState<_NovoCronogramaAdmin> {
     return ref.watch(professoresAulaAvulsaProvider).when(
       loading: () => Scaffold(
         appBar: appBarInterna(context, 'Novo cronograma'),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const EsqueletoCards(rotulo: 'Carregando professores'),
       ),
       error: (erro, _) => Scaffold(
         appBar: appBarInterna(context, 'Novo cronograma'),

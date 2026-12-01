@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/state/estado_async.dart';
 import '../../../core/utils/datas.dart';
@@ -28,7 +29,9 @@ class TelaHistoricoTreinosAluno extends ConsumerWidget {
           aoTentarNovamente: () => ref.invalidate(historicoTreinosAlunoProvider),
           vazio: (h) => h.execucoes.isEmpty,
           textoVazio: 'Nenhuma execução nos últimos 30 dias.',
-          dados: (h) => ListView(
+          dados: (h) => EntradaCascata(
+            chave: h,
+            child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             children: [
               TextoApoio(
@@ -39,14 +42,18 @@ class TelaHistoricoTreinosAluno extends ConsumerWidget {
               const SizedBox(height: 16),
               CartaoLista(
                 itens: [
-                  for (final e in h.execucoes)
-                    ItemLista(
-                      titulo: '${e.treino}  ·  ${Datas.diaMes(e.data) ?? e.data}',
-                      trailing: StatusExecucaoTreino(concluido: e.concluido),
+                  for (final (i, e) in h.execucoes.indexed)
+                    ItemCascata(
+                      indice: i,
+                      child: ItemLista(
+                        titulo: '${e.treino}  ·  ${Datas.diaMes(e.data) ?? e.data}',
+                        trailing: StatusExecucaoTreino(concluido: e.concluido),
+                      ),
                     ),
                 ],
               ),
             ],
+          ),
           ),
         ),
       ),

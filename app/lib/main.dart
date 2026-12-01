@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/data/repositorios.dart';
+import 'core/design_system/components/transicao_tela.dart';
 import 'core/network/api_client.dart';
 import 'core/routing/app_router.dart';
 import 'features/auth/state/auth_controller.dart';
@@ -35,6 +36,9 @@ class _GraziFitAppState extends ConsumerState<GraziFitApp> {
     return MaterialApp.router(
       title: 'GraziFit',
       debugShowCheckedModeBanner: false,
+      // Só a transição global de telas. O resto do tema fica no
+      // padrão do Material, igual a quando o app não tinha `theme`.
+      theme: ThemeData(pageTransitionsTheme: temaTransicaoTelas),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: const [

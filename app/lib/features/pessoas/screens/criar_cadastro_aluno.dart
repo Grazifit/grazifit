@@ -7,6 +7,7 @@ import 'package:shared/erros/codigo_erro.dart';
 import 'package:shared/validacoes/senha.dart';
 
 import '../../../core/design_system/components/dialogo_confirmacao.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../../core/utils/formatadores.dart';
@@ -369,16 +370,16 @@ class _CriarCadastroAlunoScreenState
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
           child: Scaffold(
-            backgroundColor: const Color(0xD3D3D3D3),
+            // Mesmo fundo claro do cadastro de professor.
+            backgroundColor: const Color(0xFFF3F4F6),
             body: SafeArea(
               child: Column(
                 children: [
                   _buildHeader(context),
                   Expanded(
                     child: _carregando
-                        ? const Center(
-                            child: CircularProgressIndicator(color: kGreen),
-                          )
+                        // Formulário ainda sem dados: skeleton.
+                        ? const EsqueletoCards(rotulo: 'Carregando cadastro')
                         : _erroCarga != null
                             ? _buildErroCarga(_erroCarga!)
                             : _buildFormulario(),

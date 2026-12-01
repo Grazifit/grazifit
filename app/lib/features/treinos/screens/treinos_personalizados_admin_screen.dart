@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/barra_navegacao_admin.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_personalizados_admin_state.dart';
 import '../widgets/abas_treinos_admin.dart';
@@ -117,9 +120,9 @@ class TreinosPersonalizadosAdminScreen extends StatelessWidget {
   Widget _conteudo() {
     switch (estado) {
       case EstadoTreinosPersonalizadosAdmin.carregando:
-        return const Padding(
-          padding: EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator(color: corInstitucional)),
+        return const EsqueletoCards(
+          rotulo: 'Carregando treinos',
+          recuoLateral: false,
         );
       case EstadoTreinosPersonalizadosAdmin.erro:
       case EstadoTreinosPersonalizadosAdmin.semConexao:
@@ -138,8 +141,13 @@ class TreinosPersonalizadosAdminScreen extends StatelessWidget {
           itens: treinos,
           nomeDe: (t) => t.nome,
           tipoDe: (t) => t.tipo,
-          construirLista: (daPagina) =>
-              _ListaTreinos(treinos: daPagina, onSelecionar: onAbrirTreino),
+          // A página é uma lista nova a cada build: a chave usa os itens, e
+          // só muda com busca, filtro ou página.
+          construirLista: (daPagina) => EntradaCascata(
+            chave: Object.hashAll(daPagina),
+            child:
+                _ListaTreinos(treinos: daPagina, onSelecionar: onAbrirTreino),
+          ),
         );
     }
   }
@@ -159,10 +167,15 @@ class _ListaTreinos extends StatelessWidget {
         children: [
           for (var indice = 0; indice < treinos.length; indice++) ...[
             if (indice > 0) const Divider(height: 1, color: corDivisor),
-            InkWell(
+            ItemCascata(
+              indice: indice,
+              child: EscalaToque(
+              ativo: onSelecionar != null,
+              builder: (context, aoPressionar) => InkWell(
               onTap: onSelecionar == null
                   ? null
                   : () => onSelecionar!(treinos[indice]),
+              onHighlightChanged: aoPressionar,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -213,6 +226,8 @@ class _ListaTreinos extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+            ),
             ),
           ],
         ],

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../data/cronogramas_admin_data.dart';
 
@@ -24,8 +26,6 @@ class CronogramasAdminScreen extends StatelessWidget {
   final VoidCallback? onTentarNovamente;
   final VoidCallback? onNovoCronograma;
   final ValueChanged<CronogramaResumoAdmin>? onSelecionarCronograma;
-
-  static const _verde = Color(0xFF005B50);
 
   @override
   Widget build(BuildContext context) {
@@ -62,8 +62,8 @@ class CronogramasAdminScreen extends StatelessWidget {
 
   Widget _conteudo() {
     return switch (estado) {
-      EstadoCronogramasAdmin.carregando => const Center(
-        child: CircularProgressIndicator(color: _verde),
+      EstadoCronogramasAdmin.carregando => const EsqueletoCards(
+        rotulo: 'Carregando cronogramas',
       ),
       EstadoCronogramasAdmin.vazio => const _EstadoCronogramas(
         icone: Icons.event_note_outlined,
@@ -89,19 +89,25 @@ class CronogramasAdminScreen extends StatelessWidget {
       );
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: CartaoLista(
-        itens: [
-          for (final cronograma in dados.itens)
-            ItemLista(
-              titulo: cronograma.nome,
-              subtitulo: cronograma.resumo,
-              onTap: onSelecionarCronograma == null
-                  ? null
-                  : () => onSelecionarCronograma!(cronograma),
-            ),
-        ],
+    return EntradaCascata(
+      chave: dados,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: CartaoLista(
+          itens: [
+            for (var i = 0; i < dados.itens.length; i++)
+              ItemCascata(
+                indice: i,
+                child: ItemLista(
+                  titulo: dados.itens[i].nome,
+                  subtitulo: dados.itens[i].resumo,
+                  onTap: onSelecionarCronograma == null
+                      ? null
+                      : () => onSelecionarCronograma!(dados.itens[i]),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

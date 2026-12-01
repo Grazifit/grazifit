@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../tokens/movimento.dart';
+
+/// Duração das animações das abas (zero com "reduzir animações").
 Duration duracaoAnimacaoAbas(BuildContext context) =>
-    MediaQuery.disableAnimationsOf(context)
-    ? Duration.zero
-    : const Duration(milliseconds: 250);
+    duracaoAnimacao(context, Movimento.padrao);
 
 class BarraAbasAnimada extends StatelessWidget {
   const BarraAbasAnimada({

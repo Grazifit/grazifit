@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/exercicio_detalhe_admin_state.dart';
 
@@ -46,8 +47,9 @@ class ExercicioDetalheAdminScreen extends StatelessWidget {
     final item = exercicio;
     switch (estado) {
       case EstadoExercicioDetalheAdmin.carregando:
-        return const Center(
-          child: CircularProgressIndicator(color: corInstitucional),
+        return const EsqueletoCards(
+          quantidade: 2,
+          rotulo: 'Carregando exercício',
         );
       case EstadoExercicioDetalheAdmin.erro:
       case EstadoExercicioDetalheAdmin.semConexao:

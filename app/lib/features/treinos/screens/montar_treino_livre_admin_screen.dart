@@ -4,6 +4,7 @@ import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_selecao.dart';
 import '../../../core/design_system/components/campo_texto.dart';
+import '../../../core/design_system/components/escala_toque.dart';
 import '../../../core/design_system/components/linha_excluir.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
@@ -553,13 +554,17 @@ class _LinhaExercicioAdmin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    // Card clicável: encolhe ao pressionar, só com ação.
+    return EscalaToque(
+      ativo: onTap != null,
+      builder: (context, aoPressionar) => Card(
       margin: const EdgeInsets.only(bottom: 2),
       color: Colors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       child: InkWell(
         onTap: onTap,
+        onHighlightChanged: aoPressionar,
         borderRadius: BorderRadius.circular(6),
         child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -600,6 +605,7 @@ class _LinhaExercicioAdmin extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
       ),
     );

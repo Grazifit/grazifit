@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/state/estado_async.dart';
@@ -39,24 +40,33 @@ class HistoricoTreinosScreen extends ConsumerWidget {
                 ref.invalidate(historicoAlunoProvider(idAluno)),
             vazio: (h) => h.execucoes.isEmpty,
             textoVazio: 'Nenhuma execução nos últimos 30 dias.',
-            dados: (h) => ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                TextoApoio('${h.total} execuções nos últimos 30 dias'),
-                const SizedBox(height: 16),
-                CartaoLista(
-                  itens: [
-                    for (final e in h.execucoes)
-                      ItemLista(
-                        // TODO(design): o mockup mostra "Ontem, 31/08"; aqui
-                        // só dd/MM.
-                        titulo:
-                            '${e.treino}  ·  ${Datas.diaMes(e.data) ?? e.data}',
-                        trailing: StatusExecucaoTreino(concluido: e.concluido),
-                      ),
-                  ],
-                ),
-              ],
+            // Execuções entram em cascata.
+            dados: (h) => EntradaCascata(
+              chave: idAluno,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                children: [
+                  TextoApoio('${h.total} execuções nos últimos 30 dias'),
+                  const SizedBox(height: 16),
+                  CartaoLista(
+                    itens: [
+                      for (final (i, e) in h.execucoes.indexed)
+                        ItemCascata(
+                          indice: i,
+                          child: ItemLista(
+                            // TODO(design): o mockup mostra "Ontem, 31/08";
+                            // aqui só dd/MM.
+                            titulo:
+                                '${e.treino}  ·  ${Datas.diaMes(e.data) ?? e.data}',
+                            trailing: StatusExecucaoTreino(
+                              concluido: e.concluido,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),

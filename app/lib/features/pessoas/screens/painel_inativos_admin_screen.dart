@@ -5,6 +5,8 @@ import '../../../core/state/busca_com_debounce.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../data/inativos_admin_data.dart';
 
@@ -13,7 +15,8 @@ enum EstadoPainelInativosAdmin { carregando, vazio, erro, semConexao, dados }
 enum CategoriaInativosAdmin { alunos, professores }
 
 /// Painel do Admin para consultar alunos e professores sem acesso recente.
-/// A tela recebe os resultados já preparados e não decide a regra D23.
+/// A tela recebe os resultados já preparados e não decide quem conta como
+/// inativo (30 dias sem acesso).
 class PainelInativosAdminScreen extends StatefulWidget {
   const PainelInativosAdminScreen({
     super.key,
@@ -113,8 +116,8 @@ class _PainelInativosAdminScreenState extends State<PainelInativosAdminScreen> {
 
   Widget _conteudo(String termo) {
     return switch (widget.estado) {
-      EstadoPainelInativosAdmin.carregando => const Center(
-        child: CircularProgressIndicator(color: Color(0xFF005B50)),
+      EstadoPainelInativosAdmin.carregando => const EsqueletoCards(
+        rotulo: 'Carregando inativos',
       ),
       EstadoPainelInativosAdmin.vazio => const _EstadoVazioInativos(),
       EstadoPainelInativosAdmin.erro => _estadoComAcao(
@@ -147,19 +150,26 @@ class _PainelInativosAdminScreenState extends State<PainelInativosAdminScreen> {
       return Center(child: Text('Nenhum $categoria inativo.'));
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: CartaoLista(
-        itens: [
-          for (final pessoa in filtradas)
-            ItemLista(
-              titulo: pessoa.nome,
-              subtitulo: pessoa.resumoAcesso,
-              onTap: widget.onSelecionarPessoa == null
-                  ? null
-                  : () => widget.onSelecionarPessoa!(pessoa),
-            ),
-        ],
+    // Aba ou busca nova trocam a chave.
+    return EntradaCascata(
+      chave: (_categoria, termo),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: CartaoLista(
+          itens: [
+            for (final (i, pessoa) in filtradas.indexed)
+              ItemCascata(
+                indice: i,
+                child: ItemLista(
+                  titulo: pessoa.nome,
+                  subtitulo: pessoa.resumoAcesso,
+                  onTap: widget.onSelecionarPessoa == null
+                      ? null
+                      : () => widget.onSelecionarPessoa!(pessoa),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

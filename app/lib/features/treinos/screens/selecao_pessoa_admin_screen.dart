@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_busca.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/treinos_personalizados_admin_state.dart';
 
@@ -90,9 +93,9 @@ class _SelecaoPessoaAdminScreenState extends State<SelecaoPessoaAdminScreen> {
   Widget _conteudo() {
     switch (widget.estado) {
       case EstadoSelecaoPessoaAdmin.carregando:
-        return const Padding(
-          padding: EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator(color: corInstitucional)),
+        return const EsqueletoCards(
+          rotulo: 'Carregando lista',
+          recuoLateral: false,
         );
       case EstadoSelecaoPessoaAdmin.erro:
       case EstadoSelecaoPessoaAdmin.semConexao:
@@ -139,16 +142,25 @@ class _SelecaoPessoaAdminScreenState extends State<SelecaoPessoaAdminScreen> {
             ),
           );
         }
-        return Material(
+        // Só a lista recebida troca a chave: digitar na busca não reinicia a
+        // cascata (a lista não some e volta a cada tecla).
+        return EntradaCascata(
+          chave: widget.pessoas,
+          child: Material(
           color: Colors.white,
           child: Column(
             children: [
               for (var i = 0; i < pessoas.length; i++) ...[
                 if (i > 0) const Divider(height: 1, color: corDivisor),
-                InkWell(
+                ItemCascata(
+                  indice: i,
+                  child: EscalaToque(
+                  ativo: widget.onSelecionar != null,
+                  builder: (context, aoPressionar) => InkWell(
                   onTap: widget.onSelecionar == null
                       ? null
                       : () => widget.onSelecionar!(pessoas[i]),
+                  onHighlightChanged: aoPressionar,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -175,8 +187,11 @@ class _SelecaoPessoaAdminScreenState extends State<SelecaoPessoaAdminScreen> {
                     ),
                   ),
                 ),
+                  ),
+                ),
               ],
             ],
+          ),
           ),
         );
     }

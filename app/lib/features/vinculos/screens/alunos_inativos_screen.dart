@@ -14,6 +14,7 @@ import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
 import '../../../core/design_system/components/chip_filtro.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/state/estado_async.dart';
 import '../state/vinculos_providers.dart';
@@ -81,15 +82,22 @@ class _AlunosInativosScreenState extends ConsumerState<AlunosInativosScreen> {
                             child: TextoApoio('Nenhum aluno encontrado'),
                           );
                         }
-                        return CartaoListaVirtualizado(
-                          quantidade: filtrados.length,
-                          construirItem: (context, index) {
-                            final a = filtrados[index];
-                            return ItemLista(
-                              titulo: a.nome,
-                              subtitulo: _subtitulo(a),
-                            );
-                          },
+                        // Cascata ao abrir e a cada busca.
+                        return EntradaCascata(
+                          chave: termo,
+                          child: CartaoListaVirtualizado(
+                            quantidade: filtrados.length,
+                            construirItem: (context, index) {
+                              final a = filtrados[index];
+                              return ItemCascata(
+                                indice: index,
+                                child: ItemLista(
+                                  titulo: a.nome,
+                                  subtitulo: _subtitulo(a),
+                                ),
+                              );
+                            },
+                          ),
                         );
                       },
                     ),

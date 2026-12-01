@@ -9,7 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared/dtos/aula_serializer.dart' show dataParaJson;
 
 import '../../../core/design_system/components/barra_navegacao.dart';
-import '../../../core/design_system/components/botao_sair.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/linha_marca_cabecalho.dart';
 import '../../../core/design_system/components/texto_data_cabecalho.dart';
 import '../../../core/state/estado_async.dart';
 import '../../../core/theme/app_colors.dart';
@@ -17,6 +18,7 @@ import '../../../core/utils/datas.dart';
 import '../data/aulas_professor_repository.dart';
 import '../state/aulas_providers.dart';
 import '../widgets/cartao_aula.dart';
+import '../widgets/esqueleto_minha_agenda.dart';
 import 'detalhe_aula_screen.dart';
 
 // Cores e fonte do manual de marca, só no seletor de dia (como na agenda do aluno).
@@ -64,24 +66,7 @@ class MinhaAgendaScreen extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 4, 0),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Minha agenda',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ),
-                    const BotaoSair(),
-                  ],
-                ),
-              ),
+              const _CabecalhoMinhaAgenda(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                 child: Row(
@@ -127,23 +112,33 @@ class MinhaAgendaScreen extends ConsumerWidget {
                       ref.invalidate(agendaProfessorProvider),
                   vazio: (a) => a.aulas.isEmpty,
                   textoVazio: 'Nenhuma aula hoje.',
-                  dados: (a) => ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    children: [
-                      for (final aula in a.aulas) ...[
-                        CartaoAula(
-                          horario: aula.horario,
-                          modalidade: aula.modalidade,
-                          tipo: aula.tipo,
-                          professor: aula.professor,
-                          vagasOcupadas: aula.vagasOcupadas,
-                          vagasTotais: aula.vagasTotais,
-                          status: aula.status,
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DetalheAulaScreen(idAula: aula.idAula))),
-                        ),
-                        const SizedBox(height: 12),
+                  // Cards fictícios com a mesma altura.
+                  esqueleto: const EsqueletoMinhaAgenda(),
+                  // Cascata ao abrir e a cada dia novo.
+                  dados: (a) => EntradaCascata(
+                    chave: a.data,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      children: [
+                        for (final (i, aula) in a.aulas.indexed)
+                          ItemCascata(
+                            indice: i,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: CartaoAula(
+                                horario: aula.horario,
+                                modalidade: aula.modalidade,
+                                tipo: aula.tipo,
+                                professor: aula.professor,
+                                vagasOcupadas: aula.vagasOcupadas,
+                                vagasTotais: aula.vagasTotais,
+                                status: aula.status,
+                                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DetalheAulaScreen(idAula: aula.idAula))),
+                              ),
+                            ),
+                          ),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -228,6 +223,36 @@ class MinhaAgendaScreen extends ConsumerWidget {
         ),
       ),
       child: child ?? const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Cabeçalho da Minha agenda: símbolo da marca centralizado numa linha
+/// própria, com o Sair à direita, e o título em tamanho normal logo abaixo.
+class _CabecalhoMinhaAgenda extends StatelessWidget {
+  const _CabecalhoMinhaAgenda();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LinhaMarcaCabecalho(),
+          Padding(
+            padding: EdgeInsets.only(left: 16),
+            child: Text(
+              'Minha agenda',
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+                color: Colors.black87,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

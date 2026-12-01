@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/components/texto_data_cabecalho.dart';
 import '../../../core/utils/datas.dart';
 import '../data/aulas_admin_data.dart';
@@ -96,9 +99,9 @@ class TelaAulasAdmin extends StatelessWidget {
   Widget _conteudo() {
     switch (estado) {
       case EstadoAulasAdmin.carregando:
-        return const Padding(
-          padding: EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator(color: _verde)),
+        return const EsqueletoCards(
+          rotulo: 'Carregando aulas',
+          recuoLateral: false,
         );
       case EstadoAulasAdmin.erro:
       case EstadoAulasAdmin.semConexao:
@@ -146,18 +149,25 @@ class TelaAulasAdmin extends StatelessWidget {
             ),
           );
         }
-        return Column(
-          children: [
-            for (var i = 0; i < aulas.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
-              _CartaoAula(
-                aula: aulas[i],
-                onTap: onAbrirAula == null
-                    ? null
-                    : () => onAbrirAula!(aulas[i].id),
-              ),
+        // Troca de dia passa pelo carregando e remonta o grupo.
+        return EntradaCascata(
+          chave: aulas,
+          child: Column(
+            children: [
+              for (var i = 0; i < aulas.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                ItemCascata(
+                  indice: i,
+                  child: _CartaoAula(
+                    aula: aulas[i],
+                    onTap: onAbrirAula == null
+                        ? null
+                        : () => onAbrirAula!(aulas[i].id),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         );
     }
   }
@@ -172,19 +182,24 @@ class _CartaoAula extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final riscado = aula.cancelada;
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(9),
-      child: InkWell(
+    // Encolhe ao pressionar, só com ação.
+    return EscalaToque(
+      ativo: onTap != null,
+      builder: (context, aoPressionar) => Material(
+        color: Colors.white,
         borderRadius: BorderRadius.circular(9),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(color: const Color(0xFFBECBC8)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: onTap,
+          onHighlightChanged: aoPressionar,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0xFFBECBC8)),
+            ),
+            child: _conteudo(riscado),
           ),
-          child: _conteudo(riscado),
         ),
       ),
     );

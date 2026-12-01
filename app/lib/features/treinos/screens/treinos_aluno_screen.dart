@@ -5,6 +5,7 @@ import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/badge_status.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/state/estado_async.dart';
 import '../../../core/utils/nomes.dart';
@@ -35,34 +36,41 @@ class TreinosAlunoScreen extends ConsumerWidget {
           aoTentarNovamente: () =>
               ref.invalidate(treinosDoAlunoProvider(idAluno)),
           textoVazio: 'Este aluno ainda não tem treinos.',
-          dados: (lista) => ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            children: [
-              CartaoLista(
-                itens: [
-                  for (final t in lista)
-                    ItemLista(
-                      titulo: t.nome,
-                      trailing: BadgeStatus(
-                        texto: t.concluidoHoje
-                            ? 'Concluído hoje'
-                            : 'Não executado',
-                        destaque: t.concluidoHoje,
-                      ),
-                      onTap: () => Navigator.of(context).push<void>(
-                        MaterialPageRoute(
-                          builder: (_) => DetalheTreinoProfessor(
-                            id: int.parse(t.id),
-                            livre: false,
+          // Treinos entram em cascata.
+          dados: (lista) => EntradaCascata(
+            chave: idAluno,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              children: [
+                CartaoLista(
+                  itens: [
+                    for (final (i, t) in lista.indexed)
+                      ItemCascata(
+                        indice: i,
+                        child: ItemLista(
+                          titulo: t.nome,
+                          trailing: BadgeStatus(
+                            texto: t.concluidoHoje
+                                ? 'Concluído hoje'
+                                : 'Não executado',
+                            destaque: t.concluidoHoje,
+                          ),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => DetalheTreinoProfessor(
+                                id: int.parse(t.id),
+                                livre: false,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const TextoApoio('Toque no treino para ver os exercícios.'),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const TextoApoio('Toque no treino para ver os exercícios.'),
+              ],
+            ),
           ),
         ),
       ),
