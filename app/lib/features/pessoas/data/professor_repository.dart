@@ -23,7 +23,7 @@ class Professor {
         email: json['email'] as String,
         telefone: json['telefone'] as String,
         status: json['status'] as bool,
-        // Só o GET do admin traz cpf e endereço; o PATCH devolve sem eles.
+        // O GET do cadastro inclui CPF e endereço.
         cpf: json['cpf'] as String?,
         endereco: json['endereco'] as Map<String, dynamic>?,
         desde: Datas.diaMesAno(json['data_cadastro'] as String?),
@@ -74,7 +74,7 @@ class ProfessorRepository {
     return Professor.fromJson(json);
   }
 
-  /// `GET /professor/<id>` do admin: dados, CPF e endereço.
+  /// `GET /professor/<id>` para o administrador ou o próprio professor.
   Future<Professor> buscar(int idProfessor) async {
     final json = await _api.get('/professor/$idProfessor');
     try {

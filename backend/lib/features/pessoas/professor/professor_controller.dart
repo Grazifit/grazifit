@@ -166,13 +166,14 @@ class ProfessorController {
     }
   }
 
-  /// Cadastro completo, com CPF e endereco. So admin, checado aqui e no service.
+  /// Cadastro completo para o administrador ou o próprio professor.
   Future<Response> _buscarPorId(Request request, String id) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
-    final negado = _negarSeNaoAdmin(identidade);
-    if (negado != null) return negado;
     final idProfessor = int.tryParse(id);
+    if (!podeAcessarCadastroProfessor(identidade, idProfessor)) {
+      return _envelope(403, CodigoErro.acessoNegado);
+    }
     if (idProfessor == null) return _erroDeForma('Id inválido.');
 
     try {
@@ -192,13 +193,20 @@ class ProfessorController {
   Future<Response> _atualizar(Request request, String id) async {
     final identidade = identidadeDaRequisicao(request);
     if (identidade == null) return _envelope(401, CodigoErro.tokenInvalido);
-    final negado = _negarSeNaoAdmin(identidade);
-    if (negado != null) return negado;
     final idProfessor = int.tryParse(id);
+    if (!podeAcessarCadastroProfessor(identidade, idProfessor)) {
+      return _envelope(403, CodigoErro.acessoNegado);
+    }
     if (idProfessor == null) return _erroDeForma('Id inválido.');
 
     final payload = await _lerCorpo(request);
     if (payload == null) return _erroDeForma('JSON inválido.');
+
+    const camposDoPerfil = {'nome', 'telefone', EnderecoDto.chave};
+    if (identidade.papel == Papel.professor &&
+        payload.keys.any((campo) => !camposDoPerfil.contains(campo))) {
+      return _envelope(403, CodigoErro.acessoNegado);
+    }
 
     if (payload.containsKey('senha')) {
       return _campoInvalido(

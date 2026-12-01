@@ -73,9 +73,9 @@ class _ServicoGestao implements ProfessorService {
   int? idSenhaRecebida;
   int? idDeletado;
 
-  ProfessorData _achar(Identidade identidade, int idProfessor) {
+  ProfessorData _achar(Identidade identidade, int idProfessor, {bool proprio = false}) {
     chamadas++;
-    exigirAdmin(identidade);
+    if (!proprio) exigirAdmin(identidade);
     final professor = professores[idProfessor];
     if (professor == null) throw const ProfessorNotFoundException();
     return professor;
@@ -86,7 +86,7 @@ class _ServicoGestao implements ProfessorService {
     Identidade identidade,
     int idProfessor,
   ) async {
-    final professor = _achar(identidade, idProfessor);
+    final professor = _achar(identidade, idProfessor, proprio: true);
     final idEndereco = professor.idEndereco;
     return (
       professor: professor,
@@ -111,7 +111,7 @@ class _ServicoGestao implements ProfessorService {
     bool? status,
     EnderecoDto? endereco,
   }) async {
-    final anterior = _achar(identidade, idProfessor);
+    final anterior = _achar(identidade, idProfessor, proprio: true);
     enderecoAtualizacao = endereco;
     return professores[idProfessor] = ProfessorData(
       dataCadastro: PgDate.fromDateTime(DateTime(2025, 3, 12)),
@@ -269,6 +269,40 @@ void main() {
       expect(resposta.statusCode, 401);
       expect((await _lerJson(resposta))['codigo'], 'TOKEN_INVALIDO');
     });
+  });
+
+  test('professor abre o próprio cadastro e só pode salvar nome, telefone e endereço', () async {
+    const titular = Identidade(id: 1, papel: Papel.professor);
+    service.professores[1] = _professor1(idEndereco: 9);
+    service.enderecos[9] = _enderecoBanco();
+    final leitura = await _requisitar(controller, 'GET', '/professor/1', identidade: titular);
+    expect(leitura.statusCode, 200);
+    final perfil = await _lerJson(leitura);
+    expect(perfil['cpf'], '52998224725');
+    expect((perfil['endereco'] as Map)['rua'], 'Rua das Flores');
+    expect(perfil.containsKey('senha_hash'), isFalse);
+
+    final edicao = await _requisitar(
+      controller, 'PATCH', '/professor/1', identidade: titular,
+      corpo: {'nome': 'Carla Atualizada', 'endereco': _enderecoValido()},
+    );
+    expect(edicao.statusCode, 200);
+    expect((await _lerJson(edicao))['nome'], 'Carla Atualizada');
+    expect(service.enderecoAtualizacao?.rua, 'Rua das Flores');
+
+    for (final campo in ['cpf', 'email', 'senha', 'status', 'id_endereco']) {
+      final negado = await _requisitar(
+        controller, 'PATCH', '/professor/1', identidade: titular,
+        corpo: {campo: null},
+      );
+      expect(negado.statusCode, 403, reason: campo);
+    }
+    final outro = await _requisitar(
+      controller, 'PATCH', '/professor/1', identidade: _professor,
+      corpo: {'nome': 'Outro'},
+    );
+    expect(outro.statusCode, 403);
+    expect(service.chamadas, 2);
   });
 
   group('edicao do endereco pelo admin', () {

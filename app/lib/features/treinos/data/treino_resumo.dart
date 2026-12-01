@@ -1,8 +1,13 @@
-/// Modelos da lista de treinos do aluno, como a tela espera receber.
-///
-/// ATENÇÃO: as chaves usadas nos `fromJson` (professor, treinosDoProfessor,
-/// treinosLivres, id, nome, objetivo) são uma suposição. Ajuste para os nomes
-/// reais que o backend devolve.
+String rotuloTipoTreino(String tipo) => switch (tipo) {
+  'forca' => 'Força',
+  'hipertrofia' => 'Hipertrofia',
+  'resistencia' => 'Resistência',
+  'cardio' => 'Cardio',
+  'mobilidade' => 'Mobilidade',
+  _ => tipo,
+};
+
+/// Treino exibido na lista do aluno.
 class TreinoResumo {
   final String id;
   final String nome;
@@ -16,16 +21,16 @@ class TreinoResumo {
 
   factory TreinoResumo.fromJson(Map<String, dynamic> json) {
     return TreinoResumo(
-      id: json['id'].toString(),
+      id: (json['id_treino'] as int).toString(),
       nome: json['nome'] as String,
-      objetivo: json['objetivo'] as String,
+      objetivo: rotuloTipoTreino(json['tipo'] as String),
     );
   }
 }
 
 class TreinosDoAluno {
-  /// Professor que montou os [treinosDoProfessor].
-  final String professor;
+  /// Nome exibido quando todos os personalizados são do mesmo professor.
+  final String? professor;
   final List<TreinoResumo> treinosDoProfessor;
   final List<TreinoResumo> treinosLivres;
 
@@ -34,17 +39,4 @@ class TreinosDoAluno {
     required this.treinosDoProfessor,
     required this.treinosLivres,
   });
-
-  factory TreinosDoAluno.fromJson(Map<String, dynamic> json) {
-    List<TreinoResumo> lista(String chave) =>
-        ((json[chave] as List<dynamic>?) ?? const [])
-            .map((e) => TreinoResumo.fromJson(e as Map<String, dynamic>))
-            .toList();
-
-    return TreinosDoAluno(
-      professor: json['professor'] as String,
-      treinosDoProfessor: lista('treinosDoProfessor'),
-      treinosLivres: lista('treinosLivres'),
-    );
-  }
 }

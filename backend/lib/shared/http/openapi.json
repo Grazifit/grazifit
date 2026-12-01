@@ -198,7 +198,7 @@
       "get": {
         "tags": ["Professores"],
         "summary": "Consultar professor",
-        "description": "Perfil permitido: administrador.",
+        "description": "O administrador consulta qualquer cadastro. O professor consulta o próprio. A resposta inclui CPF, data de cadastro e endereço, quando cadastrado.",
         "parameters": [{"$ref":"#/components/parameters/Id"}],
         "responses": {
           "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Professor"}}}},
@@ -212,7 +212,7 @@
       "patch": {
         "tags": ["Professores"],
         "summary": "Atualizar professor",
-        "description": "Perfil permitido: administrador.",
+        "description": "O administrador atualiza qualquer cadastro. No próprio perfil, o professor pode atualizar nome, telefone e endereço.",
         "parameters": [{"$ref":"#/components/parameters/Id"}],
         "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProfessorAtualizar"}}}},
         "responses": {
