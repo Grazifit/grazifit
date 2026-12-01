@@ -9,6 +9,7 @@ import '../../vinculos/screens/novo_vinculo_screen.dart';
 import '../../vinculos/state/vinculos_providers.dart';
 import '../state/treino_livre_detalhe_admin_state.dart';
 import '../state/treinos_livres_admin_state.dart';
+import '../state/treinos_providers.dart';
 import '../state/treinos_personalizados_admin_state.dart';
 import 'montar_treino_livre_admin_screen.dart';
 import 'pagina_montar_treino_livre_admin.dart';
@@ -40,7 +41,7 @@ class _PaginaTreinosProfessorState
   Future<void> _abrirTreino(int id, {required bool livre}) async {
     final aplicado = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => _DetalheTreinoProfessor(id: id, livre: livre),
+        builder: (_) => DetalheTreinoProfessor(id: id, livre: livre),
       ),
     );
     if (mounted && aplicado == true) _abrirAba(_Aba.personalizados);
@@ -111,8 +112,8 @@ class _PaginaTreinosProfessorState
   }
 }
 
-class _DetalheTreinoProfessor extends ConsumerWidget {
-  const _DetalheTreinoProfessor({required this.id, required this.livre});
+class DetalheTreinoProfessor extends ConsumerWidget {
+  const DetalheTreinoProfessor({super.key, required this.id, required this.livre});
 
   final int id;
   final bool livre;
@@ -223,6 +224,7 @@ class _PaginaMontarTreinoProfessorState
       );
       if (!context.mounted) return;
       ref.invalidate(treinosPersonalizadosAdminProvider);
+      ref.invalidate(treinosDoAlunoProvider(draft.idAluno!));
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(const SnackBar(content: Text(_mensagemAplicado)));

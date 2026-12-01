@@ -140,6 +140,8 @@ void main() {
       expect(find.text('Supino reto'), findsOneWidget);
       expect(find.text('Agachamento'), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text('Personalizados'), findsNothing);
+      expect(find.text('Treinos livres'), findsNothing);
       await tester.tap(find.text('Supino reto'));
       await avancar(tester);
 

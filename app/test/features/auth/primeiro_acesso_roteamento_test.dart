@@ -51,7 +51,7 @@ void _ligarRepositorios() {
   );
 }
 
-Future<void> _entrarComo(WidgetTester tester, {required bool primeiroAcesso}) async {
+Future<ProviderContainer> _entrarComo(WidgetTester tester, {required bool primeiroAcesso}) async {
   _ligarRepositorios();
   tester.view.physicalSize = const Size(430, 1000);
   tester.view.devicePixelRatio = 1;
@@ -79,6 +79,7 @@ Future<void> _entrarComo(WidgetTester tester, {required bool primeiroAcesso}) as
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
+  return container;
 }
 
 Future<void> _assentar(WidgetTester tester) => tester.pumpAndSettle();
@@ -96,6 +97,17 @@ Iterable<http.Request> _postsDoAcesso() => _enviadas.where(
 );
 
 void main() {
+  testWidgets('rota direta exige concluir as boas-vindas da sessao', (tester) async {
+    final container = await _entrarComo(tester, primeiroAcesso: true);
+    container.read(routerProvider).go('/aluno');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TelaBoasVindasAluno), findsOneWidget);
+    await tester.tap(find.text('Preencher depois'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TelaAgendaAluno), findsOneWidget);
+  });
+
   testWidgets('primeiro acesso do aluno abre as boas-vindas antes da Agenda', (
     tester,
   ) async {

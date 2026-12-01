@@ -1,22 +1,19 @@
-// app/lib/features/treinos/screens/montar_treino_screen.dart
-//
-// PROTÓTIPO VISUAL — sem integração com backend. Dados fictícios do mockup.
-// Integração com o backend: ver docs/handoff-front-professor.md
-//
-// Montar treino (professor): nome, aluno, tipo, lista reordenável de
-// exercícios e "Salvar treino". Aberta por "Montar novo treino" em
-// Treinos do aluno.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/data/repositorios.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_texto.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
-import '../../../core/state/estado_async.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../../vinculos/state/vinculos_providers.dart';
+import '../state/treinos_providers.dart';
+import 'montar_treino_livre_admin_screen.dart';
+import 'pagina_montar_treino_livre_admin.dart';
+import 'pagina_treinos_personalizados_admin.dart';
 
 class MontarTreinoScreen extends ConsumerStatefulWidget {
   const MontarTreinoScreen({super.key, required this.idAluno});
@@ -24,20 +21,22 @@ class MontarTreinoScreen extends ConsumerStatefulWidget {
   final int idAluno;
 
   @override
-  ConsumerState<MontarTreinoScreen> createState() =>
-      _MontarTreinoScreenState();
+  ConsumerState<MontarTreinoScreen> createState() => _MontarTreinoScreenState();
 }
 
 class _MontarTreinoScreenState extends ConsumerState<MontarTreinoScreen> {
-  static const _tipos = ['Força', 'Hipertrofia', 'Cardio'];
+  static const _tipos = [
+    TipoTreinoLivreAdmin.forca,
+    TipoTreinoLivreAdmin.hipertrofia,
+    TipoTreinoLivreAdmin.cardio,
+  ];
 
   final _nomeController = TextEditingController();
   int _tipo = 0;
 
-  // TODO(backend): exercícios vêm da feature exercicios (catálogo); séries,
-  // repetições e carga ficam em treino_exercicio. Começa vazio: a escolha de
-  // exercício depende do catálogo, que ainda não existe.
-  final _exercicios = <_Exercicio>[];
+  final _exercicios = <({Object chave, ExercicioTreinoLivreAdmin exercicio})>[];
+  bool _adicionando = false;
+  bool _salvando = false;
 
   @override
   void dispose() {
@@ -52,137 +51,177 @@ class _MontarTreinoScreenState extends ConsumerState<MontarTreinoScreen> {
     });
   }
 
-  // TODO(backend): salvar cria treino + treino_exercicio para `widget.idAluno`
-  // (aluno com vínculo ativo). Ainda não há endpoint.
-  void _salvar() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(TextosEstado.pendente)),
-    );
+  Future<void> _adicionar() async {
+    setState(() => _adicionando = true);
+    try {
+      final exercicio = await escolherExercicioParaTreino(
+        context,
+        somenteLeitura: true,
+      );
+      if (mounted && exercicio != null) {
+        setState(
+          () => _exercicios.add((chave: Object(), exercicio: exercicio)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _adicionando = false);
+    }
+  }
+
+  Future<void> _salvar() async {
+    if (_salvando) return;
+    final nome = _nomeController.text.trim();
+    if (nome.isEmpty || nome.length > 120) {
+      _avisar('Informe um nome de até 120 caracteres.');
+      return;
+    }
+
+    setState(() => _salvando = true);
+    try {
+      await Repositorios.treinosProfessor.criarTreinoPersonalizado(
+        nome: nome,
+        tipo: _tipos[_tipo].codigo,
+        idAluno: widget.idAluno,
+        exercicios: exerciciosParaRepositorio([
+          for (final item in _exercicios) item.exercicio,
+        ]),
+      );
+      if (!mounted) return;
+      ref.invalidate(treinosDoAlunoProvider(widget.idAluno));
+      ref.invalidate(treinosPersonalizadosAdminProvider);
+      _avisar('Treino salvo.');
+      Navigator.of(context).pop(true);
+    } on ApiException catch (erro) {
+      if (mounted) _avisar(mensagemDoErro(erro));
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  void _avisar(String texto) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(texto)));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-        appBar: appBarInterna(context, 'Montar treino'),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-            children: [
-              CampoTexto(
-                label: 'Nome do treino',
-                controller: _nomeController,
-                helper: 'Como o aluno verá',
-                textCapitalization: TextCapitalization.sentences,
+    final tela = Scaffold(
+      appBar: appBarInterna(context, 'Montar treino'),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          children: [
+            CampoTexto(
+              label: 'Nome do treino',
+              controller: _nomeController,
+              helper: 'Como o aluno verá',
+              textCapitalization: TextCapitalization.sentences,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Aluno',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'Aluno',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
               ),
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  ref.watch(alunoDetalheProvider(widget.idAluno)).valueOrNull?.nome ??
-                      '—',
-                  style: const TextStyle(fontSize: 15, color: Colors.black87),
-                ),
+              child: Text(
+                ref
+                        .watch(alunoDetalheProvider(widget.idAluno))
+                        .valueOrNull
+                        ?.nome ??
+                    '—',
+                style: const TextStyle(fontSize: 15, color: Colors.black87),
               ),
-              const SizedBox(height: 20),
-              const Text(
-                'Tipo do treino',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Tipo do treino',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (var i = 0; i < _tipos.length; i++)
-                    _ChipTipo(
-                      rotulo: _tipos[i],
-                      selecionado: i == _tipo,
-                      onTap: () => setState(() => _tipo = i),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Exercícios',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 8),
-              ReorderableListView(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                onReorderItem: _reordenar,
-                children: [
-                  for (var i = 0; i < _exercicios.length; i++)
-                    _LinhaExercicio(
-                      key: ValueKey(_exercicios[i].nome),
-                      indice: i,
-                      exercicio: _exercicios[i],
-                      ultima: i == _exercicios.length - 1,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 48,
-                width: double.infinity,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: corInstitucional,
-                    side: const BorderSide(color: corInstitucional),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (var i = 0; i < _tipos.length; i++)
+                  _ChipTipo(
+                    rotulo: _tipos[i].rotulo,
+                    selecionado: i == _tipo,
+                    onTap: () => setState(() => _tipo = i),
                   ),
-                  // TODO: abrir a escolha de exercício quando a tela existir.
-                  onPressed: () {},
-                  child: const Text(
-                    'Adicionar exercício',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ],
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'Exercícios',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.black87,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ReorderableListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorderItem: _reordenar,
+              children: [
+                for (var i = 0; i < _exercicios.length; i++)
+                  _LinhaExercicio(
+                    key: ObjectKey(_exercicios[i].chave),
+                    indice: i,
+                    exercicio: _exercicios[i].exercicio,
+                    ultima: i == _exercicios.length - 1,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 48,
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: corInstitucional,
+                  side: const BorderSide(color: corInstitucional),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
+                onPressed: _adicionando ? null : _adicionar,
+                child: const Text(
+                  'Adicionar exercício',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-        bottomNavigationBar: BarraAcaoInferior(
-          texto: 'Salvar treino',
-          onPressed: _salvar,
-        ),
-      );
+      ),
+      bottomNavigationBar: BarraAcaoInferior(
+        texto: 'Salvar treino',
+        onPressed: _salvando ? null : _salvar,
+      ),
+    );
+    return PopScope(
+      canPop: !_salvando,
+      child: AbsorbPointer(absorbing: _salvando, child: tela),
+    );
   }
-}
-
-class _Exercicio {
-  const _Exercicio(this.nome, this.series, this.repeticoes, this.cargaKg);
-
-  final String nome;
-  final int series;
-  final int repeticoes;
-  final int cargaKg;
-
-  String get resumo => '$series × $repeticoes · $cargaKg kg';
 }
 
 class _LinhaExercicio extends StatelessWidget {
@@ -194,7 +233,7 @@ class _LinhaExercicio extends StatelessWidget {
   });
 
   final int indice;
-  final _Exercicio exercicio;
+  final ExercicioTreinoLivreAdmin exercicio;
   final bool ultima;
 
   @override

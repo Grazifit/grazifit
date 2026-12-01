@@ -20,9 +20,14 @@ import '../../vinculos/state/vinculos_providers.dart';
 import '../data/avaliacao_repository.dart';
 
 class AvaliacaoFisicaProfessorScreen extends ConsumerStatefulWidget {
-  const AvaliacaoFisicaProfessorScreen({super.key, required this.idAluno});
+  const AvaliacaoFisicaProfessorScreen({
+    super.key,
+    required this.idAluno,
+    this.nomeAluno,
+  });
 
   final int idAluno;
+  final String? nomeAluno;
 
   @override
   ConsumerState<AvaliacaoFisicaProfessorScreen> createState() =>
@@ -192,10 +197,8 @@ class _AvaliacaoFisicaProfessorScreenState
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             children: [
               Text(
-                ref
-                        .watch(alunoDetalheProvider(widget.idAluno))
-                        .valueOrNull
-                        ?.nome ??
+                widget.nomeAluno ??
+                    ref.watch(alunoDetalheProvider(widget.idAluno)).valueOrNull?.nome ??
                     '—',
                 style: const TextStyle(
                   fontSize: 18,

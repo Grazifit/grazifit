@@ -6,6 +6,7 @@ abstract final class Rotas {
   static const aluno = '/aluno';
   static const professor = '/professor';
   static const admin = '/admin';
+  static const cronogramasAdmin = '$admin/cronogramas';
 
   /// Boas-vindas do primeiro acesso do aluno, antes da Agenda.
   static const boasVindasAluno = '/aluno/boas-vindas';

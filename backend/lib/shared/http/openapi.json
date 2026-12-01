@@ -990,8 +990,8 @@
       "get": {
         "tags": ["Treinos"],
         "summary": "Histórico de treinos do aluno",
-        "description": "Execuções do aluno logado nos últimos 30 dias (hoje e os 29 anteriores), da mais recente para a mais antiga. Só o perfil aluno; cada aluno vê apenas as próprias.",
-        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"}],
+        "description": "Execuções nos últimos 30 dias, da mais recente para a mais antiga. Aluno consulta as próprias. Professor informa id_aluno de aluno com vínculo ativo e consulta execuções de treinos livres e dos personalizados do próprio professor.",
+        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"},{"name":"id_aluno","in":"query","description":"Obrigatório para o professor. O aluno só pode informar o próprio ID.","schema":{"type":"integer","minimum":1}}],
         "responses": {
           "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaExecucaoTreino"}}}},
           "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
