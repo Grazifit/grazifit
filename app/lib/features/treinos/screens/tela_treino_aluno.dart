@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../data/treino_resumo.dart';
 import '../data/treinos_repository.dart';
 import 'tela_detalhe_treino_aluno.dart';
+import 'tela_historico_treinos_aluno.dart';
 import '../../pessoas/screens/tela_perfil_aluno.dart';
 import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../../core/design_system/components/botao_sair.dart';
@@ -63,7 +64,9 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
   }
 
   void _abrirHistorico() {
-    // TODO: navegar para a tela de histórico de treinos.
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const TelaHistoricoTreinosAluno()),
+    );
   }
 
   @override
