@@ -39,19 +39,22 @@ Map<String, dynamic> _aulaJson({int status = 1}) => {
 };
 
 void main() {
-  test('buscarAulas envia o dia e a categoria e lê o status da aula', () async {
-    late http.Request enviado;
+  test('buscarAulas sincroniza recorrências antes de listar o dia', () async {
+    final enviados = <http.Request>[];
     final aulas = await _repo(
       (_) => http.Response(
         jsonEncode({
-          'itens': [_aulaJson()],
+          'itens': [_aulaJson()..['id_cronograma'] = 12],
         }),
         200,
       ),
-      (r) => enviado = r,
+      enviados.add,
     ).buscarAulas(data: DateTime(2026, 11, 29), categoria: 'pilates');
 
-    expect(enviado.method, 'GET');
+    expect(enviados.map((r) => r.method), ['POST', 'GET']);
+    expect(enviados.first.url.path, '/aulas/gerar-recorrencias');
+    expect(jsonDecode(enviados.first.body), {'data': '2026-11-29'});
+    final enviado = enviados.last;
     expect(enviado.url.path, '/aulas');
     expect(enviado.url.queryParameters['data'], '2026-11-29');
     expect(enviado.url.queryParameters['categoria'], 'pilates');

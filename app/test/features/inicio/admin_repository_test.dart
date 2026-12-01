@@ -9,6 +9,56 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('buscarAulas sincroniza a recorrência antes de carregar o dia', () async {
+    final requisicoes = <String>[];
+    final repositorio = AdminRepositoryHttp(ApiClient(
+      baseUrl: 'http://api.teste',
+      client: MockClient((request) async {
+        requisicoes.add('${request.method} ${request.url.path}');
+        if (request.method == 'POST') {
+          expect(jsonDecode(request.body), {'data': '2026-11-30'});
+          return http.Response('', 204);
+        }
+        expect(request.url.queryParameters['data'], '2026-11-30');
+        return http.Response(
+          jsonEncode({
+            'itens': [
+              {
+                'id_aula': 7,
+                'id_cronograma': 3,
+                'hora_inicio': '08:00',
+                'hora_fim': '09:00',
+                'categoria': 'pilates',
+                'tipo': 'coletiva',
+                'vagas_ocupadas': 0,
+                'vagas_maxima': 10,
+                'status': true,
+              },
+              {
+                'id_aula': 8,
+                'id_cronograma': null,
+                'hora_inicio': '10:00',
+                'hora_fim': '11:00',
+                'categoria': 'funcional',
+                'tipo': 'coletiva',
+                'vagas_ocupadas': 2,
+                'vagas_maxima': 10,
+                'status': true,
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    ));
+
+    final aulas = await repositorio.buscarAulas(DateTime(2026, 11, 30));
+
+    expect(requisicoes, ['POST /aulas/gerar-recorrencias', 'GET /aulas']);
+    expect(aulas.map((aula) => aula.id), [7, 8]);
+    expect(aulas.first.resumoVagas, '0 de 10 vagas');
+  });
+
   test('buscarUsuarios guarda o id_aluno e a situacao de cada aluno', () async {
     http.Request? enviada;
     final repositorio = AdminRepositoryHttp(

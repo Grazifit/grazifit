@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../exercicios/state/tipo_exercicio.dart';
 import '../data/treino_detalhe.dart';
 import '../data/treinos_repository.dart';
 
@@ -128,6 +129,7 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
   }
 
   Widget _buildConteudo(TreinoDetalhe treino) {
+    final professor = treino.professor;
     return Column(
       children: [
         Padding(
@@ -145,11 +147,15 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
                   style: const TextStyle(fontSize: 11, color: Colors.black54),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                'por ${treino.professor}',
-                style: const TextStyle(fontSize: 11.5, color: Colors.black54),
-              ),
+              if (professor != null && professor.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'por $professor',
+                    style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -157,11 +163,9 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
-                ),
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
@@ -263,15 +267,15 @@ class _TelaDetalheTreinoAlunoState extends State<TelaDetalheTreinoAluno> {
     );
   }
 
-  /// Ex.: "Agachamento livre · 3 × 12 · 40 kg".
   String _resumo(ExercicioTreino e) {
-    final partes = <String>[e.nome, '${e.series} × ${e.repeticoes}'];
-    if (e.carga != null) partes.add('${_formatarCarga(e.carga!)} kg');
-    return partes.join(' · ');
-  }
-
-  String _formatarCarga(double carga) {
-    if (carga % 1 == 0) return carga.toStringAsFixed(0);
-    return carga.toStringAsFixed(1).replaceAll('.', ',');
+    final prescricao = resumoDaPrescricao(
+      tipo: e.tipo,
+      series: e.series,
+      repeticoes: e.repeticoes,
+      carga: e.carga,
+      duracaoMinutos: e.duracaoMinutos,
+      duracaoSegundos: e.duracaoSegundos,
+    );
+    return '${e.nome} · $prescricao';
   }
 }

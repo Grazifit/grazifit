@@ -1,16 +1,14 @@
 // app/lib/features/pessoas/screens/editar_perfil_professor_screen.dart
 //
-// PROTÓTIPO VISUAL — sem integração com backend.
-// Integração com o backend: ver docs/handoff-front-professor.md
-//
 // Editar perfil do professor. Conforme o mockup:
-// - Nome e telefone são editáveis.
+// - Nome, telefone e endereço são editáveis.
 // - E-mail e CPF aparecem preenchidos, mas só a academia altera
 //   ("Alteração pela academia"), então ficam bloqueados.
 // - Endereço é o sub-form opcional compartilhado (EnderecoOpcional, D18).
 //
 // Sem campo de senha: o mockup desta tela não tem.
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,9 +19,9 @@ import '../../../core/utils/formatadores.dart';
 import '../../../core/utils/validadores.dart';
 import '../widgets/endereco_opcional.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
 import '../data/professor_repository.dart';
 import '../state/perfil_professor_providers.dart';
-import '../../../core/data/repositorios.dart';
 
 class EditarPerfilProfessorScreen extends ConsumerStatefulWidget {
   const EditarPerfilProfessorScreen({super.key, required this.professor});
@@ -39,14 +37,19 @@ class EditarPerfilProfessorScreen extends ConsumerStatefulWidget {
 class _EditarPerfilProfessorScreenState
     extends ConsumerState<EditarPerfilProfessorScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _endereco = EnderecoController();
+  late final Map<String, dynamic>? _enderecoOriginal;
   bool _salvando = false;
 
-  late final _nomeController =
-      TextEditingController(text: widget.professor.nome);
-  late final _telefoneController =
-      TextEditingController(text: widget.professor.telefone);
-  late final _emailController =
-      TextEditingController(text: widget.professor.email);
+  late final _nomeController = TextEditingController(
+    text: widget.professor.nome,
+  );
+  late final _telefoneController = TextEditingController(
+    text: Formatadores.telefone(widget.professor.telefone),
+  );
+  late final _emailController = TextEditingController(
+    text: widget.professor.email,
+  );
   late final _cpfController = TextEditingController(
     text: widget.professor.cpf == null
         ? ''
@@ -54,40 +57,49 @@ class _EditarPerfilProfessorScreenState
   );
 
   @override
+  void initState() {
+    super.initState();
+    _endereco.preencherCom(widget.professor.endereco);
+    _enderecoOriginal = _endereco.toJson();
+  }
+
+  @override
   void dispose() {
     _nomeController.dispose();
     _telefoneController.dispose();
     _emailController.dispose();
     _cpfController.dispose();
+    _endereco.dispose();
     super.dispose();
   }
 
-  // PATCH /professor/<id> aceita nome, email, telefone, senha e status, mas
-  // hoje só admin (L1). Aqui só nome e telefone são enviados. Limites do
-  // contrato: nome até 150, telefone até 20. Decidir se o telefone vai com
-  // máscara ou só dígitos (L5). Erros: escolher o texto pelo "codigo" do
-  // envelope, nunca pela mensagem.
   Future<void> _salvar() async {
     if (_salvando || !(_formKey.currentState?.validate() ?? false)) return;
     final mensagem = ScaffoldMessenger.of(context);
+    final endereco = _endereco.toJson();
+    if (endereco == null && _enderecoOriginal != null) {
+      mensagem.showSnackBar(
+        const SnackBar(content: Text('Preencha o endereço para salvar.')),
+      );
+      return;
+    }
     setState(() => _salvando = true);
     try {
-      await Repositorios.professores.atualizar(
+      await ref
+          .read(professorRepositoryProvider)
+          .atualizar(
             widget.professor.idProfessor,
             nome: _nomeController.text,
             telefone: _telefoneController.text,
+            endereco: mapEquals(endereco, _enderecoOriginal) ? null : endereco,
           );
+      if (!mounted) return;
       ref.invalidate(perfilProfessorProvider);
-      if (mounted) Navigator.of(context).pop();
-    } on ApiException {
+      Navigator.of(context).pop();
+    } on ApiException catch (erro) {
       if (!mounted) return;
       setState(() => _salvando = false);
-      // TODO(design): texto por código de erro; o mockup não define.
-      mensagem.showSnackBar(
-        const SnackBar(
-          content: Text('Não foi possível salvar. Tente novamente.'),
-        ),
-      );
+      mensagem.showSnackBar(SnackBar(content: Text(mensagemDoErro(erro))));
     }
   }
 
@@ -95,9 +107,9 @@ class _EditarPerfilProfessorScreenState
   // o campo é desativado por fora. Ideal: variante "bloqueado" no componente
   // (alteração de design system: pede aprovação do time).
   Widget _bloqueado(Widget campo) => Opacity(
-        opacity: 0.6,
-        child: IgnorePointer(child: ExcludeFocus(child: campo)),
-      );
+    opacity: 0.6,
+    child: IgnorePointer(child: ExcludeFocus(child: campo)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +158,7 @@ class _EditarPerfilProfessorScreenState
                   ),
                 ),
                 const SizedBox(height: 20),
-                const EnderecoOpcional(),
+                EnderecoOpcional(controller: _endereco),
               ],
             ),
           ),

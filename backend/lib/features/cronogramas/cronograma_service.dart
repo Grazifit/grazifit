@@ -18,6 +18,14 @@ class CronogramaService {
     'dias_semana',
     'status',
   };
+  static const _camposEditaveisComAulas = {
+    'hora_inicio',
+    'hora_fim',
+    'data_fim',
+    'vagas_maxima',
+    'dias_semana',
+    'status',
+  };
   Never _invalido(String campo) =>
       throw CronogramaException(CodigoErro.campoInvalido, campo: campo);
   void _forma(Map<String, dynamic> dados, {required bool parcial}) {
@@ -136,7 +144,10 @@ class CronogramaService {
       final completo = {...atual.dados, ...dados};
       _validar(completo);
       final somenteStatus = dados.keys.every((k) => k == 'status');
-      if (!somenteStatus && await repository.temAulas(id)) {
+      final alteraVinculo = dados.keys.any(
+        (campo) => !_camposEditaveisComAulas.contains(campo),
+      );
+      if (alteraVinculo && await repository.temAulas(id)) {
         throw const CronogramaException(CodigoErro.registroEmUso);
       }
       if (!somenteStatus || completo['status'] == true) {

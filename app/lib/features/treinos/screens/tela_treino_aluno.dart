@@ -149,6 +149,7 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
   }
 
   Widget _buildConteudo(TreinosDoAluno dados) {
+    final professor = dados.professor;
     final vazio =
         dados.treinosDoProfessor.isEmpty && dados.treinosLivres.isEmpty;
     return ListView(
@@ -167,7 +168,9 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
         else ...[
           if (dados.treinosDoProfessor.isNotEmpty) ...[
             _buildSecao(
-              'Feitos para você · ${dados.professor}',
+              professor == null || professor.isEmpty
+                  ? 'Feitos para você'
+                  : 'Feitos para você · $professor',
               dados.treinosDoProfessor,
             ),
             const SizedBox(height: 20),
@@ -191,11 +194,9 @@ class _TelaTreinosAlunoState extends State<TelaTreinosAluno> {
           style: const TextStyle(fontSize: 12, color: Colors.black54),
         ),
         const SizedBox(height: 8),
-        Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-          ),
+        Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(8),
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [

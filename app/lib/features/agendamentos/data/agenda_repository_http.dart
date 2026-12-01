@@ -24,10 +24,12 @@ class AgendaRepositoryHttp implements AgendaRepository {
     required DateTime data,
     String? categoria,
   }) async {
+    final dia = dataParaJson(data);
+    await _api.post('/aulas/gerar-recorrencias', {'data': dia});
     final json = await _api.get(
       '/aulas',
       query: {
-        'data': dataParaJson(data),
+        'data': dia,
         'limit': _limite,
         'categoria': ?categoria,
       },

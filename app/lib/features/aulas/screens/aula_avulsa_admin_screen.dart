@@ -9,8 +9,7 @@ import '../data/aula_avulsa_admin_data.dart';
 
 enum EstadoProfessoresAulaAvulsa { carregando, vazio, erro, semConexao, dados }
 
-/// Formulário Admin para criar uma aula sem cronograma.
-/// Dados e ações são recebidos por construtor, sem chamada de rede.
+/// Formulário Admin para cadastrar uma aula ou um cronograma semanal.
 class AulaAvulsaAdminScreen extends StatefulWidget {
   const AulaAvulsaAdminScreen({
     super.key,
@@ -18,6 +17,9 @@ class AulaAvulsaAdminScreen extends StatefulWidget {
     this.estadoProfessores = EstadoProfessoresAulaAvulsa.vazio,
     this.onTentarNovamente,
     this.onSalvar,
+    this.onSalvarRecorrencia,
+    this.onEditarCronograma,
+    this.recorrenciaInicial,
     this.agora = DateTime.now,
     this.inicial,
     this.titulo = 'Nova aula avulsa',
@@ -32,6 +34,14 @@ class AulaAvulsaAdminScreen extends StatefulWidget {
 
   /// Erro lançado aqui vira mensagem na tela; o formulário continua aberto.
   final Future<void> Function(NovaAulaAvulsaAdmin)? onSalvar;
+  final Future<void> Function(
+    NovaAulaAvulsaAdmin aula,
+    List<int> diasSemana,
+    DateTime? dataFim,
+  )?
+  onSalvarRecorrencia;
+  final VoidCallback? onEditarCronograma;
+  final ({List<int> diasSemana, DateTime? dataFim})? recorrenciaInicial;
   final DateTime Function() agora;
 
   /// Valores já preenchidos (edição); nulo = formulário vazio.
@@ -52,7 +62,7 @@ class AulaAvulsaAdminScreen extends StatefulWidget {
 class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   static const _laranja = Color(0xFFE97542);
   static const _cinza = Color(0xFF78827F);
-  // Cores e fonte do manual de marca, usadas só nos seletores de data e hora.
+  // Cores e fonte do manual de marca.
   static const _brandPrimary = Color(0xFF02594F);
   static const _branco = Color(0xFFFFFFFF);
   static const _n800 = Color(0xFF28312F);
@@ -60,6 +70,16 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   static const _n300 = Color(0xFFC0CBC8);
   static const _n500 = Color(0xFF6C7977);
   static const _fonte = 'Barlow';
+  static const _diasDaSemana = [
+    'Domingo',
+    'Segunda-feira',
+    'Terça-feira',
+    'Quarta-feira',
+    'Quinta-feira',
+    'Sexta-feira',
+    'Sábado',
+  ];
+  static final _ultimaData = DateTime(2100);
 
   final _formKey = GlobalKey<FormState>();
   late DateTime? _data = widget.inicial?.data;
@@ -72,9 +92,21 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   String? _erroData;
   String? _erroHorario;
   String? _erroVagas;
+  String? _erroDiasSemana;
+  String? _erroDataFim;
+  late bool _recorrente = _editandoCronograma;
+  late DateTime? _dataFim = widget.recorrenciaInicial?.dataFim;
+  late bool _semPrazo = _editandoCronograma && _dataFim == null;
+  late final _diasSelecionados =
+      widget.recorrenciaInicial?.diasSemana.toSet() ?? <int>{};
   bool _enviando = false;
 
   bool get _travado => widget.travarDataHorarioProfessor;
+  bool get _editandoCronograma => widget.recorrenciaInicial != null;
+  bool get _podeAtivarRecorrencia =>
+      widget.inicial == null && widget.onSalvarRecorrencia != null;
+  TipoAulaAvulsaAdmin? get _tipoAula =>
+      _recorrente ? TipoAulaAvulsaAdmin.emGrupo : _tipo;
 
   static TimeOfDay? _paraHora(String? hhmm) {
     if (hhmm == null) return null;
@@ -85,46 +117,179 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: appBarInterna(context, widget.titulo),
-        body: SafeArea(
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                _campoData(),
-                const SizedBox(height: 20),
-                _campoHorario(),
-                const SizedBox(height: 20),
-                _campoProfessor(),
-                const SizedBox(height: 20),
-                _campoCategoria(),
-                const SizedBox(height: 20),
-                _campoTipo(),
-                const SizedBox(height: 20),
-                _campoVagas(),
+      appBar: appBarInterna(context, widget.titulo),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              if (widget.onEditarCronograma != null) ...[
+                OutlinedButton.icon(
+                  onPressed: _enviando ? null : widget.onEditarCronograma,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _brandPrimary,
+                  ),
+                  icon: const Icon(Icons.repeat),
+                  label: const Text('Editar cronograma'),
+                ),
+                const SizedBox(height: 12),
               ],
-            ),
+              if (_editandoCronograma) ...[
+                const Text(
+                  'As alterações valem para as próximas aulas que forem geradas.',
+                  style: TextStyle(color: _cinza, fontSize: 14),
+                ),
+                const SizedBox(height: 12),
+              ],
+              _campoData(),
+              if (_podeAtivarRecorrencia || _editandoCronograma) ...[
+                const SizedBox(height: 12),
+                _campoRecorrencia(),
+              ],
+              const SizedBox(height: 20),
+              _campoHorario(),
+              const SizedBox(height: 20),
+              _campoProfessor(),
+              const SizedBox(height: 20),
+              _campoCategoria(),
+              const SizedBox(height: 20),
+              _campoTipo(),
+              const SizedBox(height: 20),
+              _campoVagas(),
+            ],
           ),
         ),
-        bottomNavigationBar: BarraAcaoInferior(
-          texto: widget.textoAcao,
-          onPressed: _enviando ? null : _salvar,
-        ),
-      );
+      ),
+      bottomNavigationBar: BarraAcaoInferior(
+        texto: widget.textoAcao,
+        onPressed: _enviando ? null : _salvar,
+      ),
+    );
   }
 
   Widget _campoData() {
-    final texto = _data == null
-        ? 'Selecionar data'
-        : '${_data!.day.toString().padLeft(2, '0')}/'
-              '${_data!.month.toString().padLeft(2, '0')}/'
-              '${_data!.year}';
+    final data = _data;
     return _CampoSelecao(
-      titulo: 'Data',
-      valor: texto,
+      titulo: _recorrente ? 'Data de início' : 'Data',
+      valor: data == null ? 'Selecionar data' : _formatarData(data),
       erro: _erroData,
-      onTap: _travado ? null : _selecionarData,
+      onTap: _travado || _editandoCronograma ? null : _selecionarData,
+    );
+  }
+
+  Widget _campoRecorrencia() {
+    final dataFim = _dataFim;
+    final erroDias = _erroDiasSemana;
+    const estiloRotulo = TextStyle(
+      fontFamily: _fonte,
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!_editandoCronograma)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            activeThumbColor: _brandPrimary,
+            activeTrackColor: _n300,
+            title: const Text('Ativar recorrência', style: estiloRotulo),
+            value: _recorrente,
+            onChanged: _enviando
+                ? null
+                : (valor) => setState(() {
+                    _recorrente = valor;
+                    if (_tipoAula == TipoAulaAvulsaAdmin.personal &&
+                        _vagas > 3) {
+                      _vagas = 3;
+                    }
+                    _erroDiasSemana = null;
+                    _erroDataFim = null;
+                    _erroHorario = null;
+                    _erroVagas = null;
+                  }),
+          ),
+        if (_recorrente) ...[
+          const SizedBox(height: 8),
+          const Text('Repetir toda semana', style: estiloRotulo),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 3,
+            runSpacing: 4,
+            children: [
+              for (final (dia, nome) in _diasDaSemana.indexed)
+                _botaoDia(dia, nome),
+            ],
+          ),
+          if (erroDias != null)
+            Text(
+              erroDias,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            activeColor: _brandPrimary,
+            title: const Text('Sem data de término', style: estiloRotulo),
+            value: _semPrazo,
+            onChanged: _enviando
+                ? null
+                : (valor) => setState(() {
+                    _semPrazo = valor ?? false;
+                    _erroDataFim = null;
+                  }),
+          ),
+          if (!_semPrazo)
+            _CampoSelecao(
+              titulo: 'Repetir até',
+              valor: dataFim == null
+                  ? 'Selecionar data final'
+                  : _formatarData(dataFim),
+              erro: _erroDataFim,
+              onTap: _enviando ? null : _selecionarDataFim,
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _botaoDia(int dia, String nome) {
+    final selecionado = _diasSelecionados.contains(dia);
+    return Tooltip(
+      message: nome,
+      child: Semantics(
+        selected: selecionado,
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.square(44),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: const CircleBorder(),
+            side: BorderSide(color: selecionado ? _brandAccent : _n300),
+            backgroundColor: selecionado ? _brandPrimary : _branco,
+            foregroundColor: selecionado ? _branco : _n800,
+            textStyle: const TextStyle(
+              fontFamily: _fonte,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          onPressed: _enviando
+              ? null
+              : () => setState(() {
+                  if (!_diasSelecionados.remove(dia)) {
+                    _diasSelecionados.add(dia);
+                  }
+                  _erroDiasSemana = null;
+                  _erroDataFim = null;
+                  _erroHorario = null;
+                }),
+          child: Text(nome[0]),
+        ),
+      ),
     );
   }
 
@@ -147,7 +312,8 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
     final habilitado =
         widget.estadoProfessores == EstadoProfessoresAulaAvulsa.dados &&
         widget.professores.isNotEmpty &&
-        !_travado;
+        !_travado &&
+        !_editandoCronograma;
     final textoEstado = switch (widget.estadoProfessores) {
       EstadoProfessoresAulaAvulsa.carregando => 'Carregando professores',
       EstadoProfessoresAulaAvulsa.vazio => 'Aguardando lista de professores',
@@ -160,6 +326,7 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<int>(
+          isExpanded: true,
           initialValue: _professorId,
           decoration: const InputDecoration(
             labelText: 'Professor',
@@ -207,12 +374,20 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
         for (final categoria in rotulosCategoriaAula.entries)
           DropdownMenuItem(value: categoria.key, child: Text(categoria.value)),
       ],
-      onChanged: (valor) => setState(() => _categoria = valor),
+      onChanged: _editandoCronograma
+          ? null
+          : (valor) => setState(() => _categoria = valor),
       validator: (valor) => valor == null ? 'Selecione a categoria' : null,
     );
   }
 
   Widget _campoTipo() {
+    if (_recorrente) {
+      return const Text(
+        'Tipo: Em grupo (aula recorrente)',
+        style: TextStyle(color: _cinza, fontSize: 14),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -267,7 +442,7 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
         ),
         const SizedBox(height: 6),
         Text(
-          _tipo == TipoAulaAvulsaAdmin.personal
+          _tipoAula == TipoAulaAvulsaAdmin.personal
               ? 'Personal comporta até 3 alunos'
               : 'Informe o total de vagas',
           style: const TextStyle(fontSize: 12, color: _cinza),
@@ -293,13 +468,34 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       context: context,
       initialDate: _data ?? hoje,
       firstDate: hoje,
-      lastDate: DateTime(2100),
+      lastDate: _ultimaData,
       builder: _temaMarca,
     );
     if (data == null || !mounted) return;
     setState(() {
       _data = data;
       _erroData = null;
+      _erroDataFim = null;
+      if (_dataFim?.isBefore(data) ?? false) _dataFim = null;
+    });
+  }
+
+  Future<void> _selecionarDataFim() async {
+    final hoje = DateUtils.dateOnly(widget.agora());
+    final primeiraData = _data ?? hoje;
+    final data = await showDatePicker(
+      context: context,
+      initialDate:
+          _dataFim ?? (primeiraData.isBefore(hoje) ? hoje : primeiraData),
+      firstDate: primeiraData,
+      lastDate: _editandoCronograma ? DateTime(9999, 12, 31) : _ultimaData,
+      helpText: 'Data final da recorrência',
+      builder: _temaMarca,
+    );
+    if (data == null || !mounted) return;
+    setState(() {
+      _dataFim = data;
+      _erroDataFim = null;
     });
   }
 
@@ -439,7 +635,7 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
   void _alterarVagas(int incremento) {
     setState(() {
       final novoTotal = _vagas + incremento;
-      _vagas = _tipo == TipoAulaAvulsaAdmin.personal && novoTotal > 3
+      _vagas = _tipoAula == TipoAulaAvulsaAdmin.personal && novoTotal > 3
           ? 3
           : novoTotal;
       _erroVagas = null;
@@ -457,11 +653,16 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       return 'O fim deve ser depois do início';
     }
     final agora = widget.agora();
-    final hoje = data != null &&
+    final hoje =
+        data != null &&
         data.year == agora.year &&
         data.month == agora.month &&
         data.day == agora.day;
-    if (hoje && _minutos(inicio) < agora.hour * 60 + agora.minute) {
+    final temAulaHoje =
+        !_editandoCronograma &&
+        hoje &&
+        (!_recorrente || _diasSelecionados.contains(agora.weekday % 7));
+    if (temAulaHoje && _minutos(inicio) < agora.hour * 60 + agora.minute) {
       return 'O horário de início já passou';
     }
     return null;
@@ -469,38 +670,66 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
 
   int _minutos(TimeOfDay hora) => hora.hour * 60 + hora.minute;
 
+  String? _validarDataFim() {
+    if (!_recorrente || _semPrazo) return null;
+    final fim = _dataFim;
+    if (fim == null) return 'Selecione a data final da recorrência';
+    final inicio = _data;
+    if (inicio == null) return null;
+    for (final dia in _diasSelecionados) {
+      final diasAteOcorrencia = (dia - inicio.weekday) % 7;
+      if (DateUtils.addDaysToDate(inicio, diasAteOcorrencia).isAfter(fim)) {
+        return 'Escolha uma data final que inclua todos os dias selecionados';
+      }
+    }
+    return null;
+  }
+
   Future<void> _salvar() async {
+    if (_enviando) return;
     final valido = _formKey.currentState?.validate() ?? false;
     setState(() {
       _erroData = _data == null ? 'Selecione a data' : null;
       _erroHorario = _validarHorario();
       _erroVagas = _vagas < 1 ? 'Informe ao menos uma vaga' : null;
+      _erroDiasSemana = _recorrente && _diasSelecionados.isEmpty
+          ? 'Selecione pelo menos um dia da semana'
+          : null;
+      _erroDataFim = _validarDataFim();
     });
-    final callback = widget.onSalvar;
+    final tipo = _tipoAula;
     if (!valido ||
         _erroData != null ||
         _erroHorario != null ||
         _erroVagas != null ||
-        _tipo == null ||
+        _erroDiasSemana != null ||
+        _erroDataFim != null ||
+        tipo == null ||
         _professorId == null ||
-        _categoria == null ||
-        callback == null) {
+        _categoria == null) {
       return;
     }
 
     setState(() => _enviando = true);
     try {
-      await callback(
-        NovaAulaAvulsaAdmin(
-          data: _data!,
-          horaInicio: _formatarHora(_horaInicio!),
-          horaFim: _formatarHora(_horaFim!),
-          professorId: _professorId!,
-          tipo: _tipo!,
-          categoria: _categoria!,
-          vagasMaxima: _vagas,
-        ),
+      final aula = NovaAulaAvulsaAdmin(
+        data: _data!,
+        horaInicio: _formatarHora(_horaInicio!),
+        horaFim: _formatarHora(_horaFim!),
+        professorId: _professorId!,
+        tipo: tipo,
+        categoria: _categoria!,
+        vagasMaxima: _vagas,
       );
+      if (_recorrente) {
+        await widget.onSalvarRecorrencia?.call(
+          aula,
+          _diasSelecionados.toList()..sort(),
+          _semPrazo ? null : _dataFim,
+        );
+      } else {
+        await widget.onSalvar?.call(aula);
+      }
     } catch (erro) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -516,6 +745,10 @@ class _AulaAvulsaAdminScreenState extends State<AulaAvulsaAdminScreen> {
       if (mounted) setState(() => _enviando = false);
     }
   }
+
+  String _formatarData(DateTime data) =>
+      '${data.day.toString().padLeft(2, '0')}/'
+      '${data.month.toString().padLeft(2, '0')}/${data.year}';
 
   String _formatarHora(TimeOfDay hora) =>
       '${hora.hour.toString().padLeft(2, '0')}:'

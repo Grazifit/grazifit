@@ -45,27 +45,33 @@ Map<String, dynamic> _aulaJson({
 
 void main() {
   test('agendaDoDia pede as aulas de hoje do professor logado', () async {
-    late http.Request enviado;
+    final enviados = <http.Request>[];
     final agenda = await _repo(
       (_) => http.Response(
         jsonEncode({
-          'itens': [_aulaJson()],
+          'itens': [_aulaJson()..['id_cronograma'] = 12],
           'limit': 100,
           'offset': 0,
           'total': 1,
         }),
         200,
       ),
-      (r) => enviado = r,
+      enviados.add,
     ).agendaDoDia();
 
-    expect(enviado.method, 'GET');
+    expect(enviados.map((r) => r.method), ['POST', 'GET']);
+    expect(enviados.first.url.path, '/aulas/gerar-recorrencias');
+    expect(jsonDecode(enviados.first.body), {
+      'data': dataParaJson(DateTime.now()),
+    });
+    final enviado = enviados.last;
     expect(enviado.url.path, '/aulas');
     expect(enviado.url.queryParameters['data'], dataParaJson(DateTime.now()));
     expect(enviado.url.queryParameters['idProfessor'], '2');
     expect(enviado.url.queryParameters['limit'], '100');
     expect(enviado.url.queryParameters['offset'], '0');
     expect(agenda.aulas.single.idAula, 5);
+    expect(agenda.aulas.single.idCronograma, 12);
     expect(agenda.aulas.single.horario, '07:00 - 08:00');
     expect(agenda.aulas.single.modalidade, 'Pilates');
     expect(agenda.aulas.single.tipo, 'Em grupo');
@@ -171,6 +177,7 @@ void main() {
   test('agendaDoDia lê todas as páginas quando há mais de 100 aulas', () async {
     final offsets = <String>[];
     final agenda = await _repo((r) {
+      if (r.method == 'POST') return http.Response('', 204);
       final offset = int.parse(r.url.queryParameters['offset']!);
       offsets.add(r.url.queryParameters['offset']!);
       final quantidade = offset == 0 ? 100 : 1;

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/dtos/aula_serializer.dart' show dataParaJson;
 import 'package:shared/erros/codigo_erro.dart';
 
 
 import '../../../core/data/repositorios.dart';
+import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/network/mensagem_erro.dart';
@@ -308,6 +311,28 @@ class PaginaAulaAvulsaAdmin extends ConsumerWidget {
         await Repositorios.admin.criarAula(aula);
         if (context.mounted) Navigator.of(context).pop(aula.data);
       },
+      onSalvarRecorrencia: (aula, diasSemana, dataFim) async {
+        await ref.read(apiClientProvider).post('/cronogramas', {
+          'id_professor': aula.professorId,
+          'categoria': aula.categoria,
+          'hora_inicio': aula.horaInicio,
+          'hora_fim': aula.horaFim,
+          'vagas_maxima': aula.vagasMaxima,
+          'data_inicio': aula.data.toIso8601String().substring(0, 10),
+          'data_fim': dataFim?.toIso8601String().substring(0, 10),
+          'dias_semana': diasSemana,
+        });
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cronograma semanal salvo.')),
+        );
+        final diasAtePrimeiraAula = diasSemana
+            .map((dia) => (dia - aula.data.weekday) % 7)
+            .reduce((a, b) => a < b ? a : b);
+        Navigator.of(context).pop(
+          DateUtils.addDaysToDate(aula.data, diasAtePrimeiraAula),
+        );
+      },
     );
   }
 }
@@ -346,6 +371,11 @@ class PaginaEditarAulaAdmin extends ConsumerWidget {
       textoAcao: 'Salvar',
       travarDataHorarioProfessor: detalhe.totalAlunos > 0,
       mensagemDeErro: mensagemDoErroEdicaoAula,
+      onEditarCronograma: aula.idCronograma == null
+          ? null
+          : () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => _EditarCronogramaDaAula(aula: aula),
+            )),
       inicial: NovaAulaAvulsaAdmin(
         data: DateTime.parse(detalhe.data),
         horaInicio: aula.horaInicio!,
@@ -361,6 +391,97 @@ class PaginaEditarAulaAdmin extends ConsumerWidget {
         await Repositorios.admin.atualizarAula(aula.idAula, nova);
         if (context.mounted) Navigator.of(context).pop();
       },
+    );
+  }
+}
+
+final _cronogramaDaAulaProvider = FutureProvider.autoDispose.family<
+    ({NovaAulaAvulsaAdmin aula, List<int> diasSemana, DateTime? dataFim}), int>(
+  (ref, id) async {
+    final json = await ref.watch(apiClientProvider).get('/cronogramas/$id');
+    final dataFim = json['data_fim'] as String?;
+    return (
+      aula: NovaAulaAvulsaAdmin(
+        data: DateTime.parse(json['data_inicio'] as String),
+        horaInicio: json['hora_inicio'] as String,
+        horaFim: json['hora_fim'] as String,
+        professorId: json['id_professor'] as int,
+        tipo: TipoAulaAvulsaAdmin.emGrupo,
+        categoria: json['categoria'] as String,
+        vagasMaxima: json['vagas_maxima'] as int,
+      ),
+      diasSemana: (json['dias_semana'] as List).cast<int>(),
+      dataFim: dataFim == null ? null : DateTime.parse(dataFim),
+    );
+  },
+);
+
+class _EditarCronogramaDaAula extends ConsumerWidget {
+  const _EditarCronogramaDaAula({required this.aula});
+
+  final AulaProfessor aula;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    const titulo = 'Editar cronograma';
+    final id = aula.idCronograma!;
+    final provider = _cronogramaDaAulaProvider(id);
+    return ref.watch(provider).when(
+      loading: () => Scaffold(
+        appBar: appBarInterna(context, titulo),
+        body: const Center(child: CircularProgressIndicator(color: corInstitucional)),
+      ),
+      error: (erro, _) => Scaffold(
+        appBar: appBarInterna(context, titulo),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  erro is ApiException ? mensagemDoErro(erro) : mensagemErroGeral,
+                  textAlign: TextAlign.center,
+                ),
+                TextButton(
+                  onPressed: () => ref.invalidate(provider),
+                  child: const Text('Tentar novamente'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      data: (cronograma) => AulaAvulsaAdminScreen(
+        titulo: titulo,
+        textoAcao: 'Salvar cronograma',
+        inicial: cronograma.aula,
+        recorrenciaInicial: (
+          diasSemana: cronograma.diasSemana,
+          dataFim: cronograma.dataFim,
+        ),
+        professores: [
+          ProfessorAulaAvulsaOpcao(
+            id: cronograma.aula.professorId,
+            nome: aula.professor,
+          ),
+        ],
+        estadoProfessores: EstadoProfessoresAulaAvulsa.dados,
+        onSalvarRecorrencia: (nova, diasSemana, dataFim) async {
+          await ref.read(apiClientProvider).patch('/cronogramas/$id', {
+            'hora_inicio': nova.horaInicio,
+            'hora_fim': nova.horaFim,
+            'vagas_maxima': nova.vagasMaxima,
+            'data_fim': dataFim == null ? null : dataParaJson(dataFim),
+            'dias_semana': diasSemana,
+          });
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Cronograma atualizado.')),
+          );
+          Navigator.of(context).pop();
+        },
+      ),
     );
   }
 }

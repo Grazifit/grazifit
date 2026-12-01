@@ -8,6 +8,10 @@ import '../../../shared/erros/professor_exception.dart';
 import '../../auth/criptografia.dart';
 import 'professor_repository.dart';
 
+bool podeAcessarCadastroProfessor(Identidade identidade, int? idProfessor) =>
+    identidade.papel == Papel.admin ||
+    (identidade.papel == Papel.professor && identidade.id == idProfessor);
+
 class ProfessorService {
   final ProfessorRepository _repository;
   final SenhaHasher _senhaHasher;
@@ -67,7 +71,9 @@ class ProfessorService {
     Identidade identidade,
     int idProfessor,
   ) async {
-    exigirAdmin(identidade);
+    if (!podeAcessarCadastroProfessor(identidade, idProfessor)) {
+      throw const AcessoNegado();
+    }
     final professor = await _repository.buscarPorId(idProfessor);
     if (professor == null) {
       throw const ProfessorNotFoundException();
@@ -132,7 +138,11 @@ class ProfessorService {
     bool? status,
     EnderecoDto? endereco,
   }) async {
-    exigirAdmin(identidade);
+    if (!podeAcessarCadastroProfessor(identidade, idProfessor) ||
+        (identidade.papel != Papel.admin &&
+            (email != null || senha != null || status != null))) {
+      throw const AcessoNegado();
+    }
     final emailNormalizado = email?.trim().toLowerCase();
 
     if (emailNormalizado != null) {
