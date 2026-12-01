@@ -10,6 +10,11 @@ import 'package:drift_postgres/drift_postgres.dart';
 import 'package:postgres/postgres.dart' as pg;
 
 import 'package:grazifit_backend/database/database.dart';
+import 'package:grazifit_backend/features/agendamentos/agendamento_repository.dart';
+import 'package:grazifit_backend/features/agendamentos/agendamento_service.dart';
+import 'package:grazifit_backend/features/aulas/aula_controller.dart';
+import 'package:grazifit_backend/features/aulas/aula_repository.dart';
+import 'package:grazifit_backend/features/aulas/aula_service.dart';
 import 'package:grazifit_backend/features/cronogramas/cronograma_controller.dart';
 import 'package:grazifit_backend/features/cronogramas/cronograma_repository.dart';
 import 'package:grazifit_backend/features/cronogramas/cronograma_service.dart';
@@ -186,6 +191,91 @@ void main() {
     expect(consultas.total, 2);
   });
 
+  test(
+    'agenda gera somente as ocorrências válidas e preserva a aula editada',
+    () async {
+      final agendamentos = AgendamentoService(AgendamentoRepository(db));
+      final aulas = AulaController(
+        AulaService(
+          AulaRepository(db),
+          agendamentos,
+          agora: () => DateTime(2026, 1, 1),
+        ),
+        agendamentos,
+      ).router;
+      Future<Response> agenda(
+        String metodo,
+        String caminho, {
+        Object? corpo,
+        Papel papel = Papel.admin,
+      }) => aulas.call(
+        Request(
+          metodo,
+          Uri.parse('http://localhost/aulas$caminho'),
+          body: corpo == null ? null : jsonEncode(corpo),
+          context: {
+            chaveIdentidadeContexto: Identidade(id: adminId, papel: papel),
+          },
+        ),
+      );
+      Future<List<Map<String, dynamic>>> listar(String dia) async =>
+          ((await json(await agenda('GET', '?data=$dia')))['itens'] as List)
+              .cast<Map<String, dynamic>>();
+      Future<void> gerar(String dia) async {
+        final r = await agenda(
+          'POST',
+          '/gerar-recorrencias',
+          corpo: {'data': dia},
+        );
+        expect(r.statusCode, 204, reason: await r.readAsString());
+      }
+
+      final id = await criar();
+      final fim = await req('PATCH', '/$id', body: {
+        'data_inicio': '2026-01-05',
+        'data_fim': '2026-01-09',
+      });
+      expect(fim.statusCode, 200);
+      expect(
+        (await agenda(
+          'POST',
+          '/gerar-recorrencias',
+          corpo: {'data': '2026-01-09'},
+          papel: Papel.aluno,
+        )).statusCode,
+        403,
+      );
+      for (final dia in ['2026-01-02', '2026-01-06', '2026-01-12']) {
+        await gerar(dia);
+        expect(await listar(dia), isEmpty);
+      }
+      await Future.wait([gerar('2026-01-09'), gerar('2026-01-09')]);
+      final ocorrencia = (await listar('2026-01-09')).single;
+      expect(ocorrencia['id_cronograma'], id);
+      expect(ocorrencia['hora_inicio'], '08:00');
+      expect(ocorrencia['vagas_maxima'], 10);
+      final idAula = ocorrencia['id_aula'];
+
+      final editada = await agenda(
+        'PATCH',
+        '/$idAula',
+        corpo: {'data': '2026-01-10'},
+      );
+      expect(editada.statusCode, 200, reason: await editada.readAsString());
+      await gerar('2026-01-09');
+      expect(await listar('2026-01-09'), isEmpty);
+      expect((await listar('2026-01-10')).single['id_aula'], idAula);
+
+      final semPrazo = await criar();
+      await gerar('2026-02-02');
+      expect((await listar('2026-02-02')).single['id_cronograma'], semPrazo);
+      final inativado = await req('PATCH', '/$semPrazo', body: {'status': false});
+      expect(inativado.statusCode, 200);
+      await gerar('2026-02-09');
+      expect(await listar('2026-02-09'), isEmpty);
+    },
+  );
+
   test('CRUD completo e substituicao atomica dos dias', () async {
     final id = await criar();
     expect((await req('GET', '/$id')).statusCode, 200);
@@ -280,7 +370,7 @@ void main() {
     },
   );
   test(
-    'aulas vinculadas bloqueiam edicao e exclusao mas permitem inativar',
+    'cronograma com aulas vinculadas permite revisar a regra sem alterar a aula',
     () async {
       final id = await criar();
       await db.customStatement(
@@ -296,6 +386,28 @@ void main() {
         409,
       );
       expect((await req('DELETE', '/$id')).statusCode, 409);
+      final revisado = await req('PATCH', '/$id', body: {
+        'dias_semana': [2, 4],
+        'data_fim': '2026-02-28',
+        'hora_inicio': '10:00',
+        'hora_fim': '11:00',
+        'vagas_maxima': 12,
+      });
+      expect(revisado.statusCode, 200, reason: await revisado.readAsString());
+      final regra = await json(await req('GET', '/$id'));
+      expect(regra['dias_semana'], [2, 4]);
+      expect(regra['data_fim'], '2026-02-28');
+      expect(regra['hora_inicio'], '10:00');
+      expect(regra['vagas_maxima'], 12);
+      final aula = await db.customSelect(
+        "SELECT to_char(hora_inicio, 'HH24:MI') AS hora, vagas_maxima FROM aula WHERE id_cronograma = $id",
+      ).getSingle();
+      expect(aula.data, {'hora': '08:00', 'vagas_maxima': 10});
+      await AulaRepository(db).gerarRecorrenciasDoDia('2026-01-06');
+      final gerada = await db.customSelect(
+        "SELECT to_char(hora_inicio, 'HH24:MI') AS hora, vagas_maxima FROM aula WHERE id_cronograma = $id AND data = '2026-01-06'",
+      ).getSingle();
+      expect(gerada.data, {'hora': '10:00', 'vagas_maxima': 12});
       expect(
         (await req('PATCH', '/$id', body: {'status': false})).statusCode,
         200,
@@ -303,7 +415,7 @@ void main() {
       expect(
         (await db
                 .customSelect(
-                  'SELECT status FROM aula WHERE id_cronograma = $id',
+                  "SELECT status FROM aula WHERE id_cronograma = $id AND data = '2026-01-05'",
                 )
                 .getSingle())
             .read<bool>('status'),

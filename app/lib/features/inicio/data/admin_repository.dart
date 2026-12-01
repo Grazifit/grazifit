@@ -204,6 +204,7 @@ class AdminRepositoryHttp implements AdminRepository {
     final data = '${dia.year.toString().padLeft(4, '0')}-'
         '${dia.month.toString().padLeft(2, '0')}-'
         '${dia.day.toString().padLeft(2, '0')}';
+    await _api.post('/aulas/gerar-recorrencias', {'data': data});
     final json = await _api.get(
       '/aulas',
       query: {'data': data, 'limit': '100', 'offset': '0'},

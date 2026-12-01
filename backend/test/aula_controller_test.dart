@@ -20,6 +20,10 @@ class _ServicoFalso implements AulaService {
   Object? erro;
   Map<String, Object?>? recebido;
 
+  @override
+  Future<void> gerarRecorrenciasDoDia(Identidade identidade, DateTime data) =>
+      throw UnimplementedError();
+
   AulaData get _aula => AulaData(
     idAula: 7,
     idProfessor: 10,

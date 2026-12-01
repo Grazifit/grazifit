@@ -25,6 +25,7 @@ class AulaProfessor {
 
   /// Campos de edição (formulário do admin), lidos do mesmo JSON da aula.
   final int? idProfessor;
+  final int? idCronograma;
   final String? codigoCategoria;
   final String? codigoTipo;
 
@@ -43,6 +44,7 @@ class AulaProfessor {
     required this.status,
     this.dataCancelamento,
     this.idProfessor,
+    this.idCronograma,
     this.codigoCategoria,
     this.codigoTipo,
     this.horaInicio,
@@ -67,6 +69,7 @@ class AulaProfessor {
           ? null
           : dataParaJson(DateTime.parse(cancelamento).toLocal()),
       idProfessor: json['id_professor'] as int?,
+      idCronograma: json['id_cronograma'] as int?,
       codigoCategoria: aula.categoria,
       codigoTipo: aula.tipo,
       horaInicio: aula.horarioInicio,

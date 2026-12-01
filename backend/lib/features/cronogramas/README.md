@@ -42,10 +42,12 @@ Exemplo de criacao:
 - `data_fim: null` no PATCH remove o fim da vigencia. Corpo vazio/chaves desconhecidas sao rejeitados.
 - Lista ordenada por data inicial decrescente e ID decrescente; limit 1..100,
   offset nao negativo; filtro status opcional.
-- Cronogramas com aulas vinculadas permitem somente PATCH de status. Outras
-  alteracoes ou exclusao retornam 409 `REGISTRO_EM_USO`, incluindo aulas canceladas.
-- Inativar nao cancela nem altera aulas existentes. Geracao de aulas e uma
-  etapa separada, ainda nao implementada nesta feature.
+- Com aulas vinculadas, o PATCH permite alterar dias da semana, data final,
+  horários, vagas e status. As alterações valem para as aulas ainda a gerar.
+  Alterar o professor, a categoria ou a data inicial, ou excluir o cronograma,
+  retorna 409 `REGISTRO_EM_USO`, incluindo vínculos com aulas canceladas.
+- Inativar preserva as aulas existentes. A tela Aulas do Admin usa
+  `POST /aulas/gerar-recorrencias` para gerar as ocorrências do dia selecionado.
 - Cronograma e dias sao gravados na mesma transacao. Atualizacoes e exclusoes
   bloqueiam a linha do cronograma; listagem usa snapshot consistente.
 - Listagem em lote: tres SELECTs por pagina com itens (contagem, cronogramas,

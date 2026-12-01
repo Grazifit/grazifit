@@ -10,6 +10,10 @@ import 'package:shared/erros/codigo_erro.dart';
 import 'package:test/test.dart';
 
 class _RepositorioFalso implements AulaRepository {
+  @override
+  Future<void> gerarRecorrenciasDoDia(String data) =>
+      throw UnimplementedError();
+
   AulaData? aula;
   Set<int> professoresAtivos = {10, 20};
   int ocupadas = 0;
