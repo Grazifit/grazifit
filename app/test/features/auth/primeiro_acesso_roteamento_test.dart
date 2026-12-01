@@ -89,6 +89,12 @@ Future<void> _preencher(WidgetTester tester, String restricao, String observacoe
   await tester.pump();
 }
 
+/// POSTs que não são da agenda: a Agenda gera as recorrências do dia ao
+/// carregar (`POST /aulas/gerar-recorrencias`), e isso não é registro de acesso.
+Iterable<http.Request> _postsDoAcesso() => _enviadas.where(
+  (r) => r.method == 'POST' && r.url.path != '/aulas/gerar-recorrencias',
+);
+
 void main() {
   testWidgets('primeiro acesso do aluno abre as boas-vindas antes da Agenda', (
     tester,
@@ -122,7 +128,7 @@ void main() {
     expect(patches.single.url.path, '/aluno/$_idAluno');
     expect(patches.single.body, contains('"restricao_medica":"Lesão no joelho"'));
     expect(patches.single.body, contains('"observacao_saude":"Usa losartana"'));
-    expect(_enviadas.where((r) => r.method == 'POST'), isEmpty);
+    expect(_postsDoAcesso(), isEmpty);
     expect(find.byType(TelaAgendaAluno), findsOneWidget);
     expect(find.byType(TelaBoasVindasAluno), findsNothing);
   });
@@ -137,7 +143,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(_enviadas.where((r) => r.method == 'PATCH'), isEmpty);
-    expect(_enviadas.where((r) => r.method == 'POST'), isEmpty);
+    expect(_postsDoAcesso(), isEmpty);
     expect(find.byType(TelaAgendaAluno), findsOneWidget);
   });
 }

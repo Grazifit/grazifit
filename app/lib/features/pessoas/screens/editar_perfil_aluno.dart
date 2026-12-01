@@ -5,6 +5,7 @@ import '../../../core/data/repositorios.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../../core/utils/formatadores.dart';
+import '../../avaliacoes/screens/avaliacao_fisica_screen.dart';
 import '../data/perfil_aluno.dart';
 import '../data/perfil_repository.dart';
 import '../widgets/endereco_opcional.dart';
@@ -414,6 +415,12 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
     );
   }
 
+  void _abrirAvaliacaoFisica() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const AvaliacaoFisicaScreen()),
+    );
+  }
+
   Widget _buildAvaliacaoFisica() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
@@ -431,7 +438,7 @@ class _EditarPerfilAlunoScreenState extends State<EditarPerfilAlunoScreen> {
             style: TextStyle(fontSize: 15, color: Colors.black87),
           ),
           TextButton(
-            onPressed: () {},
+            onPressed: _abrirAvaliacaoFisica,
             style: TextButton.styleFrom(
               padding: EdgeInsets.zero,
               minimumSize: const Size(0, 0),

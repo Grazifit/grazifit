@@ -65,6 +65,8 @@ class TreinoController {
   Router get router => Router()
     ..get('/treinos/livres', _listarLivres)
     ..get('/treinos/livres/<id>', _buscarLivrePorId)
+    ..get('/treinos/historico', _historico)
+    ..post('/treinos/<id>/execucoes', _registrarExecucao)
     ..get('/treinos/alunos-vinculados', _listarAlunosVinculados)
     ..post('/treinos', _criar)
     ..get('/treinos', _listar)
@@ -124,6 +126,74 @@ class TreinoController {
         total: pagina.total,
       ),
     );
+  }
+
+  /// `POST /treinos/{id}/execucoes`: o aluno confirma que executou o treino.
+  /// Nao tem corpo: o aluno vem do token e a data e a de hoje.
+  Future<Response> _registrarExecucao(Request req, String id) {
+    final identidade = identidadeDaRequisicao(req);
+    if (identidade == null) return Future.value(_semToken());
+    return _comId(id, (idTreino) async {
+      final execucao = await _service.registrarExecucao(
+        idTreino,
+        identidade: identidade,
+      );
+      return jsonResposta(
+        201,
+        execucaoTreinoToPublicJson(
+          idHistorico: execucao.idHistorico,
+          idTreino: execucao.idTreino,
+          treinoNome: execucao.treinoNome,
+          dataExecucao: execucao.dataExecucao,
+          status: execucao.status,
+        ),
+      );
+    });
+  }
+
+  /// `GET /treinos/historico`: execucoes do aluno logado nos ultimos 30 dias.
+  Future<Response> _historico(Request req) async {
+    final identidade = identidadeDaRequisicao(req);
+    if (identidade == null) return _semToken();
+
+    final p = req.url.queryParameters;
+    final limit = p['limit'] == null ? _limitPadrao : int.tryParse(p['limit']!);
+    if (limit == null || limit < 1 || limit > _limitMaximo) {
+      return campoInvalido(
+        'limit',
+        'Deve ser um inteiro de 1 a $_limitMaximo.',
+      );
+    }
+    final offset = p['offset'] == null ? 0 : int.tryParse(p['offset']!);
+    if (offset == null || offset < 0) {
+      return campoInvalido('offset', 'Deve ser um inteiro maior ou igual a 0.');
+    }
+
+    return _executar(() async {
+      final pagina = await _service.historico(
+        identidade,
+        limit: limit,
+        offset: offset,
+      );
+      return jsonResposta(
+        200,
+        paginaToJson(
+          itens: [
+            for (final e in pagina.itens)
+              execucaoTreinoToPublicJson(
+                idHistorico: e.idHistorico,
+                idTreino: e.idTreino,
+                treinoNome: e.treinoNome,
+                dataExecucao: e.dataExecucao,
+                status: e.status,
+              ),
+          ],
+          limit: limit,
+          offset: offset,
+          total: pagina.total,
+        ),
+      );
+    });
   }
 
   Future<Response> _criar(Request req) async {

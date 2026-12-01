@@ -32,6 +32,8 @@ Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tab
 | `GET /treinos/{id}` | todos, dentro do escopo | Treino com `exercicios`. |
 | `PATCH /treinos/{id}` | admin, professor | Altera `nome`, `tipo` e/ou substitui `exercicios`. Só o **admin** troca `id_aluno` e `id_professor`, sempre **juntos** (o schema exige o par) e só em treino personalizado. Livre e personalizado não se convertem. |
 | `DELETE /treinos/{id}` | admin, professor | Exclusão real. Com execução em `historico_treino`: 409 `REGISTRO_EM_USO`. |
+| `POST /treinos/{id}/execucoes` | **aluno** | O aluno confirma que executou um treino que ele pode ler (livre ou dele). Sem corpo: o aluno vem do token e a data é a de hoje (`status` verdadeiro). Confirmar de novo no mesmo dia registra outra execução (o schema não tem unicidade). Responde 201 com `id_historico`, `id_treino`, `treino_nome`, `data_execucao`, `status`. Admin e professor: 403 (`historico_treino` não guarda quem confirmou, L7). |
+| `GET /treinos/historico` | **aluno** | Execuções **do próprio aluno** nos últimos 30 dias (hoje e os 29 anteriores), da mais recente para a mais antiga; `limit`/`offset`. `total` é o da janela inteira. Admin e professor: 403 (a visão do professor sobre o histórico de um aluno ainda não existe). |
 
 **Escopo (D16).** Admin cria e gerencia livres e personalizados; no personalizado informa `id_aluno` **e** `id_professor`, que só precisam existir (sem exigir vínculo, ver a exceção acima). Professor só cria e gerencia personalizados **dele**, de aluno com vínculo ativo; livre é só leitura. Aluno só lê os próprios e os livres.
 

@@ -29,6 +29,24 @@ Map<String, dynamic> treinoToPublicJson({
   };
 }
 
+/// Execucao de treino (`historico_treino`) como a API a expoe. `data_execucao`
+/// e `AAAA-MM-DD`; `status` verdadeiro e execucao concluida.
+Map<String, dynamic> execucaoTreinoToPublicJson({
+  required int idHistorico,
+  required int idTreino,
+  required String treinoNome,
+  required String dataExecucao,
+  required bool status,
+}) {
+  return {
+    'id_historico': idHistorico,
+    'id_treino': idTreino,
+    'treino_nome': treinoNome,
+    'data_execucao': dataExecucao,
+    'status': status,
+  };
+}
+
 /// Uma linha de `treino_exercicio`, na ordem de execucao. `nome`,
 /// `dificuldade` e `tipo` vem do `exercicio` e so aparecem na leitura.
 ///
