@@ -11,6 +11,7 @@ import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
 import '../../../core/design_system/components/dialogo_confirmacao.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
@@ -117,15 +118,23 @@ class _NovoVinculoScreenState extends ConsumerState<NovoVinculoScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: CartaoListaVirtualizado(
-            quantidade: itens.length,
-            construirItem: (context, i) => LinhaSelecaoVinculo(
-              titulo: itens[i].nome,
-              selecionada: _aluno?.idAluno == itens[i].idAluno,
-              onTap: () => setState(
-                () => _aluno = _aluno?.idAluno == itens[i].idAluno
-                    ? null
-                    : itens[i],
+          // Cascata ao abrir e a cada busca; escolher um
+          // aluno não repete a animação.
+          child: EntradaCascata(
+            chave: _termo,
+            child: CartaoListaVirtualizado(
+              quantidade: itens.length,
+              construirItem: (context, i) => ItemCascata(
+                indice: i,
+                child: LinhaSelecaoVinculo(
+                  titulo: itens[i].nome,
+                  selecionada: _aluno?.idAluno == itens[i].idAluno,
+                  onTap: () => setState(
+                    () => _aluno = _aluno?.idAluno == itens[i].idAluno
+                        ? null
+                        : itens[i],
+                  ),
+                ),
               ),
             ),
           ),

@@ -7,6 +7,10 @@ import 'package:shared/erros/codigo_erro.dart';
 import 'package:shared/validacoes/senha.dart';
 
 import '../../../core/design_system/components/dialogo_confirmacao.dart';
+import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/botao_primario.dart';
+import '../../../core/design_system/components/campo_texto.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../../core/utils/formatadores.dart';
@@ -365,30 +369,105 @@ class _CriarCadastroAlunoScreenState
         if (didPop) return;
         _tentarSair();
       },
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
-          child: Scaffold(
-            backgroundColor: const Color(0xD3D3D3D3),
-            body: SafeArea(
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: _carregando
-                        ? const Center(
-                            child: CircularProgressIndicator(color: kGreen),
-                          )
-                        : _erroCarga != null
-                            ? _buildErroCarga(_erroCarga!)
-                            : _buildFormulario(),
+      child: widget.criacao
+          ? _buildTelaCriacao(enviando)
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 430),
+                child: Scaffold(
+                  backgroundColor: const Color(0xFFF3F4F6),
+                  body: SafeArea(
+                    child: Column(
+                      children: [
+                        _buildHeader(context),
+                        Expanded(
+                          child: _carregando
+                              ? const EsqueletoCards(rotulo: 'Carregando cadastro')
+                              : _erroCarga != null
+                                  ? _buildErroCarga(_erroCarga!)
+                                  : _buildFormulario(),
+                        ),
+                        _buildBotaoSalvar(context, enviando || !formularioPronto),
+                      ],
+                    ),
                   ),
-                  _buildBotaoSalvar(context, enviando || !formularioPronto),
-                ],
+                ),
               ),
             ),
+    );
+  }
+
+
+  /// Cadastro de aluno no mesmo padrão visual do cadastro de professor.
+  /// Mantém os campos específicos do aluno, incluindo data de nascimento.
+  Widget _buildTelaCriacao(bool enviando) {
+    return Scaffold(
+      backgroundColor: const Color(0xD3D3D3D3),
+      appBar: appBarInterna(context, 'Cadastro de aluno'),
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            children: [
+              CampoTexto(
+                label: 'Nome completo',
+                controller: _nomeCtrl,
+                hint: 'Como aparece no app',
+                helper: 'Como os alunos verão',
+                textCapitalization: TextCapitalization.words,
+                validator: Validadores.nome,
+              ),
+              const SizedBox(height: 20),
+              CampoTexto(
+                label: 'CPF',
+                controller: _cpfCtrl,
+                hint: '000.000.000-00',
+                helper: '11 dígitos',
+                keyboardType: TextInputType.number,
+                inputFormatters: [CpfInputFormatter()],
+                validator: Validadores.cpf,
+              ),
+              const SizedBox(height: 20),
+              CampoTexto(
+                label: 'E-mail',
+                controller: _emailCtrl,
+                hint: 'aluno@exemplo.com',
+                helper: 'Será a credencial de acesso',
+                keyboardType: TextInputType.emailAddress,
+                validator: Validadores.email,
+              ),
+              const SizedBox(height: 20),
+              CampoSenha(controller: _senhaCtrl, validator: _validarSenha),
+              const SizedBox(height: 20),
+              CampoTexto(
+                label: 'Telefone',
+                controller: _telefoneCtrl,
+                hint: '(45) 90000-0000',
+                helper: 'Obrigatório',
+                keyboardType: TextInputType.phone,
+                inputFormatters: [TelefoneInputFormatter()],
+                validator: Validadores.telefone,
+              ),
+              const SizedBox(height: 20),
+              CampoTexto(
+                label: 'Nascimento',
+                controller: _nascCtrl,
+                hint: 'dd/mm/aaaa',
+                helper: 'Data de nascimento do aluno',
+                keyboardType: TextInputType.datetime,
+                inputFormatters: [DataInputFormatter()],
+                validator: Validadores.nascimento,
+              ),
+              const SizedBox(height: 20),
+              EnderecoOpcional(controller: _endereco),
+            ],
           ),
         ),
+      ),
+      bottomNavigationBar: BarraAcaoInferior(
+        texto: 'Salvar cadastro',
+        onPressed: enviando ? null : _salvar,
       ),
     );
   }

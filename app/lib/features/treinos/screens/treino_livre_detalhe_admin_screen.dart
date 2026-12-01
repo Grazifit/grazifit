@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../exercicios/state/biblioteca_exercicios_admin_state.dart';
 import '../state/treino_livre_detalhe_admin_state.dart';
@@ -51,9 +54,7 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
     final item = treino;
     switch (estado) {
       case EstadoTreinoLivreDetalheAdmin.carregando:
-        return const Center(
-          child: CircularProgressIndicator(color: corInstitucional),
-        );
+        return const EsqueletoCards(rotulo: 'Carregando treino');
       case EstadoTreinoLivreDetalheAdmin.erro:
       case EstadoTreinoLivreDetalheAdmin.semConexao:
         final offline = estado == EstadoTreinoLivreDetalheAdmin.semConexao;
@@ -132,22 +133,28 @@ class TreinoLivreDetalheAdminScreen extends StatelessWidget {
                 ),
               )
             else
-              Material(
+              EntradaCascata(
+                chave: item,
+                child: Material(
                 color: Colors.white,
                 child: Column(
                   children: [
                     for (var i = 0; i < item.exercicios.length; i++) ...[
                       if (i > 0) const Divider(height: 1, color: corDivisor),
-                      _LinhaExercicio(
+                      ItemCascata(
+                        indice: i,
+                        child: _LinhaExercicio(
                         exercicio: item.exercicios[i],
                         onTap: onAbrirExercicio == null
                             ? null
                             : () => onAbrirExercicio!(
                                   item.exercicios[i].comoItemDaBiblioteca,
                                 ),
+                        ),
                       ),
                     ],
                   ],
+                ),
                 ),
               ),
           ],
@@ -165,8 +172,12 @@ class _LinhaExercicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resumo = exercicio.resumo;
-    return InkWell(
+    // Linha clicável: encolhe ao pressionar, só com ação.
+    return EscalaToque(
+      ativo: onTap != null,
+      builder: (context, aoPressionar) => InkWell(
       onTap: onTap,
+      onHighlightChanged: aoPressionar,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
@@ -208,6 +219,7 @@ class _LinhaExercicio extends StatelessWidget {
               const Icon(Icons.chevron_right, color: corInstitucional),
           ],
         ),
+      ),
       ),
     );
   }

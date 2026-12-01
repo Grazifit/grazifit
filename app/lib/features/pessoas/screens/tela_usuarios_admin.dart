@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../vinculos/screens/vinculos_admin_screen.dart';
 import '../data/usuarios_admin_data.dart';
 
@@ -262,10 +265,10 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
   Widget _listaUsuarios() {
     return switch (widget.estado) {
       EstadoUsuariosAdmin.dados => _listaComDados(),
-      EstadoUsuariosAdmin.carregando => const _EstadoLista(
-          icone: null,
-          mensagem: 'Carregando usuários',
-          carregando: true,
+      // Conteúdo da lista: skeleton no lugar do círculo.
+      EstadoUsuariosAdmin.carregando => const EsqueletoCards(
+          rotulo: 'Carregando usuários',
+          recuoLateral: false,
         ),
       EstadoUsuariosAdmin.vazio => _EstadoLista(
           icone: Icons.search,
@@ -305,19 +308,27 @@ class _TelaUsuariosAdminState extends State<TelaUsuariosAdmin> {
       );
     }
 
-    return Material(
+    // A cascata toca ao abrir e ao trocar aba, filtro ou página. A busca não
+    // entra na chave: digitar não pode fazer a lista sumir e voltar.
+    return EntradaCascata(
+      chave: (widget.dados, _categoria, widget.filtro, widget.pagina),
+      child: Material(
       color: Colors.white,
       child: Column(
         children: [
           for (var indice = 0; indice < filtrados.length; indice++) ...[
-            _LinhaUsuario(
-              usuario: filtrados[indice],
-              onTap: () => _abrirUsuario(filtrados[indice]),
+            ItemCascata(
+              indice: indice,
+              child: _LinhaUsuario(
+                usuario: filtrados[indice],
+                onTap: () => _abrirUsuario(filtrados[indice]),
+              ),
             ),
             if (indice < filtrados.length - 1)
               const Divider(height: 1, color: Color(0xFFD4DEDB)),
           ],
         ],
+      ),
       ),
     );
   }
@@ -691,10 +702,14 @@ class _LinhaUsuario extends StatelessWidget {
         ? usuario.status
         : '${usuario.status} · $complemento';
 
-    return Material(
+    // Linha clicável: encolhe ao pressionar.
+    return EscalaToque(
+      ativo: true,
+      builder: (context, aoPressionar) => Material(
       color: Colors.white,
       child: InkWell(
         onTap: onTap,
+        onHighlightChanged: aoPressionar,
         child: SizedBox(
           height: 67,
           width: double.infinity,
@@ -730,6 +745,7 @@ class _LinhaUsuario extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -738,13 +754,11 @@ class _EstadoLista extends StatelessWidget {
   const _EstadoLista({
     required this.icone,
     required this.mensagem,
-    this.carregando = false,
     this.onTentarNovamente,
   });
 
   final IconData? icone;
   final String mensagem;
-  final bool carregando;
   final VoidCallback? onTentarNovamente;
 
   @override
@@ -757,9 +771,7 @@ class _EstadoLista extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (carregando)
-            const CircularProgressIndicator(color: TelaUsuariosAdmin._verde)
-          else if (icone != null)
+          if (icone != null)
             Icon(icone, size: 30, color: TelaUsuariosAdmin._verde),
           const SizedBox(height: 10),
           Text(

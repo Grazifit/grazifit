@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
 import '../data/inicio_admin_data.dart';
+import '../widgets/esqueleto_inicio_admin.dart';
 
 enum EstadoInicioAdmin { carregando, vazio, erro, semConexao, dados }
 
@@ -39,12 +42,15 @@ class TelaInicioAdmin extends StatelessWidget {
         body: SafeArea(
           bottom: false,
           child: switch (estado) {
-            EstadoInicioAdmin.dados => _conteudo(context),
-            EstadoInicioAdmin.carregando => _estadoSimples(
-                context,
-                icone: null,
-                mensagem: 'Carregando informações do dia',
-                carregando: true,
+            EstadoInicioAdmin.dados => EntradaCascata(
+                chave: dados,
+                child: _conteudo(context, dados),
+              ),
+            // Skeleton com o mesmo painel, sem toque nos cards.
+            EstadoInicioAdmin.carregando => EsqueletoInicioAdmin(
+                rotulo: 'Carregando informações do dia',
+                construir: (ficticio) =>
+                    _conteudo(context, ficticio, interativo: false),
               ),
             EstadoInicioAdmin.vazio => _estadoSimples(
                 context,
@@ -71,7 +77,11 @@ class TelaInicioAdmin extends StatelessWidget {
       );
   }
 
-  Widget _conteudo(BuildContext context) {
+  Widget _conteudo(
+    BuildContext context,
+    InicioAdminData dados, {
+    bool interativo = true,
+  }) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
@@ -126,9 +136,14 @@ class TelaInicioAdmin extends StatelessWidget {
           const _ListaVazia()
         else
           for (var indice = 0; indice < dados.aulas.length; indice++) ...[
-            _CartaoAula(
-              aula: dados.aulas[indice],
-              onTap: () => _abrirAula(context, dados.aulas[indice]),
+            ItemCascata(
+              indice: indice,
+              child: _CartaoAula(
+                aula: dados.aulas[indice],
+                onTap: interativo
+                    ? () => _abrirAula(context, dados.aulas[indice])
+                    : null,
+              ),
             ),
             if (indice < dados.aulas.length - 1)
               const SizedBox(height: 12),
@@ -141,7 +156,6 @@ class TelaInicioAdmin extends StatelessWidget {
     BuildContext context, {
     required IconData? icone,
     required String mensagem,
-    bool carregando = false,
     bool permitirNovaTentativa = false,
   }) {
     return Center(
@@ -150,9 +164,7 @@ class TelaInicioAdmin extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (carregando)
-              const CircularProgressIndicator(color: _verde)
-            else if (icone != null)
+            if (icone != null)
               Icon(icone, color: _verde, size: 38),
             const SizedBox(height: 14),
             Text(
@@ -325,15 +337,19 @@ class _CartaoAula extends StatelessWidget {
   const _CartaoAula({required this.aula, required this.onTap});
 
   final AulaAdminData aula;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    // Encolhe ao pressionar, só com ação.
+    return EscalaToque(
+      ativo: onTap != null,
+      builder: (context, aoPressionar) => Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(9),
       child: InkWell(
         onTap: onTap,
+        onHighlightChanged: aoPressionar,
         borderRadius: BorderRadius.circular(9),
         child: Container(
           constraints: const BoxConstraints(minHeight: 151),
@@ -406,6 +422,7 @@ class _CartaoAula extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,6 +1,6 @@
 // app/lib/core/design_system/components/campo_texto.dart
 //
-// Campo de formulário padrão: rotulo acima, caixa branca sem borda,
+// Campo de formulário padrão: rotulo acima, caixa branca com borda leve,
 // Borda verde no foco e texto abaixo
 
 import 'package:flutter/material.dart';
@@ -8,6 +8,14 @@ import 'package:flutter/services.dart';
 
 import '../tokens/cores_provisorias.dart';
 import '../../utils/validadores.dart';
+
+/// Cinza do texto de ajuda: contraste de 5,6:1 sobre o fundo cinza claro
+/// (0xFFF3F4F6) e de 6,2:1 sobre o branco (mínimo para texto pequeno: 4,5:1).
+const corAjudaCampoTexto = Color(0xFF616161);
+
+/// Borda leve do campo branco: contraste de 1,54:1 contra o fundo cinza claro
+/// e de 1,7:1 contra o branco, para o campo não sumir na tela.
+const corBordaCampoTexto = Color(0xFFC4C7CC);
 
 class CampoTexto extends StatelessWidget {
   const CampoTexto({
@@ -77,8 +85,8 @@ class CampoTexto extends StatelessWidget {
             fillColor: Colors.white,
             suffixIcon: suffixIcon,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: _borda(),
-            enabledBorder: _borda(),
+            border: _borda(const BorderSide(color: corBordaCampoTexto)),
+            enabledBorder: _borda(const BorderSide(color: corBordaCampoTexto)),
             focusedBorder: 
               _borda(const BorderSide(color: corInstitucional, width: 1.5)),
             errorBorder:
@@ -91,7 +99,7 @@ class CampoTexto extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             helper!,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            style: const TextStyle(fontSize: 12, color: corAjudaCampoTexto),
           ),
         ],
       ],

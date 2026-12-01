@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../design_system/components/esqueleto_cards.dart';
 import '../network/api_exception.dart';
-import '../theme/app_colors.dart';
 
-/// Textos dos estados que o mockup não define (RNF-04). Ficam todos aqui para
+/// Textos dos estados que o mockup não define. Ficam todos aqui para
 /// o design trocar num lugar só.
 ///
 /// TODO(design): confirmar os textos reais; estes são provisórios.
@@ -20,9 +20,12 @@ class TextosEstado {
 }
 
 /// Renderiza os cinco estados da tela a partir de um [AsyncValue]:
-/// carregando, vazio, erro, sem conexão e dados (RNF-04).
+/// carregando, vazio, erro, sem conexão e dados.
 ///
 /// [vazio] decide quando "dados" conta como vazio (por padrão: lista vazia).
+///
+/// Ao carregar, mostra um skeleton em formato de cards ([EsqueletoCards]).
+/// Telas com layout próprio passam um skeleton específico em [esqueleto].
 class EstadoAsync<T> extends StatelessWidget {
   const EstadoAsync({
     super.key,
@@ -31,6 +34,7 @@ class EstadoAsync<T> extends StatelessWidget {
     this.aoTentarNovamente,
     this.vazio,
     this.textoVazio = TextosEstado.vazio,
+    this.esqueleto,
   });
 
   final AsyncValue<T> valor;
@@ -39,13 +43,15 @@ class EstadoAsync<T> extends StatelessWidget {
   final bool Function(T dados)? vazio;
   final String textoVazio;
 
+  /// Skeleton específico da tela. Padrão: [EsqueletoCards].
+  final Widget? esqueleto;
+
   @override
   Widget build(BuildContext context) {
     return valor.when(
       skipLoadingOnRefresh: false,
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: AppColors.verde),
-      ),
+      loading: () =>
+          esqueleto ?? const EsqueletoCards(rotulo: TextosEstado.carregando),
       error: (erro, _) {
         final api = erro is ApiException ? erro : null;
         final texto = api == null

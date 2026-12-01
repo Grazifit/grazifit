@@ -4,6 +4,9 @@ import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/barra_navegacao_admin.dart';
 import '../../../core/design_system/components/campo_busca_lista.dart';
 import '../../../core/design_system/components/chip_filtro_selecionavel.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/components/paginacao_numerada.dart';
 
 import '../../../core/design_system/tokens/cores_provisorias.dart';
@@ -195,9 +198,9 @@ class _BibliotecaExerciciosAdminScreenState
   Widget _conteudo() {
     switch (widget.estado) {
       case EstadoBibliotecaExerciciosAdmin.carregando:
-        return const Padding(
-          padding: EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator(color: corInstitucional)),
+        return const EsqueletoCards(
+          rotulo: 'Carregando exercícios',
+          recuoLateral: false,
         );
       case EstadoBibliotecaExerciciosAdmin.erro:
       case EstadoBibliotecaExerciciosAdmin.semConexao:
@@ -226,7 +229,10 @@ class _BibliotecaExerciciosAdminScreenState
         final totalPaginas = totalDePaginas(exercicios.length);
         return Column(
           children: [
-            _ListaExercicios(
+            // Busca, filtro ou página nova trocam a chave.
+            EntradaCascata(
+              chave: (_pagina, _filtrados),
+              child: _ListaExercicios(
               exercicios: itensDaPagina(exercicios, _pagina),
               onSelecionar: (exercicio) {
                 final callback = widget.onSelecionarExercicio;
@@ -236,6 +242,7 @@ class _BibliotecaExerciciosAdminScreenState
                   _avisar('Detalhes do exercício aguardando integração.');
                 }
               },
+            ),
             ),
             if (totalPaginas > 1) ...[
               const SizedBox(height: 16),
@@ -339,10 +346,15 @@ class _ListaExercicios extends StatelessWidget {
         children: [
           for (var indice = 0; indice < exercicios.length; indice++) ...[
             if (indice > 0) const Divider(height: 1, color: corDivisor),
-            InkWell(
+            ItemCascata(
+              indice: indice,
+              child: EscalaToque(
+              ativo: onSelecionar != null,
+              builder: (context, aoPressionar) => InkWell(
               onTap: onSelecionar == null
                   ? null
                   : () => onSelecionar!(exercicios[indice]),
+              onHighlightChanged: aoPressionar,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -379,6 +391,8 @@ class _ListaExercicios extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+            ),
             ),
           ],
         ],

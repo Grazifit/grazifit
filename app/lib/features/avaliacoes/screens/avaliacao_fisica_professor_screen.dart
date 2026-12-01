@@ -18,6 +18,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../vinculos/state/vinculos_providers.dart';
 import '../data/avaliacao_repository.dart';
+import 'avaliacao_fisica_screen.dart' show corFundoAvaliacao;
 
 class AvaliacaoFisicaProfessorScreen extends ConsumerStatefulWidget {
   const AvaliacaoFisicaProfessorScreen({
@@ -189,6 +190,8 @@ class _AvaliacaoFisicaProfessorScreenState
       FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
     ];
     return Scaffold(
+      // Mesmo fundo claro da avaliação do aluno e do cadastro.
+      backgroundColor: corFundoAvaliacao,
       appBar: appBarInterna(context, 'Avaliação física'),
       body: SafeArea(
         child: Form(

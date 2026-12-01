@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/cores_provisorias.dart';
+import 'escala_toque.dart';
 import 'texto_apoio.dart';
 
 /// Cartão branco com divisores entre os itens.
@@ -58,6 +59,8 @@ class CartaoListaVirtualizado extends StatelessWidget {
 }
 
 /// Item de [CartaoLista]: título, subtítulo opcional e widget à direita.
+///
+/// Com [onTap], encolhe um pouco ao ser pressionado ([EscalaToque]).
 class ItemLista extends StatelessWidget {
   const ItemLista({
     super.key,
@@ -74,29 +77,36 @@ class ItemLista extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    titulo,
-                    style: const TextStyle(fontSize: 16, color: Colors.black87),
-                  ),
-                  if (subtitulo != null) ...[
-                    const SizedBox(height: 4),
-                    TextoApoio(subtitulo!),
+    return EscalaToque(
+      ativo: onTap != null,
+      builder: (context, aoPressionar) => InkWell(
+        onTap: onTap,
+        onHighlightChanged: aoPressionar,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      titulo,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    if (subtitulo != null) ...[
+                      const SizedBox(height: 4),
+                      TextoApoio(subtitulo!),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            ?trailing,
-          ],
+              ?trailing,
+            ],
+          ),
         ),
       ),
     );

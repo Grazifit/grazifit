@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/data/repositorios.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
@@ -92,9 +93,8 @@ class _ChamadaConteudoState extends ConsumerState<_ChamadaConteudo> {
       '$n ${n == 1 ? singular : plural}';
 
   void _avisar(ApiException erro) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensagemDoErro(erro))),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(mensagemDoErro(erro))));
   }
 
   Future<void> _marcar(int indice, bool presente) async {
@@ -156,61 +156,70 @@ class _ChamadaConteudoState extends ConsumerState<_ChamadaConteudo> {
       backgroundColor: _corFundoTela,
       appBar: appBarInterna(context, 'Chamada'),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            Text(
-              '${widget.detalhe.aula.modalidade} · ${widget.detalhe.aula.horario}',
-              style: const TextStyle(
-                fontFamily: _fonte,
-                fontSize: 22,
-                height: 28 / 22,
-                fontWeight: FontWeight.w500,
-                color: _corTexto,
+        child: EntradaCascata(
+          chave: widget.detalhe.aula.idAula,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              Text(
+                '${widget.detalhe.aula.modalidade} · ${widget.detalhe.aula.horario}',
+                style: const TextStyle(
+                  fontFamily: _fonte,
+                  fontSize: 22,
+                  height: 28 / 22,
+                  fontWeight: FontWeight.w500,
+                  color: _corTexto,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              Datas.porExtenso(widget.detalhe.data) ?? widget.detalhe.data,
-              style: const TextStyle(
-                fontFamily: _fonte,
-                fontSize: 12,
-                height: 16 / 12,
-                color: _corTextoApoio,
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_encerrada) ...[
-              _BannerEncerrada(
-                texto: 'Chamada encerrada · '
-                    '${_plural(_presentes, 'presente', 'presentes')}, '
-                    '${_plural(_faltas, 'falta', 'faltas')}',
+              const SizedBox(height: 4),
+              Text(
+                Datas.porExtenso(widget.detalhe.data) ?? widget.detalhe.data,
+                style: const TextStyle(
+                  fontFamily: _fonte,
+                  fontSize: 12,
+                  height: 16 / 12,
+                  color: _corTextoApoio,
+                ),
               ),
               const SizedBox(height: 16),
-            ],
-            Text(
-              '$_marcados de ${widget.detalhe.totalAlunos} marcados',
-              style: const TextStyle(
-                fontFamily: _fonte,
-                fontSize: 14,
-                height: 20 / 14,
-                fontWeight: FontWeight.w500,
-                color: _corTextoApoio,
-              ),
-            ),
-            const SizedBox(height: 16),
-            CartaoLista(
-              itens: [
-                for (var i = 0; i < _alunos.length; i++)
-                  _LinhaAluno(
-                    nome: _alunos[i].nome,
-                    marcacao: _marcacoes[i],
-                    onPresente: () => _marcar(i, true),
-                    onFaltou: () => _marcar(i, false),
-                  ),
+              if (_encerrada) ...[
+                _BannerEncerrada(
+                  texto:
+                      'Chamada encerrada · '
+                      '${_plural(_presentes, 'presente', 'presentes')}, '
+                      '${_plural(_faltas, 'falta', 'faltas')}',
+                ),
+                const SizedBox(height: 16),
               ],
-            ),
-          ],
+              Text(
+                '$_marcados de ${widget.detalhe.totalAlunos} marcados',
+                style: const TextStyle(
+                  fontFamily: _fonte,
+                  fontSize: 14,
+                  height: 20 / 14,
+                  fontWeight: FontWeight.w500,
+                  color: _corTextoApoio,
+                ),
+              ),
+              const SizedBox(height: 16),
+              CartaoLista(
+                itens: [
+                  // Alunos entram em cascata. A chave é a aula:
+                  // marcar presença não repete a animação.
+                  for (var i = 0; i < _alunos.length; i++)
+                    ItemCascata(
+                      indice: i,
+                      child: _LinhaAluno(
+                        nome: _alunos[i].nome,
+                        marcacao: _marcacoes[i],
+                        onPresente: () => _marcar(i, true),
+                        onFaltou: () => _marcar(i, false),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: _BotaoChamada(
@@ -329,9 +338,7 @@ class _BotaoPresenca extends StatelessWidget {
       color: selecionado ? corSelecionado : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(4),
-        side: BorderSide(
-          color: selecionado ? corSelecionado : _corBorda,
-        ),
+        side: BorderSide(color: selecionado ? corSelecionado : _corBorda),
       ),
       child: InkWell(
         customBorder: RoundedRectangleBorder(

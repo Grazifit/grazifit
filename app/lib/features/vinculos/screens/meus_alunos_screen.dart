@@ -9,15 +9,17 @@ import 'package:shared/dtos/vinculo_dto.dart';
 
 import '../../../core/design_system/components/barra_navegacao.dart';
 import '../../../core/design_system/components/botao_primario.dart';
-import '../../../core/design_system/components/botao_sair.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
 import '../../../core/design_system/components/chip_filtro.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/linha_marca_cabecalho.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/state/busca_com_debounce.dart';
 import '../../../core/state/estado_async.dart';
 import '../../../core/utils/datas.dart';
 import '../state/vinculos_providers.dart';
+import '../widgets/esqueleto_meus_alunos.dart';
 import 'aluno_detalhe_screen.dart';
 import 'alunos_inativos_screen.dart';
 import 'novo_vinculo_screen.dart';
@@ -80,24 +82,24 @@ class _MeusAlunosScreenState extends ConsumerState<MeusAlunosScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
-            const Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Meus alunos',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.black87,
-                    ),
-                  ),
-                ),
-                BotaoSair(),
-              ],
+            // Símbolo da marca no centro e Sair numa linha própria; o título
+            // vem embaixo, em tamanho normal.
+            const LinhaMarcaCabecalho(),
+            const Text(
+              'Meus alunos',
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                color: Colors.black87,
+              ),
             ),
             const SizedBox(height: 8),
-            if (alunos.hasValue && _termo.isEmpty)
-              TextoApoio(_contagem(alunos.value!.length)),
+            // Resumo: total da lista já carregada, sem nova chamada. No
+            // carregamento, ossos com a mesma altura.
+            if (_termo.isEmpty && alunos.hasValue)
+              TextoApoio(_contagem(alunos.value!.length))
+            else if (_termo.isEmpty && alunos.isLoading)
+              const EsqueletoContagemAlunos(),
             const SizedBox(height: 20),
             CampoBusca(controller: _buscaController, hint: 'Buscar aluno'),
             const SizedBox(height: 12),
@@ -125,21 +127,30 @@ class _MeusAlunosScreenState extends ConsumerState<MeusAlunosScreen> {
                 textoVazio: _termo.isEmpty
                     ? 'Você ainda não tem alunos vinculados.'
                     : 'Nenhum aluno encontrado',
-                dados: (lista) => CartaoListaVirtualizado(
-                  quantidade: lista.length,
-                  construirItem: (context, index) {
-                    final v = lista[index];
-                    return ItemLista(
-                      titulo: v.alunoNome,
-                      subtitulo: _subtitulo(v),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              AlunoDetalheScreen(idAluno: v.idAluno),
+                // Mesmo componente da lista, com dados fictícios.
+                esqueleto: const EsqueletoListaMeusAlunos(),
+                // Cascata ao abrir e a cada busca nova.
+                dados: (lista) => EntradaCascata(
+                  chave: _termo,
+                  child: CartaoListaVirtualizado(
+                    quantidade: lista.length,
+                    construirItem: (context, index) {
+                      final v = lista[index];
+                      return ItemCascata(
+                        indice: index,
+                        child: ItemLista(
+                          titulo: v.alunoNome,
+                          subtitulo: _subtitulo(v),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  AlunoDetalheScreen(idAluno: v.idAluno),
+                            ),
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

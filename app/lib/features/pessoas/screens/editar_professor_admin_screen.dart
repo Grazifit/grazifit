@@ -5,6 +5,7 @@ import 'package:shared/dtos/endereco_dto.dart';
 import 'package:shared/validacoes/senha.dart';
 
 import '../../../core/design_system/components/dialogo_confirmacao.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
 import '../../../core/utils/formatadores.dart';
@@ -263,9 +264,8 @@ class _EditarProfessorAdminScreenState
                   _buildHeader(),
                   Expanded(
                     child: _carregando
-                        ? const Center(
-                            child: CircularProgressIndicator(color: kGreen),
-                          )
+                        // Formulário ainda sem dados: skeleton.
+                        ? const EsqueletoCards(rotulo: 'Carregando cadastro')
                         : _erroCarga != null
                         ? _buildErroCarga(_erroCarga!)
                         : _buildFormulario(),

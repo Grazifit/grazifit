@@ -8,6 +8,8 @@ import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
 import '../../../core/design_system/components/dialogo_confirmacao.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/mensagem_erro.dart';
@@ -115,9 +117,7 @@ class _VinculosAdminScreenState extends ConsumerState<VinculosAdminScreen> {
 
   Widget _conteudo(AsyncValue<PaginaVinculos<VinculoDto>> valor) {
     if (valor.isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: corMarcaVinculos),
-      );
+      return const EsqueletoCards(rotulo: 'Carregando vínculos');
     }
     if (valor.hasError) {
       final erro = valor.error;
@@ -143,22 +143,28 @@ class _VinculosAdminScreenState extends ConsumerState<VinculosAdminScreen> {
     }
     final totalPaginas = (pagina.total / tamanhoPaginaUsuariosAdmin).ceil();
 
-    return ListView(
+    // Filtro, busca e página passam pelo carregando; a chave cobre o resto.
+    return EntradaCascata(
+      chave: pagina,
+      child: ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       children: [
         CartaoLista(
           itens: [
-            for (final v in pagina.itens)
-              ItemLista(
-                titulo: v.alunoNome,
-                subtitulo: _subtitulo(v),
-                trailing: v.status
-                    ? TextButton(
-                        onPressed: () => _encerrar(v, pagina.itens.length),
-                        style: estiloBotaoTextoVinculos,
-                        child: const Text('Encerrar'),
-                      )
-                    : null,
+            for (final (i, v) in pagina.itens.indexed)
+              ItemCascata(
+                indice: i,
+                child: ItemLista(
+                  titulo: v.alunoNome,
+                  subtitulo: _subtitulo(v),
+                  trailing: v.status
+                      ? TextButton(
+                          onPressed: () => _encerrar(v, pagina.itens.length),
+                          style: estiloBotaoTextoVinculos,
+                          child: const Text('Encerrar'),
+                        )
+                      : null,
+                ),
               ),
           ],
         ),
@@ -172,6 +178,7 @@ class _VinculosAdminScreenState extends ConsumerState<VinculosAdminScreen> {
         ],
         const SizedBox(height: 12),
       ],
+      ),
     );
   }
 

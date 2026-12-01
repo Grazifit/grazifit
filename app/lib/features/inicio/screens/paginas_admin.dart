@@ -7,6 +7,7 @@ import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
@@ -104,6 +105,14 @@ final treinoLivreDetalheAdminProvider = FutureProvider.autoDispose
 );
 
 bool _semRede(Object? e) => e is ApiException && e.semResposta && !e.pendente;
+
+/// Recarrega tudo o que exibe aulas. A aba "Aulas" e o "Início" ficam
+/// montados ao mesmo tempo (`NavegacaoAbas`), então criar, editar ou cancelar
+/// uma aula precisa invalidar os dois; senão o Início só atualiza ao relogar.
+void _recarregarAulasAdmin(WidgetRef ref) {
+  ref.invalidate(aulasAdminProvider);
+  ref.invalidate(inicioAdminProvider);
+}
 
 /// Liga a tela de Início do admin ao repositório: traduz o `AsyncValue` em
 /// `estado` + `dados`.
@@ -265,7 +274,7 @@ class PaginaAulasAdmin extends ConsumerWidget {
       ),
     ));
     if (!context.mounted) return;
-    ref.invalidate(aulasAdminProvider);
+    _recarregarAulasAdmin(ref);
   }
 
   Future<void> _editarAula(
@@ -285,7 +294,7 @@ class PaginaAulasAdmin extends ConsumerWidget {
     if (dia == null || !context.mounted) return;
     ref.read(diaAulasAdminProvider.notifier).state =
         DateTime(dia.year, dia.month, dia.day);
-    ref.invalidate(aulasAdminProvider);
+    _recarregarAulasAdmin(ref);
   }
 }
 
@@ -440,7 +449,8 @@ class _EditarCronograma extends ConsumerWidget {
     return ref.watch(provider).when(
       loading: () => Scaffold(
         appBar: appBarInterna(context, titulo),
-        body: const Center(child: CircularProgressIndicator(color: corInstitucional)),
+        // Formulário ainda sem dados: skeleton no lugar do círculo.
+        body: const EsqueletoCards(rotulo: 'Carregando cronograma'),
       ),
       error: (erro, _) => Scaffold(
         appBar: appBarInterna(context, titulo),
@@ -531,7 +541,7 @@ class PaginaCronogramasAdmin extends ConsumerWidget {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => tela));
     if (!context.mounted) return;
     ref.invalidate(_cronogramasAtivosProvider);
-    ref.invalidate(aulasAdminProvider);
+    _recarregarAulasAdmin(ref);
   }
 
   @override
@@ -599,7 +609,7 @@ class _NovoCronogramaAdminState extends ConsumerState<_NovoCronogramaAdmin> {
     return ref.watch(professoresAulaAvulsaProvider).when(
       loading: () => Scaffold(
         appBar: appBarInterna(context, 'Novo cronograma'),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const EsqueletoCards(rotulo: 'Carregando professores'),
       ),
       error: (erro, _) => Scaffold(
         appBar: appBarInterna(context, 'Novo cronograma'),

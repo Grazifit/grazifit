@@ -2,11 +2,13 @@ import 'dart:ui' show PathMetric;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:skeletonizer/skeletonizer.dart' show Bone;
 
 import '../data/avaliacao_repository.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/design_system/components/botao_sair.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../treinos/screens/tela_treino_aluno.dart';
 import '../../pessoas/screens/tela_perfil_aluno.dart';
 import 'avaliacao_fisica_screen.dart';
@@ -129,7 +131,11 @@ class _TelaEvolucaoAlunoState extends ConsumerState<TelaEvolucaoAluno> {
             SizedBox(
               height: 200,
               child: historico.isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  // Skeleton do gráfico, na mesma área de 200 px.
+                  ? const Esqueleto(
+                      rotulo: 'Carregando gráfico',
+                      child: Bone(uniRadius: 8),
+                    )
                   : historico.hasError
                   ? Center(
                       child: TextButton(

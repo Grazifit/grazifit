@@ -172,6 +172,19 @@ class AdminRepositoryHttp implements AdminRepository {
 
   @override
   Future<InicioAdminData> buscarInicio() async {
+    // O /inicio só lê. Gera antes as aulas de cronograma de hoje (como
+    // `buscarAulas`), para que uma aula recorrente recém-criada já apareça.
+    final hoje = DateTime.now();
+    try {
+      await _api.post('/aulas/gerar-recorrencias', {
+        'data': '${hoje.year.toString().padLeft(4, '0')}-'
+            '${hoje.month.toString().padLeft(2, '0')}-'
+            '${hoje.day.toString().padLeft(2, '0')}',
+      });
+    } on ApiException {
+      // Falha na sincronização não deve derrubar o painel; o GET abaixo
+      // reporta o erro de rede, se for o caso.
+    }
     final json = await _api.get('/inicio');
     final aulas = ((json['aulas'] as List<dynamic>?) ?? const [])
         .cast<Map<String, dynamic>>()

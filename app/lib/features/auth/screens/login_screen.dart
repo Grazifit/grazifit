@@ -30,6 +30,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _focoEmail = FocusNode();
   final _focoSenha = FocusNode();
 
+  final _focoOlho = FocusNode(canRequestFocus: false, skipTraversal: true);
+
   late String? _mensagemErro;
   bool _senhaVisivel = false;
 
@@ -45,6 +47,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _senhaController.dispose();
     _focoEmail.dispose();
     _focoSenha.dispose();
+    _focoOlho.dispose();
     super.dispose();
   }
 
@@ -104,6 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _ => null,
         };
       });
+      _focoSenha.requestFocus();
       return;
     }
 
@@ -229,8 +233,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ocultarTexto: !_senhaVisivel,
             destacarErro: _mensagemErro == _erroCredenciais,
             sufixo: IconButton(
+              focusNode: _focoOlho,
               tooltip: _senhaVisivel ? 'Ocultar senha' : 'Mostrar senha',
-              onPressed: () => setState(() => _senhaVisivel = !_senhaVisivel),
+              onPressed: () {
+                setState(() => _senhaVisivel = !_senhaVisivel);
+                _focoSenha.requestFocus();
+              },
               icon: Icon(
                 _senhaVisivel ? Icons.visibility_off : Icons.visibility,
                 size: 20,
@@ -326,7 +334,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             textInputAction: TextInputAction.go,
             obscureText: ocultarTexto,
             autocorrect: false,
-            enableSuggestions: sufixo == null,
             textAlignVertical: TextAlignVertical.center,
             style: const TextStyle(
               fontSize: 14,
@@ -334,7 +341,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               color: Color(0xFF2D3836),
             ),
             onChanged: (_) => _limparErro(),
-            onSubmitted: (_) => _entrar(),
+            onEditingComplete: _entrar,
             decoration: InputDecoration(
               isDense: true,
               filled: true,

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
+import '../../../core/design_system/components/esqueleto_cards.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../state/geracao_aulas_admin_estado.dart';
 
-/// Prévia e resultado de F-19. Esta tela não calcula ocorrências nem cria aulas.
+/// Prévia e resultado da geração de aulas. Esta tela não calcula ocorrências
+/// nem cria aulas.
 class GerarAulasAdminScreen extends StatefulWidget {
   const GerarAulasAdminScreen({
     super.key,
@@ -624,8 +626,12 @@ class _EstadoGeracao extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // A prévia ocupa este lugar: skeleton de card, não círculo.
             if (carregando)
-              const CircularProgressIndicator(color: corInstitucional)
+              SizedBox(
+                width: double.infinity,
+                child: Esqueleto(rotulo: mensagem, child: const EsqueletoCard()),
+              )
             else if (icone != null)
               Icon(icone, size: 30, color: corInstitucional),
             const SizedBox(height: 12),

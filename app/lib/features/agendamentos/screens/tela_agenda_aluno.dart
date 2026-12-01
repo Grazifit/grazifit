@@ -5,6 +5,7 @@ import 'package:shared/dtos/aula_serializer.dart'
 
 import '../data/agenda_repository.dart';
 import '../data/aula.dart';
+import '../widgets/esqueleto_agenda_aluno.dart';
 import '../widgets/icone_modalidade.dart';
 import 'tela_detalhe_aula.dart';
 import 'tela_meus_agendamentos_aluno.dart';
@@ -13,6 +14,8 @@ import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../pessoas/screens/tela_perfil_aluno.dart';
 import '../../../core/data/repositorios.dart';
 import '../../../core/design_system/components/botao_sair.dart';
+import '../../../core/design_system/components/entrada_cascata.dart';
+import '../../../core/design_system/components/escala_toque.dart';
 import '../../../core/design_system/components/texto_data_cabecalho.dart';
 import '../../../core/utils/datas.dart';
 import '../../../core/theme/app_colors.dart';
@@ -176,9 +179,8 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
             future: _future,
             builder: (context, snapshot) {
               if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(
-                  child: CircularProgressIndicator(color: kGreen),
-                );
+                // Skeleton com a mesma lista de cards.
+                return EsqueletoAgendaAluno(construir: _listaCartoes);
               }
               if (snapshot.hasError || snapshot.data == null) {
                 return _buildErro();
@@ -200,15 +202,28 @@ class _TelaAgendaAlunoState extends State<TelaAgendaAluno> {
         ),
       );
     }
+    // Cascata a cada lista nova (troca de dia ou de categoria passa pelo
+    // carregando e remonta o grupo; a chave cobre o resto).
+    return EntradaCascata(
+      chave: aulas,
+      child: _listaCartoes(aulas, aoTocar: _abrirDetalhe),
+    );
+  }
+
+  /// Lista de cards. Sem [aoTocar] (skeleton), os cards não reagem ao toque.
+  Widget _listaCartoes(List<Aula> aulas, {ValueChanged<Aula>? aoTocar}) {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       itemCount: aulas.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final aula = aulas[index];
-        return GestureDetector(
-          onTap: () => _abrirDetalhe(aula),
-          child: _buildCardAula(aula),
+        return ItemCascata(
+          indice: index,
+          child: CartaoClicavelAluno(
+            onTap: aoTocar == null ? null : () => aoTocar(aula),
+            child: _buildCardAula(aula),
+          ),
         );
       },
     );
@@ -663,6 +678,29 @@ class _CabecalhoAgenda extends StatelessWidget {
             fit: BoxFit.contain,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Card clicável sem InkWell (sem ripple): encolhe ao pressionar.
+/// Sem [onTap], não anima.
+class CartaoClicavelAluno extends StatelessWidget {
+  const CartaoClicavelAluno({super.key, required this.onTap, required this.child});
+
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return EscalaToque(
+      ativo: onTap != null,
+      builder: (context, aoPressionar) => GestureDetector(
+        onTap: onTap,
+        onTapDown: aoPressionar == null ? null : (_) => aoPressionar(true),
+        onTapUp: aoPressionar == null ? null : (_) => aoPressionar(false),
+        onTapCancel: aoPressionar == null ? null : () => aoPressionar(false),
+        child: child,
       ),
     );
   }

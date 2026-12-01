@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../../core/data/repositorios.dart';
 import '../../../core/design_system/components/dialogo_confirmacao.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/design_system/components/escala_toque.dart';
 import '../../../core/utils/formatadores.dart';
 import '../../auth/screens/login_screen.dart';
 import '../../avaliacoes/screens/tela_evolucao_aluno.dart';
 import '../../treinos/screens/tela_treino_aluno.dart';
 import '../data/perfil_aluno.dart';
 import '../data/perfil_repository.dart';
+import '../widgets/blocos_perfil.dart';
+import '../widgets/esqueleto_perfil_aluno.dart';
 import 'editar_perfil_aluno.dart';
 
 /// Tela de perfil do aluno: cabeçalho com nome e data de entrada,
@@ -34,10 +36,8 @@ class TelaPerfilAluno extends StatefulWidget {
 class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
   static const Color kGreen = Color(0xFF1B5E3C);
   static const Color kHeader = Color(0xFF2A327B); // igual ao fundo da logo
-  static const String kLogoAsset =
-      'lib/features/pessoas/widgets/logo_perfil.png';
-  static const Color kBackground = Color(0xFFECEBEE);
-  static const Color kHint = Color(0xFF9AA0A6);
+  static const Color kBackground = fundoTelaPerfil;
+  static const Color kHint = corRotuloPerfil;
 
   bool _saudeAberta = false;
   int _navSelecionado = 3; // Perfil já selecionado
@@ -127,9 +127,8 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
           future: _future,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const Center(
-                child: CircularProgressIndicator(color: kGreen),
-              );
+              // Skeleton com o mesmo conteúdo da tela.
+              return EsqueletoPerfilAluno(construir: _buildConteudo);
             }
             if (snapshot.hasError || snapshot.data == null) {
               return _buildErro();
@@ -207,110 +206,50 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
   }
 
   Widget _buildCabecalho(PerfilAluno perfil) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
-      decoration: BoxDecoration(
-        color: kHeader,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 1),
-      ),
-      child: Row(
-        children: [
-          // Proporção da imagem (427 x 242). O fundo dela é o mesmo azul do
-          // cabeçalho, então a logo se mistura sem moldura.
-          Image.asset(kLogoAsset, width: 99, height: 56, fit: BoxFit.contain),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  perfil.nome,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  perfil.desde.isEmpty
-                      ? 'Aluno(a)'
-                      : 'Aluno(a) desde ${perfil.desde}',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.75),
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    // O fundo da logo é o mesmo azul do cabeçalho: ela se mistura sem moldura.
+    return CabecalhoPerfil(
+      cor: kHeader,
+      nome: perfil.nome,
+      subtitulo: perfil.desde.isEmpty
+          ? 'Aluno(a)'
+          : 'Aluno(a) desde ${perfil.desde}',
     );
   }
 
-  Widget _buildCampo({required String valor, required String rotulo}) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            valor.isEmpty ? '—' : valor,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(rotulo, style: const TextStyle(fontSize: 11.5, color: kHint)),
-        ],
-      ),
-    );
-  }
+  Widget _buildCampo({required String valor, required String rotulo}) =>
+      CampoPerfil(valor: valor, rotulo: rotulo);
 
   Widget _buildInformacoesSaude(PerfilAluno perfil) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          onTap: () => setState(() => _saudeAberta = !_saudeAberta),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Informações de saúde',
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.black87,
+        // Encolhe um pouco ao tocar, como no detalhe do aluno do professor.
+        EscalaToque(
+          ativo: true,
+          builder: (context, aoPressionar) => InkWell(
+            onTap: () => setState(() => _saudeAberta = !_saudeAberta),
+            onHighlightChanged: aoPressionar,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Informações de saúde',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
                 ),
-              ),
-              AnimatedRotation(
-                turns: _saudeAberta ? 0.5 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: const Icon(
-                  Icons.keyboard_arrow_down,
-                  color: Colors.black54,
+                AnimatedRotation(
+                  turns: _saudeAberta ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(
+                    Icons.keyboard_arrow_down,
+                    color: Colors.black54,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         AnimatedSize(
@@ -360,48 +299,10 @@ class _TelaPerfilAlunoState extends State<TelaPerfilAluno> {
     );
   }
 
-  Widget _buildBotaoEditar(PerfilAluno perfil) {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: OutlinedButton(
-        onPressed: () => _abrirEdicao(perfil),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: kGreen,
-          side: const BorderSide(color: kGreen),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        child: const Text(
-          'Editar perfil',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-  }
+  Widget _buildBotaoEditar(PerfilAluno perfil) =>
+      BotaoEditarPerfil(onPressed: () => _abrirEdicao(perfil));
 
-  Widget _buildBotaoSair() {
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: OutlinedButton.icon(
-        onPressed: _sair,
-        icon: const Icon(Icons.logout, size: 18),
-        label: const Text(
-          'Sair da conta',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.vermelho,
-          side: const BorderSide(color: AppColors.vermelho),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildBotaoSair() => BotaoSairPerfil(onPressed: _sair);
 
   Widget _buildNavInferior() {
     final itens = [
