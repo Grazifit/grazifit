@@ -11,7 +11,7 @@ import 'package:grazifit_app/features/pessoas/data/aluno_cadastro.dart';
 import 'package:grazifit_app/features/pessoas/data/aluno_repository.dart';
 import 'package:grazifit_app/features/pessoas/data/professor_repository.dart';
 import 'package:grazifit_app/features/pessoas/screens/criar_cadastro_aluno.dart';
-import 'package:grazifit_app/features/pessoas/screens/editar_professor_admin_screen.dart';
+import 'package:grazifit_app/features/pessoas/screens/cadastro_professor_screen.dart';
 
 import '../../helpers/animacoes.dart';
 
