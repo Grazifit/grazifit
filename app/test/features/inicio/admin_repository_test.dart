@@ -9,6 +9,52 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('buscarInicio sincroniza a recorrência de hoje antes de ler o painel',
+      () async {
+    final requisicoes = <String>[];
+    final repositorio = AdminRepositoryHttp(ApiClient(
+      baseUrl: 'http://api.teste',
+      client: MockClient((request) async {
+        requisicoes.add('${request.method} ${request.url.path}');
+        if (request.method == 'POST') {
+          final hoje = DateTime.now();
+          final esperado = '${hoje.year.toString().padLeft(4, '0')}-'
+              '${hoje.month.toString().padLeft(2, '0')}-'
+              '${hoje.day.toString().padLeft(2, '0')}';
+          expect(jsonDecode(request.body), {'data': esperado});
+          return http.Response('', 204);
+        }
+        return http.Response(
+          jsonEncode({
+            'data': '2026-12-01',
+            'aulas_hoje': 1,
+            'ocupacao_percentual': 0,
+            'pessoas_inativas': 0,
+            'aulas': [
+              {
+                'id_aula': 7,
+                'hora_inicio': '08:00',
+                'hora_fim': '09:00',
+                'categoria': 'pilates',
+                'tipo': 'coletiva',
+                'professor': 'Ana',
+                'vagas_ocupadas': 0,
+                'vagas_maximas': 10,
+              },
+            ],
+          }),
+          200,
+        );
+      }),
+    ));
+
+    final inicio = await repositorio.buscarInicio();
+
+    expect(requisicoes, ['POST /aulas/gerar-recorrencias', 'GET /inicio']);
+    expect(inicio.aulasHoje, 1);
+    expect(inicio.aulas.single.professor, 'Ana');
+  });
+
   test('buscarAulas sincroniza a recorrência antes de carregar o dia', () async {
     final requisicoes = <String>[];
     final repositorio = AdminRepositoryHttp(ApiClient(

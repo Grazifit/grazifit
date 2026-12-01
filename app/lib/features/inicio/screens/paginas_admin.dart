@@ -106,6 +106,14 @@ final treinoLivreDetalheAdminProvider = FutureProvider.autoDispose
 
 bool _semRede(Object? e) => e is ApiException && e.semResposta && !e.pendente;
 
+/// Recarrega tudo o que exibe aulas. A aba "Aulas" e o "Início" ficam
+/// montados ao mesmo tempo (`NavegacaoAbas`), então criar, editar ou cancelar
+/// uma aula precisa invalidar os dois; senão o Início só atualiza ao relogar.
+void _recarregarAulasAdmin(WidgetRef ref) {
+  ref.invalidate(aulasAdminProvider);
+  ref.invalidate(inicioAdminProvider);
+}
+
 /// Liga a tela de Início do admin ao repositório: traduz o `AsyncValue` em
 /// `estado` + `dados`.
 class PaginaInicioAdmin extends ConsumerWidget {
@@ -266,7 +274,7 @@ class PaginaAulasAdmin extends ConsumerWidget {
       ),
     ));
     if (!context.mounted) return;
-    ref.invalidate(aulasAdminProvider);
+    _recarregarAulasAdmin(ref);
   }
 
   Future<void> _editarAula(
@@ -286,7 +294,7 @@ class PaginaAulasAdmin extends ConsumerWidget {
     if (dia == null || !context.mounted) return;
     ref.read(diaAulasAdminProvider.notifier).state =
         DateTime(dia.year, dia.month, dia.day);
-    ref.invalidate(aulasAdminProvider);
+    _recarregarAulasAdmin(ref);
   }
 }
 
@@ -533,7 +541,7 @@ class PaginaCronogramasAdmin extends ConsumerWidget {
     await Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => tela));
     if (!context.mounted) return;
     ref.invalidate(_cronogramasAtivosProvider);
-    ref.invalidate(aulasAdminProvider);
+    _recarregarAulasAdmin(ref);
   }
 
   @override
