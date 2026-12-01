@@ -1,52 +1,66 @@
 import 'package:flutter/material.dart';
-
-import '../../../core/state/busca_com_debounce.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/dtos/vinculo_dto.dart';
+import 'package:shared/erros/codigo_erro.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
+import '../../../core/design_system/components/dialogo_confirmacao.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
-import '../data/vinculos_admin_data.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/network/mensagem_erro.dart';
+import '../../../core/state/busca_com_debounce.dart';
+import '../../../core/utils/datas.dart';
+import '../../pessoas/data/usuarios_admin_data.dart';
+import '../../pessoas/screens/tela_usuarios_admin.dart';
+import '../data/vinculos_repository.dart';
+import '../state/vinculos_providers.dart';
+import '../widgets/estilo_vinculos.dart';
+import 'novo_vinculo_screen.dart';
 
-enum EstadoVinculosAdmin { carregando, vazio, erro, semConexao, dados }
-
-enum FiltroVinculosAdmin { ativos, encerrados }
-
-/// Lista administrativa de vínculos professor-aluno.
-/// Operações são delegadas por callbacks; a tela não altera vínculos localmente.
-class VinculosAdminScreen extends StatefulWidget {
-  const VinculosAdminScreen({
-    super.key,
-    this.dados = VinculosAdminData.vazio,
-    this.estado = EstadoVinculosAdmin.vazio,
-    this.onTentarNovamente,
-    this.onNovoVinculo,
-    this.onEncerrarVinculo,
-  });
-
-  final VinculosAdminData dados;
-  final EstadoVinculosAdmin estado;
-  final VoidCallback? onTentarNovamente;
-  final VoidCallback? onNovoVinculo;
-  final ValueChanged<VinculoAdminData>? onEncerrarVinculo;
+/// Lista administrativa de vínculos professor-aluno: filtro e busca no
+/// servidor, paginação, novo vínculo e encerramento com confirmação.
+class VinculosAdminScreen extends ConsumerStatefulWidget {
+  const VinculosAdminScreen({super.key});
 
   @override
-  State<VinculosAdminScreen> createState() => _VinculosAdminScreenState();
+  ConsumerState<VinculosAdminScreen> createState() =>
+      _VinculosAdminScreenState();
 }
 
-class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
+class _VinculosAdminScreenState extends ConsumerState<VinculosAdminScreen> {
   final _buscaController = BuscaComDebounce();
-  FiltroVinculosAdmin _filtro = FiltroVinculosAdmin.ativos;
+  StatusVinculo _filtro = StatusVinculo.ativo;
+  String _termo = '';
+  int _pagina = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _buscaController.termo.addListener(_aoBuscar);
+  }
+
+  void _aoBuscar() => setState(() {
+    _termo = _buscaController.termo.value;
+    _pagina = 1;
+  });
 
   @override
   void dispose() {
+    _buscaController.termo.removeListener(_aoBuscar);
     _buscaController.dispose();
     super.dispose();
   }
 
+  ConsultaVinculosAdmin get _consulta =>
+      (status: _filtro, busca: _termo, pagina: _pagina);
+
   @override
   Widget build(BuildContext context) {
+    final valor = ref.watch(vinculosAdminProvider(_consulta));
+
     return Scaffold(
       appBar: appBarInterna(context, 'Vínculos'),
       body: SafeArea(
@@ -60,22 +74,21 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
                 children: [
                   CampoBusca(
                     controller: _buscaController,
-                    hint: 'Buscar aluno',
+                    hint: 'Buscar aluno ou professor',
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       _FiltroChip(
                         texto: 'Ativos',
-                        selecionado: _filtro == FiltroVinculosAdmin.ativos,
-                        onTap: () => _selecionar(FiltroVinculosAdmin.ativos),
+                        selecionado: _filtro == StatusVinculo.ativo,
+                        onTap: () => _selecionar(StatusVinculo.ativo),
                       ),
                       const SizedBox(width: 8),
                       _FiltroChip(
                         texto: 'Encerrados',
-                        selecionado: _filtro == FiltroVinculosAdmin.encerrados,
-                        onTap: () =>
-                            _selecionar(FiltroVinculosAdmin.encerrados),
+                        selecionado: _filtro == StatusVinculo.encerrado,
+                        onTap: () => _selecionar(StatusVinculo.encerrado),
                       ),
                     ],
                   ),
@@ -83,12 +96,7 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Expanded(
-              child: ValueListenableBuilder<String>(
-                valueListenable: _buscaController.termo,
-                builder: (context, termo, child) => _conteudo(termo),
-              ),
-            ),
+            Expanded(child: _conteudo(valor)),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: TextoApoio(
@@ -105,62 +113,79 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
     );
   }
 
-  Widget _conteudo(String termo) {
-    return switch (widget.estado) {
-      EstadoVinculosAdmin.carregando => const Center(
-        child: CircularProgressIndicator(color: Color(0xFF005B50)),
-      ),
-      EstadoVinculosAdmin.vazio => const _EstadoListaVinculos(
-        mensagem: 'Nenhum vínculo cadastrado.',
-      ),
-      EstadoVinculosAdmin.erro => _estadoComAcao(
-        Icons.error_outline,
-        'Não foi possível carregar os vínculos.',
-      ),
-      EstadoVinculosAdmin.semConexao => _estadoComAcao(
-        Icons.cloud_off,
-        'Sem conexão. Confira sua internet e tente novamente.',
-      ),
-      EstadoVinculosAdmin.dados => _lista(termo),
-    };
-  }
-
-  Widget _lista(String termo) {
-    final itens = _filtro == FiltroVinculosAdmin.ativos
-        ? widget.dados.ativos
-        : widget.dados.encerrados;
-    final filtrados = itens
-        .where((vinculo) => vinculo.alunoNome.toLowerCase().contains(termo))
-        .toList(growable: false);
-
-    if (filtrados.isEmpty) {
-      final mensagem = termo.isNotEmpty
-          ? 'Nenhum aluno encontrado.'
-          : _filtro == FiltroVinculosAdmin.ativos
+  Widget _conteudo(AsyncValue<PaginaVinculos<VinculoDto>> valor) {
+    if (valor.isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: corMarcaVinculos),
+      );
+    }
+    if (valor.hasError) {
+      final erro = valor.error;
+      final semRede = erro is ApiException && erro.semResposta;
+      return semRede
+          ? _estadoComAcao(
+              Icons.cloud_off,
+              'Sem conexão. Confira sua internet e tente novamente.',
+            )
+          : _estadoComAcao(
+              Icons.error_outline,
+              'Não foi possível carregar os vínculos.',
+            );
+    }
+    final pagina = valor.requireValue;
+    if (pagina.itens.isEmpty) {
+      final mensagem = _termo.isNotEmpty
+          ? 'Nenhum vínculo encontrado.'
+          : _filtro == StatusVinculo.ativo
           ? 'Nenhum vínculo ativo.'
           : 'Nenhum vínculo encerrado.';
       return _EstadoListaVinculos(mensagem: mensagem);
     }
+    final totalPaginas = (pagina.total / tamanhoPaginaUsuariosAdmin).ceil();
 
-    return CartaoListaVirtualizado(
+    return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      quantidade: filtrados.length,
-      construirItem: (context, index) {
-        final vinculo = filtrados[index];
-        return ItemLista(
-          titulo: vinculo.alunoNome,
-          trailing: _filtro == FiltroVinculosAdmin.ativos
-              ? TextButton(
-                  onPressed: () => _confirmarEncerramento(vinculo),
-                  style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFF005B50),
-                  ),
-                  child: const Text('Encerrar'),
-                )
-              : null,
-        );
-      },
+      children: [
+        CartaoLista(
+          itens: [
+            for (final v in pagina.itens)
+              ItemLista(
+                titulo: v.alunoNome,
+                subtitulo: _subtitulo(v),
+                trailing: v.status
+                    ? TextButton(
+                        onPressed: () => _encerrar(v, pagina.itens.length),
+                        style: estiloBotaoTextoVinculos,
+                        child: const Text('Encerrar'),
+                      )
+                    : null,
+              ),
+          ],
+        ),
+        if (totalPaginas > 1) ...[
+          const SizedBox(height: 12),
+          PaginacaoUsuariosAdmin(
+            pagina: _pagina,
+            totalPaginas: totalPaginas,
+            onMudarPagina: (nova) => setState(() => _pagina = nova),
+          ),
+        ],
+        const SizedBox(height: 12),
+      ],
     );
+  }
+
+  String _subtitulo(VinculoDto v) {
+    if (v.status) {
+      final desde = Datas.diaMesAno(v.dataInicio);
+      return desde == null
+          ? v.professorNome
+          : '${v.professorNome} · desde $desde';
+    }
+    final fim = Datas.diaMesAno(v.dataFim);
+    return fim == null
+        ? v.professorNome
+        : '${v.professorNome} · encerrado em $fim';
   }
 
   Widget _estadoComAcao(IconData icone, String mensagem) {
@@ -170,75 +195,74 @@ class _VinculosAdminScreenState extends State<VinculosAdminScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icone, size: 36, color: const Color(0xFF005B50)),
+            Icon(icone, size: 36, color: corMarcaVinculos),
             const SizedBox(height: 12),
             Text(mensagem, textAlign: TextAlign.center),
-            if (widget.onTentarNovamente != null) ...[
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: widget.onTentarNovamente,
-                child: const Text('Tentar novamente'),
-              ),
-            ],
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => ref.invalidate(vinculosAdminProvider),
+              style: estiloBotaoTextoVinculos,
+              child: const Text('Tentar novamente'),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Future<void> _confirmarEncerramento(VinculoAdminData vinculo) async {
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Encerrar vínculo?'),
-        content: Text('O vínculo de ${vinculo.alunoNome} será encerrado.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Voltar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF005B50),
-            ),
-            child: const Text('Encerrar'),
-          ),
-        ],
+  Future<void> _encerrar(VinculoDto vinculo, int itensNaPagina) async {
+    final confirmou = await mostrarDialogoConfirmacao(
+      context,
+      titulo: 'Encerrar o vínculo?',
+      texto:
+          '${vinculo.alunoNome} deixa de ter ${vinculo.professorNome} '
+          'como professor a partir de hoje.',
+      acao: 'Encerrar',
+      destrutivo: true,
+    );
+    if (!confirmou || !mounted) return;
+
+    try {
+      await ref.read(vinculosRepositoryProvider).encerrar(vinculo.idVinculo);
+      if (!mounted) return;
+      // O último item da página saiu: volta uma página.
+      if (itensNaPagina == 1 && _pagina > 1) setState(() => _pagina--);
+      ref.invalidate(vinculosAdminProvider);
+      _avisar('Vínculo encerrado.');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.codigoErro == CodigoErro.registroEmUso ||
+          e.codigoErro == CodigoErro.registroNaoEncontrado) {
+        ref.invalidate(vinculosAdminProvider);
+      }
+      _avisar(mensagemDoErroVinculo(e));
+    } catch (_) {
+      if (mounted) _avisar(mensagemErroGeral);
+    }
+  }
+
+  Future<void> _abrirNovoVinculo() async {
+    final criou = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => const NovoVinculoScreen(escolherProfessor: true),
       ),
     );
-    if (confirmar != true || !mounted) return;
-
-    final callback = widget.onEncerrarVinculo;
-    if (callback == null) {
-      _mostrarAguardandoIntegracao('Encerrar vínculo');
-      return;
-    }
-    callback(vinculo);
+    if (criou != true || !mounted) return;
+    ref.invalidate(vinculosAdminProvider);
+    _avisar('Vínculo criado.');
   }
 
-  void _abrirNovoVinculo() {
-    final callback = widget.onNovoVinculo;
-    if (callback == null) {
-      _mostrarAguardandoIntegracao('Criar vínculo');
-      return;
-    }
-    callback();
-  }
-
-  void _mostrarAguardandoIntegracao(String acao) {
+  void _avisar(String texto) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('$acao aguarda integração dos dados.')),
-      );
+      ..showSnackBar(SnackBar(content: Text(texto)));
   }
 
-  void _selecionar(FiltroVinculosAdmin filtro) {
+  void _selecionar(StatusVinculo filtro) {
     if (_filtro == filtro) return;
     setState(() {
       _filtro = filtro;
-      _buscaController.clear();
+      _pagina = 1;
     });
   }
 }
@@ -256,20 +280,26 @@ class _FiltroChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selecionado ? const Color(0xFF005B50) : const Color(0xFFEFF3F2),
-      borderRadius: BorderRadius.circular(6),
-      child: InkWell(
+    return Semantics(
+      button: true,
+      selected: selecionado,
+      child: Material(
+        color: selecionado ? corMarcaVinculos : const Color(0xFFEFF3F2),
         borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Text(
-            texto,
-            style: TextStyle(
-              color: selecionado ? Colors.white : const Color(0xFF33413F),
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          overlayColor: overlayMarcaVinculos,
+          splashColor: splashMarcaVinculos,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Text(
+              texto,
+              style: TextStyle(
+                color: selecionado ? Colors.white : const Color(0xFF33413F),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ),

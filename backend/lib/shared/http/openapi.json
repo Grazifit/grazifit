@@ -36,6 +36,9 @@
       "name": "Avaliações"
     },
     {
+      "name": "Vínculos"
+    },
+    {
       "name": "Exercícios"
     },
     {
@@ -391,7 +394,7 @@
       "post": {
         "tags": ["Avaliações"],
         "summary": "Registrar ou atualizar a avaliação de hoje",
-        "description": "Perfis permitidos: administrador ou o próprio aluno.",
+        "description": "Perfis permitidos: administrador, o próprio aluno ou professor com vínculo ativo com o aluno.",
         "parameters": [{"$ref":"#/components/parameters/Id"}],
         "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AvaliacaoEntrada"}}}},
         "responses": {
@@ -409,7 +412,7 @@
       "get": {
         "tags": ["Avaliações"],
         "summary": "Consultar a avaliação mais recente",
-        "description": "Perfis permitidos: administrador ou o próprio aluno.",
+        "description": "Perfis permitidos: administrador, o próprio aluno ou professor com vínculo ativo com o aluno.",
         "parameters": [{"$ref":"#/components/parameters/Id"}],
         "responses": {
           "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Avaliacao"}}}},
@@ -426,7 +429,7 @@
       "get": {
         "tags": ["Avaliações"],
         "summary": "Listar o histórico de avaliações",
-        "description": "Perfis permitidos: administrador ou o próprio aluno.",
+        "description": "Perfis permitidos: administrador, o próprio aluno ou professor com vínculo ativo com o aluno.",
         "parameters": [{"$ref":"#/components/parameters/Id"},{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"}],
         "responses": {
           "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaAvaliacao"}}}},
@@ -434,6 +437,99 @@
           "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "404": {"description":"Registro não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/vinculos": {
+      "get": {
+        "tags": ["Vínculos"],
+        "summary": "Listar vínculos",
+        "description": "Perfis permitidos: administrador (todos) ou professor (só os próprios). Ordem: ativos primeiro, depois nome do aluno. Busca no nome do aluno ou do professor.",
+        "parameters": [{"name":"status","in":"query","description":"ativo ou encerrado; sem o parâmetro, todos.","schema":{"type":"string","enum":["ativo","encerrado"]}},{"name":"busca","in":"query","description":"Trecho do nome (até 150 caracteres); em branco não filtra.","schema":{"type":"string","maxLength":150}},{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaVinculo"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      },
+      "post": {
+        "tags": ["Vínculos"],
+        "summary": "Criar vínculo",
+        "description": "Perfis permitidos: administrador (informa id_professor) ou professor (cria só para si; id_professor é recusado com CAMPO_INVALIDO). Aluno inexistente ou inativo: 404 REGISTRO_NAO_ENCONTRADO. Professor inexistente ou inativo: 404 PROFESSOR_NAO_ENCONTRADO. Aluno com vínculo ativo: 409 VINCULO_JA_ATIVO.",
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VinculoCriar"}}}},
+        "responses": {
+          "201": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Vinculo"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Aluno ou professor não encontrado ou inativo.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "409": {"description":"Aluno já possui vínculo ativo.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "413": {"description":"Corpo da solicitação acima do limite.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/vinculos/disponiveis": {
+      "get": {
+        "tags": ["Vínculos"],
+        "summary": "Listar alunos disponíveis para vincular",
+        "description": "Perfis permitidos: administrador ou professor. Só alunos ativos sem vínculo ativo, em ordem alfabética.",
+        "parameters": [{"name":"busca","in":"query","description":"Trecho do nome (até 150 caracteres); em branco não filtra.","schema":{"type":"string","maxLength":150}},{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaAlunoDisponivel"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/vinculos/inativos": {
+      "get": {
+        "tags": ["Vínculos"],
+        "summary": "Listar alunos vinculados sem acesso recente",
+        "description": "Perfil permitido: professor. Alunos com vínculo ativo com ele e último acesso há mais de 30 dias ou nunca (dias_sem_acesso nulo). Quem nunca acessou vem primeiro.",
+        "parameters": [{"$ref":"#/components/parameters/Limit"},{"$ref":"#/components/parameters/Offset"}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PaginaAlunoInativo"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/vinculos/{id}/encerrar": {
+      "post": {
+        "tags": ["Vínculos"],
+        "summary": "Encerrar vínculo",
+        "description": "Perfil permitido: administrador. Grava status falso e data_fim igual a hoje. Vínculo já encerrado: 409 REGISTRO_EM_USO.",
+        "parameters": [{"$ref":"#/components/parameters/Id"}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Vinculo"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "404": {"description":"Registro não encontrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "409": {"description":"Vínculo já encerrado.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
+        }
+      }
+    },
+    "/vinculos/alunos/{idAluno}": {
+      "get": {
+        "tags": ["Vínculos"],
+        "summary": "Consultar aluno vinculado",
+        "description": "Perfil permitido: professor com vínculo ativo com o aluno (só leitura, inclui saúde). Sem vínculo ativo, aluno inexistente, administrador ou aluno: 403.",
+        "parameters": [{"name":"idAluno","in":"path","required":true,"description":"Identificador do aluno.","schema":{"type":"integer","minimum":1,"example":1}}],
+        "responses": {
+          "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AlunoVinculado"}}}},
+          "400": {"description":"Parâmetros ou corpo da solicitação inválidos.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
+          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
         }
       }
@@ -780,19 +876,6 @@
         "description": "Perfil permitido: administrador.",
         "responses": {
           "200": {"description":"Operação concluída.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Painel"}}}},
-          "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
-          "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
-          "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
-        }
-      }
-    },
-    "/treinos/alunos-vinculados": {
-      "get": {
-        "tags": ["Treinos"],
-        "summary": "Listar os alunos vinculados ao professor",
-        "description": "Restrito a professores. O resultado contém os alunos com vínculo ativo com o professor autenticado.",
-        "responses": {
-          "200": {"description":"Alunos vinculados.","content":{"application/json":{"schema":{"type":"object","required":["itens"],"properties":{"itens":{"type":"array","items":{"type":"object","required":["id_aluno","nome","ultima_avaliacao"],"properties":{"id_aluno":{"type":"integer"},"nome":{"type":"string"},"ultima_avaliacao":{"type":"string","format":"date","nullable":true}}}}}}}}},
           "401": {"description":"Token ausente, inválido ou sessão inativa.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "403": {"description":"O perfil não tem permissão para executar a operação.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}},
           "500": {"description":"Erro interno do servidor.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Erro"}}}}
@@ -1177,7 +1260,8 @@
           "nome": {"type":"string"},
           "email": {"type":"string","format":"email","example":"pessoa@example.com"},
           "telefone": {"type":"string"},
-          "status": {"type":"boolean"}
+          "status": {"type":"boolean"},
+          "professor_nome": {"type":"string","nullable":true,"description":"Só em GET /aluno: professor com vínculo ativo; nulo sem vínculo."}
         }
       },
       "AlterarStatus": {
@@ -1402,6 +1486,91 @@
           "id_treino": {"type":"integer","minimum":1,"example":1},
           "nome": {"type":"string"},
           "tipo": {"type":"string","enum":["forca","hipertrofia","resistencia","cardio","mobilidade"]}
+        }
+      },
+      "Vinculo": {
+        "type": "object",
+        "required": ["id_vinculo","id_professor","professor_nome","id_aluno","aluno_nome","data_inicio","data_fim","status","ultima_avaliacao"],
+        "properties": {
+          "id_vinculo": {"type":"integer","minimum":1,"example":1},
+          "id_professor": {"type":"integer","minimum":1,"example":1},
+          "professor_nome": {"type":"string"},
+          "id_aluno": {"type":"integer","minimum":1,"example":1},
+          "aluno_nome": {"type":"string"},
+          "data_inicio": {"type":"string","format":"date"},
+          "data_fim": {"type":"string","format":"date","nullable":true},
+          "status": {"type":"boolean","description":"true = ativo."},
+          "ultima_avaliacao": {"type":"string","format":"date","nullable":true}
+        }
+      },
+      "VinculoCriar": {
+        "type": "object",
+        "required": ["id_aluno"],
+        "properties": {
+          "id_aluno": {"type":"integer","minimum":1,"example":1},
+          "id_professor": {"type":"integer","minimum":1,"example":1,"description":"Obrigatório para administrador; recusado para professor."}
+        }
+      },
+      "AlunoDisponivel": {
+        "type": "object",
+        "required": ["id_aluno","nome"],
+        "properties": {
+          "id_aluno": {"type":"integer","minimum":1,"example":1},
+          "nome": {"type":"string"}
+        }
+      },
+      "AlunoInativo": {
+        "type": "object",
+        "required": ["id_aluno","nome","dias_sem_acesso"],
+        "properties": {
+          "id_aluno": {"type":"integer","minimum":1,"example":1},
+          "nome": {"type":"string"},
+          "dias_sem_acesso": {"type":"integer","nullable":true,"description":"Nulo = nunca acessou."}
+        }
+      },
+      "AlunoVinculado": {
+        "type": "object",
+        "required": ["id_aluno","nome","restricao_medica","observacao_saude","vinculo_desde","ultima_avaliacao","imc","ultimo_peso","ultima_altura"],
+        "properties": {
+          "id_aluno": {"type":"integer","minimum":1,"example":1},
+          "nome": {"type":"string"},
+          "restricao_medica": {"type":"string","nullable":true},
+          "observacao_saude": {"type":"string","nullable":true},
+          "vinculo_desde": {"type":"string","format":"date"},
+          "ultima_avaliacao": {"type":"string","format":"date","nullable":true},
+          "imc": {"type":"number","nullable":true},
+          "ultimo_peso": {"type":"number","nullable":true},
+          "ultima_altura": {"type":"number","nullable":true}
+        }
+      },
+      "PaginaVinculo": {
+        "type": "object",
+        "required": ["itens","limit","offset","total"],
+        "properties": {
+          "itens": {"type":"array","items":{"$ref":"#/components/schemas/Vinculo"}},
+          "limit": {"type":"integer","minimum":1,"example":1},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0}
+        }
+      },
+      "PaginaAlunoDisponivel": {
+        "type": "object",
+        "required": ["itens","limit","offset","total"],
+        "properties": {
+          "itens": {"type":"array","items":{"$ref":"#/components/schemas/AlunoDisponivel"}},
+          "limit": {"type":"integer","minimum":1,"example":1},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0}
+        }
+      },
+      "PaginaAlunoInativo": {
+        "type": "object",
+        "required": ["itens","limit","offset","total"],
+        "properties": {
+          "itens": {"type":"array","items":{"$ref":"#/components/schemas/AlunoInativo"}},
+          "limit": {"type":"integer","minimum":1,"example":1},
+          "offset": {"type":"integer","minimum":0},
+          "total": {"type":"integer","minimum":0}
         }
       },
       "PaginaAluno": {

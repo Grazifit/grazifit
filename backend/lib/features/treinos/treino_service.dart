@@ -30,13 +30,6 @@ class TreinoService {
 
   final TreinoRepository _repository;
 
-  Future<List<AlunoVinculadoAoProfessor>> listarAlunosVinculados(
-    Identidade identidade,
-  ) {
-    if (identidade.papel != Papel.professor) throw const AcessoNegado();
-    return _repository.listarAlunosVinculados(identidade.id);
-  }
-
   /// Espelha `ck_treino_tipo`.
   static const List<String> tipos = [
     'forca',

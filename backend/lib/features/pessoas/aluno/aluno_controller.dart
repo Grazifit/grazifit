@@ -226,7 +226,14 @@ class AlunoController {
       return _json(
         200,
         paginaToJson(
-          itens: pagina.itens.map(_alunoJson).toList(),
+          itens: pagina.itens
+              .map(
+                (a) => {
+                  ..._alunoJson(a),
+                  'professor_nome': pagina.professores[a.idAluno],
+                },
+              )
+              .toList(),
           limit: limit,
           offset: offset,
           total: pagina.total,

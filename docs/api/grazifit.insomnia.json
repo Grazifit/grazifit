@@ -59,7 +59,8 @@
         "aulaTipo": "coletiva",
         "aulaCategoria": "pilates",
         "aulaVagasMaxima": "10",
-        "idCronograma": "{% response 'body', 'req_cronogramas_criar', 'b64::JC5pZF9jcm9ub2dyYW1h::46b', 'never', 60 %}"
+        "idCronograma": "{% response 'body', 'req_cronogramas_criar', 'b64::JC5pZF9jcm9ub2dyYW1h::46b', 'never', 60 %}",
+        "idVinculo": "{% response 'body', 'req_vinculos_criar', 'b64::JC5pZF92aW5jdWxv::46b', 'never', 60 %}"
       },
       "dataPropertyOrder": {
         "&": [
@@ -98,7 +99,8 @@
           "aulaTipo",
           "aulaCategoria",
           "aulaVagasMaxima",
-          "idCronograma"
+          "idCronograma",
+          "idVinculo"
         ]
       },
       "color": null,
@@ -191,7 +193,7 @@
       "_type": "request_group",
       "parentId": "wrk_grazifit_api",
       "name": "Avaliações",
-      "description": "Rotas `/aluno/<id>/avaliacoes`. Admin ou o próprio aluno. `mensagem` de erro fixa: `Operacao rejeitada.`.",
+      "description": "Rotas `/aluno/<id>/avaliacoes`. Admin, o próprio aluno ou professor com vínculo ativo com o aluno. `mensagem` de erro fixa: `Operacao rejeitada.`.",
       "environment": {},
       "environmentPropertyOrder": null,
       "metaSortKey": 6000,
@@ -587,7 +589,7 @@
       "_type": "request",
       "parentId": "fld_aluno",
       "name": "Listar alunos",
-      "description": "## O que faz\nLista alunos de forma paginada.\n\n## Por que existe\nVisão administrativa dos alunos cadastrados, com status para decidir entre reativar e excluir.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n| `status` | texto | não (sem o parâmetro, lista todos) | `ativo` ou `inativo`; o filtro vale para os itens e para o `total` |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_aluno, nome, email, telefone, status }` (`status` `true` = ativo)], limit, offset, total }`. `total` é a contagem da mesma lista filtrada por `status`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: limit` | `limit` não inteiro ou fora de 1 a 100 |\n| 400 | `CAMPO_INVALIDO` + `campo: offset` | `offset` não inteiro ou negativo |\n| 400 | `CAMPO_INVALIDO` + `campo: status` | `status` com valor diferente de `ativo` ou `inativo` (vazio incluído) |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |",
+      "description": "## O que faz\nLista alunos de forma paginada.\n\n## Por que existe\nVisão administrativa dos alunos cadastrados, com status para decidir entre reativar e excluir.\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n| `status` | texto | não (sem o parâmetro, lista todos) | `ativo` ou `inativo`; o filtro vale para os itens e para o `total` |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_aluno, nome, email, telefone, status, professor_nome }` (`status` `true` = ativo; `professor_nome` é o professor com vínculo ativo, `null` sem vínculo)], limit, offset, total }`. `total` é a contagem da mesma lista filtrada por `status`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: limit` | `limit` não inteiro ou fora de 1 a 100 |\n| 400 | `CAMPO_INVALIDO` + `campo: offset` | `offset` não inteiro ou negativo |\n| 400 | `CAMPO_INVALIDO` + `campo: status` | `status` com valor diferente de `ativo` ou `inativo` (vazio incluído) |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | chamador não é admin |",
       "method": "GET",
       "url": "{{ _.baseUrl }}/aluno?limit=20&offset=0",
       "body": {},
@@ -731,7 +733,7 @@
       "_type": "request",
       "parentId": "fld_avaliacoes",
       "name": "Registrar avaliação de hoje",
-      "description": "## O que faz\nGrava a avaliação física do dia (data de hoje em `America/Sao_Paulo`). Se já existir avaliação do aluno para hoje, ela é substituída (upsert por aluno e dia).\n\n## Por que existe\nAcompanha a evolução de peso, altura e IMC do aluno; o IMC é calculado pelo banco.\n\n## Quem pode executar\nAdmin ou **próprio aluno** (`id` do token igual a `<id>`). Outro aluno e professor recebem `403`. Aluno inativo não registra (`403`, mesmo sendo o dono).\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro positivo (`idAluno`).\nJSON (chave fora desta lista é recusada):\n| Campo | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `peso` | número | sim | maior que 0 e menor que 500; no máximo 2 casas decimais |\n| `altura` | número | sim | maior que 0 e menor que 3 (metros); no máximo 2 casas decimais |\n| `observacao` | texto ou `null` | não | até 2000 caracteres; em branco vira `null` |\n\n## Resposta de sucesso\n`200` (também na substituição do dia) → `{ id_avaliacao, id_aluno, data_avaliacao, peso, altura, imc, observacao }` (`data_avaliacao` `AAAA-MM-DD`; `peso` em kg, `altura` em metros; `imc` calculado pelo banco; `observacao` pode ser `null`).\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`; a `mensagem` é sempre `Operacao rejeitada.`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `JSON_INVALIDO` | corpo não é objeto JSON |\n| 400 | `CAMPO_OBRIGATORIO` + `campo` | `peso` ou `altura` ausente |\n| 400 | `CAMPO_INVALIDO` + `campo` | `id` ≤ 0 ou não inteiro · chave desconhecida · `peso`/`altura` não numérico, fora da faixa ou com mais de 2 casas · `observacao` não texto ou > 2000 · `campo: medidas` quando a combinação estoura o IMC |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor · aluno em `<id>` de outro aluno · aluno inativo |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | aluno inexistente |\n| 413 | `CORPO_MUITO_GRANDE` | corpo maior que 16 KB (checado depois da autenticação) |",
+      "description": "## O que faz\nGrava a avaliação física do dia (data de hoje em `America/Sao_Paulo`). Se já existir avaliação do aluno para hoje, ela é substituída (upsert por aluno e dia).\n\n## Por que existe\nAcompanha a evolução de peso, altura e IMC do aluno; o IMC é calculado pelo banco.\n\n## Quem pode executar\nAdmin, **próprio aluno** (`id` do token igual a `<id>`) ou **professor com vínculo ativo** com o aluno. Outro aluno e professor sem vínculo ativo recebem `403`. Aluno inativo não registra (`403`, mesmo sendo o dono).\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro positivo (`idAluno`).\nJSON (chave fora desta lista é recusada):\n| Campo | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `peso` | número | sim | maior que 0 e menor que 500; no máximo 2 casas decimais |\n| `altura` | número | sim | maior que 0 e menor que 3 (metros); no máximo 2 casas decimais |\n| `observacao` | texto ou `null` | não | até 2000 caracteres; em branco vira `null` |\n\n## Resposta de sucesso\n`200` (também na substituição do dia) → `{ id_avaliacao, id_aluno, data_avaliacao, peso, altura, imc, observacao }` (`data_avaliacao` `AAAA-MM-DD`; `peso` em kg, `altura` em metros; `imc` calculado pelo banco; `observacao` pode ser `null`).\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`; a `mensagem` é sempre `Operacao rejeitada.`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `JSON_INVALIDO` | corpo não é objeto JSON |\n| 400 | `CAMPO_OBRIGATORIO` + `campo` | `peso` ou `altura` ausente |\n| 400 | `CAMPO_INVALIDO` + `campo` | `id` ≤ 0 ou não inteiro · chave desconhecida · `peso`/`altura` não numérico, fora da faixa ou com mais de 2 casas · `observacao` não texto ou > 2000 · `campo: medidas` quando a combinação estoura o IMC |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor sem vínculo ativo com o aluno · aluno em `<id>` de outro aluno · aluno inativo |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | aluno inexistente |\n| 413 | `CORPO_MUITO_GRANDE` | corpo maior que 16 KB (checado depois da autenticação) |",
       "method": "POST",
       "url": "{{ _.baseUrl }}/aluno/{{ _.idAluno }}/avaliacoes/hoje",
       "body": {
@@ -759,7 +761,7 @@
       "_type": "request",
       "parentId": "fld_avaliacoes",
       "name": "Buscar avaliação atual",
-      "description": "## O que faz\nDevolve a avaliação mais recente do aluno (maior `data_avaliacao`).\n\n## Por que existe\nMostra o estado físico mais recente sem precisar paginar o histórico.\n\n## Quem pode executar\nAdmin ou **próprio aluno** (`id` do token igual a `<id>`). Outro aluno e professor recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro positivo (`idAluno`).\n\n## Resposta de sucesso\n`200` → `{ id_avaliacao, id_aluno, data_avaliacao, peso, altura, imc, observacao }` (`data_avaliacao` `AAAA-MM-DD`; `peso` em kg, `altura` em metros; `imc` calculado pelo banco; `observacao` pode ser `null`). `204` sem corpo quando o aluno ainda não tem nenhuma avaliação.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`; a `mensagem` é sempre `Operacao rejeitada.`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` ≤ 0 ou não inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor · aluno em `<id>` de outro aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | aluno inexistente |",
+      "description": "## O que faz\nDevolve a avaliação mais recente do aluno (maior `data_avaliacao`).\n\n## Por que existe\nMostra o estado físico mais recente sem precisar paginar o histórico.\n\n## Quem pode executar\nAdmin, **próprio aluno** (`id` do token igual a `<id>`) ou **professor com vínculo ativo** com o aluno. Outro aluno e professor sem vínculo ativo recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro positivo (`idAluno`).\n\n## Resposta de sucesso\n`200` → `{ id_avaliacao, id_aluno, data_avaliacao, peso, altura, imc, observacao }` (`data_avaliacao` `AAAA-MM-DD`; `peso` em kg, `altura` em metros; `imc` calculado pelo banco; `observacao` pode ser `null`). `204` sem corpo quando o aluno ainda não tem nenhuma avaliação.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`; a `mensagem` é sempre `Operacao rejeitada.`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` ≤ 0 ou não inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor sem vínculo ativo com o aluno · aluno em `<id>` de outro aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | aluno inexistente |",
       "method": "GET",
       "url": "{{ _.baseUrl }}/aluno/{{ _.idAluno }}/avaliacoes/atual",
       "body": {},
@@ -779,7 +781,7 @@
       "_type": "request",
       "parentId": "fld_avaliacoes",
       "name": "Listar avaliações",
-      "description": "## O que faz\nLista o histórico de avaliações do aluno, da mais recente para a mais antiga.\n\n## Por que existe\nPermite acompanhar a evolução ao longo do tempo.\n\n## Quem pode executar\nAdmin ou **próprio aluno** (`id` do token igual a `<id>`). Outro aluno e professor recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro positivo (`idAluno`).\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_avaliacao, id_aluno, data_avaliacao, peso, altura, imc, observacao }` (`data_avaliacao` `AAAA-MM-DD`; `peso` em kg, `altura` em metros; `imc` calculado pelo banco; `observacao` pode ser `null`)], limit, offset, total }`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`; a `mensagem` é sempre `Operacao rejeitada.`. A permissão é checada antes de `limit`/`offset`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo` | `id` ≤ 0 ou não inteiro · `limit` fora de 1–100 ou não inteiro · `offset` negativo ou não inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor · aluno em `<id>` de outro aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | aluno inexistente |",
+      "description": "## O que faz\nLista o histórico de avaliações do aluno, da mais recente para a mais antiga.\n\n## Por que existe\nPermite acompanhar a evolução ao longo do tempo.\n\n## Quem pode executar\nAdmin, **próprio aluno** (`id` do token igual a `<id>`) ou **professor com vínculo ativo** com o aluno. Outro aluno e professor sem vínculo ativo recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro positivo (`idAluno`).\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_avaliacao, id_aluno, data_avaliacao, peso, altura, imc, observacao }` (`data_avaliacao` `AAAA-MM-DD`; `peso` em kg, `altura` em metros; `imc` calculado pelo banco; `observacao` pode ser `null`)], limit, offset, total }`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`; a `mensagem` é sempre `Operacao rejeitada.`. A permissão é checada antes de `limit`/`offset`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo` | `id` ≤ 0 ou não inteiro · `limit` fora de 1–100 ou não inteiro · `offset` negativo ou não inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor sem vínculo ativo com o aluno · aluno em `<id>` de outro aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | aluno inexistente |",
       "method": "GET",
       "url": "{{ _.baseUrl }}/aluno/{{ _.idAluno }}/avaliacoes?limit=20&offset=0",
       "body": {},
@@ -1188,6 +1190,150 @@
       "settingEncodeUrl": true,
       "modified": 1794960000000,
       "created": 1794960000000
+    },
+    {
+      "_id": "fld_vinculos",
+      "_type": "request_group",
+      "parentId": "wrk_grazifit_api",
+      "name": "Vínculos",
+      "description": "Rotas `/vinculos`. Admin gerencia todos; professor vê e cria só os próprios e lê o aluno vinculado. Aluno não acessa. Envelope de erro em tudo.",
+      "environment": {},
+      "environmentPropertyOrder": null,
+      "metaSortKey": 6500,
+      "modified": 1796000000000,
+      "created": 1796000000000,
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      }
+    },
+    {
+      "_id": "req_vinculos_listar",
+      "_type": "request",
+      "parentId": "fld_vinculos",
+      "name": "Listar vínculos",
+      "description": "## O que faz\nLista vínculos professor-aluno, paginado. Ativos primeiro, depois por nome do aluno.\n\n## Quem pode executar\n**Admin** (todos) ou **professor** (só os vínculos dele). Aluno recebe `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `status` | texto | não (sem o parâmetro, todos) | `ativo` ou `encerrado` |\n| `busca` | texto | não | trecho do nome do aluno ou do professor, até 150 caracteres; em branco não filtra; `%` e `_` valem como texto |\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_vinculo, id_professor, professor_nome, id_aluno, aluno_nome, data_inicio, data_fim, status, ultima_avaliacao }` (datas `AAAA-MM-DD`; `data_fim` e `ultima_avaliacao` podem ser `null`; `status` `true` = ativo)], limit, offset, total }`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo` | `limit` fora de 1–100 ou não inteiro · `offset` negativo ou não inteiro · `status` diferente de `ativo`/`encerrado` · `busca` com mais de 150 caracteres |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | aluno |",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/vinculos?status=ativo&limit=20&offset=0",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 1000,
+      "settingEncodeUrl": true,
+      "modified": 1796000000000,
+      "created": 1796000000000
+    },
+    {
+      "_id": "req_vinculos_criar",
+      "_type": "request",
+      "parentId": "fld_vinculos",
+      "name": "Criar vínculo",
+      "description": "## O que faz\nCria vínculo ativo entre professor e aluno, com `data_inicio` = hoje (`America/Sao_Paulo`).\n\n## Quem pode executar\n**Admin** (informa `id_professor`) ou **professor** (cria só para si; não envia `id_professor`). Aluno recebe `403`.\n\n## Corpo / parâmetros\nJSON (chave fora desta lista é recusada):\n| Campo | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `id_aluno` | inteiro | sim | aluno existente e ativo, sem vínculo ativo |\n| `id_professor` | inteiro | admin: sim · professor: proibido | professor existente e ativo |\n\n## Resposta de sucesso\n`201` → `{ id_vinculo, id_professor, professor_nome, id_aluno, aluno_nome, data_inicio, data_fim, status, ultima_avaliacao }` (datas `AAAA-MM-DD`; `data_fim` e `ultima_avaliacao` podem ser `null`; `status` `true` = ativo).\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `JSON_INVALIDO` | corpo não é objeto JSON |\n| 400 | `CAMPO_OBRIGATORIO` + `campo` | `id_aluno` ausente · `id_professor` ausente (admin) |\n| 400 | `CAMPO_INVALIDO` + `campo` | chave desconhecida · id não inteiro positivo · `id_professor` enviado por professor |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` + `campo: id_aluno` | aluno inexistente ou inativo |\n| 404 | `PROFESSOR_NAO_ENCONTRADO` + `campo: id_professor` | professor inexistente ou inativo |\n| 409 | `VINCULO_JA_ATIVO` + `campo: id_aluno` | aluno já tem vínculo ativo (com qualquer professor); o admin encerra o antigo antes |\n| 413 | `CORPO_MUITO_GRANDE` | corpo maior que 16 KB |",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/vinculos",
+      "body": {
+        "mimeType": "application/json",
+        "text": "{\n  \"id_aluno\": {{ _.idAluno }},\n  \"id_professor\": {{ _.idProfessor }}\n}"
+      },
+      "parameters": [],
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 2000,
+      "settingEncodeUrl": true,
+      "modified": 1796000000000,
+      "created": 1796000000000
+    },
+    {
+      "_id": "req_vinculos_encerrar",
+      "_type": "request",
+      "parentId": "fld_vinculos",
+      "name": "Encerrar vínculo",
+      "description": "## O que faz\nEncerra o vínculo: `status = false` e `data_fim` = hoje (`America/Sao_Paulo`).\n\n## Quem pode executar\n**Somente admin.** Professor e aluno recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<id>` inteiro positivo (`idVinculo`). Sem corpo.\n\n## Resposta de sucesso\n`200` → `{ id_vinculo, id_professor, professor_nome, id_aluno, aluno_nome, data_inicio, data_fim, status, ultima_avaliacao }` (datas `AAAA-MM-DD`; `data_fim` e `ultima_avaliacao` podem ser `null`; `status` `true` = ativo).\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<id>` não inteiro ou ≤ 0 |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | professor ou aluno |\n| 404 | `REGISTRO_NAO_ENCONTRADO` | vínculo inexistente |\n| 409 | `REGISTRO_EM_USO` | vínculo já encerrado |",
+      "method": "POST",
+      "url": "{{ _.baseUrl }}/vinculos/{{ _.idVinculo }}/encerrar",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 3000,
+      "settingEncodeUrl": true,
+      "modified": 1796000000000,
+      "created": 1796000000000
+    },
+    {
+      "_id": "req_vinculos_disponiveis",
+      "_type": "request",
+      "parentId": "fld_vinculos",
+      "name": "Listar alunos disponíveis",
+      "description": "## O que faz\nLista alunos ativos sem vínculo ativo, em ordem alfabética, para vincular.\n\n## Quem pode executar\n**Admin** ou **professor**. Aluno recebe `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `busca` | texto | não | trecho do nome, até 150 caracteres; em branco não filtra; `%` e `_` valem como texto |\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_aluno, nome }`], limit, offset, total }`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo` | `limit` fora de 1–100 ou não inteiro · `offset` negativo ou não inteiro · `busca` com mais de 150 caracteres |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | aluno |",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/vinculos/disponiveis?limit=20&offset=0",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 4000,
+      "settingEncodeUrl": true,
+      "modified": 1796000000000,
+      "created": 1796000000000
+    },
+    {
+      "_id": "req_vinculos_inativos",
+      "_type": "request",
+      "parentId": "fld_vinculos",
+      "name": "Listar alunos inativos",
+      "description": "## O que faz\nLista alunos com vínculo ativo com o professor do token cujo último acesso foi há mais de 30 dias ou que nunca acessaram. Quem nunca acessou vem primeiro; depois, do acesso mais antigo ao mais recente.\n\n## Quem pode executar\n**Somente professor.** Admin e aluno recebem `403`.\n\n## Corpo / parâmetros\n| Parâmetro (query) | Tipo | Obrigatório | Regra |\n|---|---|---|---|\n| `limit` | inteiro | não (padrão 20) | de 1 a 100 |\n| `offset` | inteiro | não (padrão 0) | maior ou igual a 0 |\n\n## Resposta de sucesso\n`200` → `{ itens: [`{ id_aluno, nome, dias_sem_acesso }` (`dias_sem_acesso` `null` = nunca acessou)], limit, offset, total }`.\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo` | `limit` fora de 1–100 ou não inteiro · `offset` negativo ou não inteiro |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | admin ou aluno |",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/vinculos/inativos?limit=20&offset=0",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 5000,
+      "settingEncodeUrl": true,
+      "modified": 1796000000000,
+      "created": 1796000000000
+    },
+    {
+      "_id": "req_vinculos_aluno",
+      "_type": "request",
+      "parentId": "fld_vinculos",
+      "name": "Consultar aluno vinculado",
+      "description": "## O que faz\nDevolve os dados do aluno vinculado na visão do professor, com saúde (só leitura) e a medida mais recente. Sem contadores de treino.\n\n## Quem pode executar\n**Somente o professor com vínculo ativo com o aluno.** Professor sem vínculo, admin (não vê saúde) e aluno recebem `403`.\n\n## Corpo / parâmetros\nCaminho: `<idAluno>` inteiro positivo.\n\n## Resposta de sucesso\n`200` → `{ id_aluno, nome, restricao_medica, observacao_saude, vinculo_desde, ultima_avaliacao, imc, ultimo_peso, ultima_altura }` (datas `AAAA-MM-DD`; saúde e medidas podem ser `null`).\n\n## Erros\nErros no envelope `{ codigo, mensagem, campo? }`.\n\n| HTTP | `codigo` | Quando |\n|---|---|---|\n| 400 | `CAMPO_INVALIDO` + `campo: id` | `<idAluno>` não inteiro ou ≤ 0 |\n| 401 | `TOKEN_INVALIDO` | sem `Authorization: Bearer`, token malformado/expirado/revogado, sessão inativa ou conta inativa (checado antes de qualquer rota, exceto login e health) |\n| 403 | `ACESSO_NEGADO` | sem vínculo ativo com o aluno (ou aluno inexistente) · admin · aluno |",
+      "method": "GET",
+      "url": "{{ _.baseUrl }}/vinculos/alunos/{{ _.idAluno }}",
+      "body": {},
+      "parameters": [],
+      "headers": [],
+      "authentication": {
+        "type": "bearer",
+        "token": "{{ _.token }}"
+      },
+      "metaSortKey": 6000,
+      "settingEncodeUrl": true,
+      "modified": 1796000000000,
+      "created": 1796000000000
     }
   ]
 }

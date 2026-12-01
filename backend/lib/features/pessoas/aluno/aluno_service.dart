@@ -5,6 +5,7 @@ import '../../../database/database.dart' show AlunoData, EnderecoData;
 import '../../../shared/autorizacao/identidade.dart';
 import '../../auth/validacoes.dart';
 import '../../../shared/erros/aluno_exception.dart';
+import '../../vinculos/vinculo_service.dart';
 import 'aluno_repository.dart';
 
 class AlunoService {
@@ -14,7 +15,10 @@ class AlunoService {
   /// como no `AdminService`.
   final String Function(String senha) hash;
 
-  AlunoService(this._repository, {required this.hash});
+  /// Nome do professor com vinculo ativo na listagem do admin.
+  final VinculoService? _vinculos;
+
+  AlunoService(this._repository, {required this.hash, this._vinculos});
 
   /// [endereco] chega validado pelo controller e e gravado na mesma
   /// transacao do aluno.
@@ -141,7 +145,9 @@ class AlunoService {
 
   /// `limit`, `offset` e `ativo` chegam ja validados pelo controller. Nulo
   /// em `ativo` lista todos; a mesma situacao vale para itens e total.
-  Future<({List<AlunoData> itens, int total})> buscarAlunos({
+  /// `professores`: nome do professor com vinculo ativo, por `id_aluno`.
+  Future<({List<AlunoData> itens, int total, Map<int, String> professores})>
+  buscarAlunos({
     required Identidade identidade,
     required int limit,
     required int offset,
@@ -154,7 +160,12 @@ class AlunoService {
       ativo: ativo,
     );
     final total = await _repository.countAlunos(ativo: ativo);
-    return (itens: itens, total: total);
+    final professores =
+        await _vinculos?.professorAtivoPorAluno(
+          itens.map((a) => a.idAluno).toList(),
+        ) ??
+        const <int, String>{};
+    return (itens: itens, total: total, professores: professores);
   }
 
   /// Admin edita nome, telefone, e-mail, CPF, nascimento e endereco. O

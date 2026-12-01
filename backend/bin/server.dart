@@ -49,6 +49,9 @@ import 'package:grazifit_backend/features/pessoas/professor/professor_repository
 import 'package:grazifit_backend/features/pessoas/professor/professor_service.dart';
 import 'package:grazifit_backend/shared/middleware/cors_middleware.dart';
 import 'package:grazifit_backend/shared/http/swagger.dart';
+import 'package:grazifit_backend/features/vinculos/vinculo_controller.dart';
+import 'package:grazifit_backend/features/vinculos/vinculo_repository.dart';
+import 'package:grazifit_backend/features/vinculos/vinculo_service.dart';
 
 void main() async {
   final config = Config.doAmbiente();
@@ -65,10 +68,14 @@ void main() async {
   final adminService = AdminService(adminRepository, senhaHasher);
   final adminController = AdminController(adminService);
 
+  final vinculoService = VinculoService(VinculoRepository(db));
+  final vinculoController = VinculoController(vinculoService);
+
   final alunoRepository = AlunoRepository(db);
   final alunoService = AlunoService(
     alunoRepository,
     hash: senhaHasher.gerarHash,
+    vinculos: vinculoService,
   );
   final alunoController = AlunoController(alunoService);
 
@@ -103,9 +110,9 @@ void main() async {
     )
     ..mount(
       '/',
-      AvaliacaoController(AvaliacaoService(AvaliacaoRepository(db)))
-          .router
-          .call,
+      AvaliacaoController(
+        AvaliacaoService(AvaliacaoRepository(db), vinculos: vinculoService),
+      ).router.call,
     )
     ..get('/health', (Request _) => _health(db))
     ..mount('/', authController.router.call)
@@ -116,7 +123,8 @@ void main() async {
     ..mount('/', aulaController.router.call)
     ..mount('/', agendamentoController.router.call)
     ..mount('/', inicioController.router.call)
-    ..mount('/', treinoController.router.call);
+    ..mount('/', treinoController.router.call)
+    ..mount('/', vinculoController.router.call);
 
   final handler = const Pipeline()
       .addMiddleware(logRequests())

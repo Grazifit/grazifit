@@ -201,7 +201,7 @@ class _PaginaMontarTreinoProfessorState
         .firstOrNull,
     exerciciosIniciais: _exerciciosIniciais,
     onEscolherAluno: (atual) {
-      ref.invalidate(alunosAtivosProvider);
+      ref.invalidate(meusAlunosProvider(''));
       return Navigator.of(context).push<PessoaAdminItem>(
         MaterialPageRoute(
           builder: (_) => _SelecaoAlunoProfessor(selecionado: atual?.id),
@@ -224,9 +224,7 @@ class _PaginaMontarTreinoProfessorState
       ref.invalidate(treinosPersonalizadosAdminProvider);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text(_mensagemAplicado)),
-        );
+        ..showSnackBar(const SnackBar(content: Text(_mensagemAplicado)));
       Navigator.of(context).pop(true);
     },
   );
@@ -239,7 +237,7 @@ class _SelecaoAlunoProfessor extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final valor = ref.watch(alunosAtivosProvider);
+    final valor = ref.watch(meusAlunosProvider(''));
     return SelecaoPessoaAdminScreen(
       titulo: 'Selecionar aluno',
       hintBusca: 'Buscar aluno',
@@ -254,11 +252,11 @@ class _SelecaoAlunoProfessor extends ConsumerWidget {
       ),
       pessoas: [
         for (final aluno in valor.valueOrNull ?? const [])
-          PessoaAdminItem(id: aluno.idAluno, nome: aluno.nome),
+          PessoaAdminItem(id: aluno.idAluno, nome: aluno.alunoNome),
       ],
       selecionadoId: selecionado,
       onSelecionar: (pessoa) => Navigator.of(context).pop(pessoa),
-      onTentarNovamente: () => ref.invalidate(alunosAtivosProvider),
+      onTentarNovamente: () => ref.invalidate(meusAlunosProvider('')),
     );
   }
 }

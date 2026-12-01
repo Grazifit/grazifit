@@ -11,6 +11,16 @@ import 'package:grazifit_app/features/treinos/screens/pagina_treinos_professor.d
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+Map<String, Object> _vinculo(int idAluno, String alunoNome) => {
+  'id_vinculo': idAluno,
+  'id_professor': 9,
+  'professor_nome': 'Camila',
+  'id_aluno': idAluno,
+  'aluno_nome': alunoNome,
+  'data_inicio': '2026-11-01',
+  'status': true,
+};
+
 void main() {
   testWidgets('professor monta e aplica treino com exercício da biblioteca', (
     tester,
@@ -29,8 +39,8 @@ void main() {
           return http.Response('{}', 201);
         }
         final itens = switch (caminho) {
-          '/treinos/alunos-vinculados' => [
-            {'id_aluno': 17, 'nome': 'Ana Lima'},
+          '/vinculos' when req.url.queryParameters['status'] == 'ativo' => [
+            _vinculo(17, 'Ana Lima'),
           ],
           '/exercicio' => [
             {
@@ -65,7 +75,10 @@ void main() {
     }
 
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: ProfessorShellScreen())),
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+        child: const MaterialApp(home: ProfessorShellScreen()),
+      ),
     );
     await avancar();
     expect(
@@ -145,10 +158,8 @@ void main() {
               },
             ],
           },
-          '/treinos/alunos-vinculados' => {
-            'itens': [
-              {'id_aluno': 19, 'nome': 'Luís Silva'},
-            ],
+          '/vinculos' when req.url.queryParameters['status'] == 'ativo' => {
+            'itens': [_vinculo(19, 'Luís Silva')],
           },
           '/treinos' => {
             'itens': [
@@ -171,7 +182,10 @@ void main() {
     );
     Repositorios.inicializar(api, idUsuario: () => 9, aoSair: () {});
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: PaginaTreinosProfessor())),
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWithValue(api)],
+        child: const MaterialApp(home: PaginaTreinosProfessor()),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mobilidade da manhã'));

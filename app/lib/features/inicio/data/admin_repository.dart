@@ -152,7 +152,7 @@ abstract class AdminRepository {
 /// - Aula avulsa: `GET /professor?status=ativo` e `POST /aulas`.
 /// - Usuários: alunos por `GET /aluno` e professores por `GET /professor`, uma
 ///   página de [tamanhoPaginaUsuariosAdmin] por vez, com `status` quando há
-///   filtro. O complemento (professor do aluno) depende de vínculos e não vem.
+///   filtro. O complemento do aluno é o professor do vínculo ativo.
 /// - Treinos livres: `GET /treinos/livres`; o detalhe (`/:id`) ainda é pendente.
 /// - Exercícios: `GET /exercicio`, `GET /exercicio/:id` e `POST /exercicio`.
 /// - Criar treino livre: `POST /treinos`.
@@ -163,8 +163,8 @@ abstract class AdminRepository {
 ///   excluir em `DELETE /treinos/:id`.
 /// - Usuários: alunos por `GET /aluno`, uma página de [tamanhoPaginaUsuariosAdmin]
 ///   por vez, com `status` quando há filtro. Professores ficam vazios: não
-///   existe `GET /professor` de listagem. O complemento (professor do aluno)
-///   depende de vínculos e também não vem.
+///   existe `GET /professor` de listagem. O complemento do aluno é o
+///   professor do vínculo ativo (`professor_nome`).
 class AdminRepositoryHttp implements AdminRepository {
   const AdminRepositoryHttp(this._api);
 
@@ -546,7 +546,8 @@ class AdminRepositoryHttp implements AdminRepository {
         nome: u['nome'] as String,
         ativo: ativo,
         statusLegivel: ativo ? 'Ativo' : 'Inativo',
-        complemento: '',
+        // Professor do vínculo ativo (só em `GET /aluno`).
+        complemento: (u['professor_nome'] as String?) ?? '',
       );
     }).toList();
   }

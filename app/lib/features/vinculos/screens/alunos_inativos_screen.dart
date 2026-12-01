@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../../core/state/busca_com_debounce.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/dtos/vinculo_dto.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/campo_busca.dart';
@@ -15,7 +16,6 @@ import '../../../core/design_system/components/cartao_lista.dart';
 import '../../../core/design_system/components/chip_filtro.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/state/estado_async.dart';
-import '../data/vinculos_repository.dart';
 import '../state/vinculos_providers.dart';
 
 class AlunosInativosScreen extends ConsumerStatefulWidget {
@@ -35,7 +35,7 @@ class _AlunosInativosScreenState extends ConsumerState<AlunosInativosScreen> {
     super.dispose();
   }
 
-  String _subtitulo(AlunoInativo a) => a.diasSemAcesso == null
+  String _subtitulo(AlunoInativoDto a) => a.diasSemAcesso == null
       ? 'Nunca acessou'
       : '${a.diasSemAcesso} dias sem acesso';
 
@@ -67,11 +67,11 @@ class _AlunosInativosScreenState extends ConsumerState<AlunosInativosScreen> {
               child: ValueListenableBuilder<String>(
                 valueListenable: _buscaController.termo,
                 builder: (context, termo, child) =>
-                    EstadoAsync<List<AlunoInativo>>(
+                    EstadoAsync<List<AlunoInativoDto>>(
                       valor: inativos,
                       aoTentarNovamente: () =>
                           ref.invalidate(alunosInativosProvider),
-                      textoVazio: 'Nenhum aluno encontrado',
+                      textoVazio: 'Nenhum aluno inativo',
                       dados: (lista) {
                         final filtrados = lista
                             .where((a) => a.nome.toLowerCase().contains(termo))

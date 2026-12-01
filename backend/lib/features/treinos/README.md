@@ -12,7 +12,7 @@ F-06, F-07, F-14, F-22
 
 ## Views lidas
 
-`vw_aluno_medida_atual` para a data da última avaliação na seleção de alunos.
+—
 
 ## Nota
 
@@ -26,7 +26,6 @@ Livre e personalizado não se separam: `ck_treino_origem` é um XOR na mesma tab
 |---|---|---|
 | `GET /treinos/livres` | todos os perfis autenticados | Lista os treinos livres (id, nome, tipo). |
 | `GET /treinos/livres/{id}` | todos os perfis autenticados | Detalhe de um treino **livre**, com os exercícios. Personalizado não é achado aqui (404). |
-| `GET /treinos/alunos-vinculados` | professor | Lista os alunos com vínculo ativo com o professor da sessão, com nome, ID e data da última avaliação, quando houver. |
 | `POST /treinos` | admin, professor | Cria o treino com a lista de exercícios, numa transação. |
 | `GET /treinos` | todos | Lista o que o perfil pode ler; filtros opcionais `id_aluno` e `origem` (`livre` ou `personalizado`); `limit`/`offset`. Cada treino traz `aluno_nome` e `professor_nome` (nulos no livre). |
 | `GET /treinos/{id}` | todos, dentro do escopo | Treino com `exercicios`. |

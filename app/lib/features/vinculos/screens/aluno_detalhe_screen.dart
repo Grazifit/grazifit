@@ -1,10 +1,11 @@
 // app/lib/features/vinculos/screens/aluno_detalhe_screen.dart
 //
-// Detalhe do aluno (professor). Dados de `alunoDetalheProvider(idAluno)`.
-// Dado clínico exige DTO próprio no backend (LGPD): ver o guia, L4.
+// Detalhe do aluno vinculado (professor): vínculo, saúde só leitura e
+// atalhos de acompanhamento. Dados de `alunoDetalheProvider(idAluno)`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/dtos/vinculo_dto.dart';
 
 import '../../../core/design_system/components/app_bar_interna.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
@@ -12,8 +13,8 @@ import '../../../core/design_system/components/texto_apoio.dart';
 import '../../../core/design_system/tokens/cores_provisorias.dart';
 import '../../../core/state/estado_async.dart';
 import '../../../core/utils/datas.dart';
-import '../data/vinculos_repository.dart';
 import '../state/vinculos_providers.dart';
+import '../widgets/estilo_vinculos.dart';
 import '../../avaliacoes/screens/avaliacao_fisica_professor_screen.dart';
 import '../../treinos/screens/historico_treinos_screen.dart';
 import '../../treinos/screens/treinos_aluno_screen.dart';
@@ -31,18 +32,22 @@ class _AlunoDetalheScreenState extends ConsumerState<AlunoDetalheScreen> {
   bool _saudeAberta = true;
 
   /// Junta restrição médica e observação de saúde, só o que existir.
-  String _textoSaude(AlunoDetalhe a) {
+  String _textoSaude(AlunoVinculadoDto a) {
     final partes = [a.restricaoMedica, a.observacaoSaude]
         .whereType<String>()
         .where((t) => t.trim().isNotEmpty)
         .toList();
-    return partes.isEmpty ? 'Nenhuma informação registrada.' : partes.join('\n\n');
+    return partes.isEmpty
+        ? 'Nenhuma informação registrada.'
+        : partes.join('\n\n');
   }
 
-  String _subtituloAvaliacao(AlunoDetalhe a) {
-    final dia = Datas.diaMes(a.ultimaAvaliacao);
+  String _subtituloAvaliacao(AlunoVinculadoDto a) {
+    final dia = Datas.diaMesAno(a.ultimaAvaliacao);
     if (dia == null) return 'Sem avaliação registrada';
-    final imc = a.imc == null ? '' : ' · IMC ${a.imc!.toStringAsFixed(1).replaceAll('.', ',')}';
+    final imc = a.imc == null
+        ? ''
+        : ' · IMC ${a.imc!.toStringAsFixed(1).replaceAll('.', ',')}';
     return 'Última em $dia$imc';
   }
 
@@ -51,20 +56,20 @@ class _AlunoDetalheScreenState extends ConsumerState<AlunoDetalheScreen> {
     final aluno = ref.watch(alunoDetalheProvider(widget.idAluno));
 
     return Scaffold(
-        appBar: appBarInterna(context, aluno.valueOrNull?.nome ?? 'Aluno'),
-        body: SafeArea(
-          child: EstadoAsync<AlunoDetalhe>(
-            valor: aluno,
-            aoTentarNovamente: () =>
-                ref.invalidate(alunoDetalheProvider(widget.idAluno)),
-            vazio: (_) => false,
-            dados: _conteudo,
-          ),
+      appBar: appBarInterna(context, aluno.valueOrNull?.nome ?? 'Aluno'),
+      body: SafeArea(
+        child: EstadoAsync<AlunoVinculadoDto>(
+          valor: aluno,
+          aoTentarNovamente: () =>
+              ref.invalidate(alunoDetalheProvider(widget.idAluno)),
+          vazio: (_) => false,
+          dados: _conteudo,
         ),
-      );
+      ),
+    );
   }
 
-  Widget _conteudo(AlunoDetalhe a) {
+  Widget _conteudo(AlunoVinculadoDto a) {
     final desde = Datas.diaMesAno(a.vinculoDesde);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -73,6 +78,8 @@ class _AlunoDetalheScreenState extends ConsumerState<AlunoDetalheScreen> {
         const SizedBox(height: 24),
         InkWell(
           onTap: () => setState(() => _saudeAberta = !_saudeAberta),
+          overlayColor: overlayMarcaVinculos,
+          splashColor: splashMarcaVinculos,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
@@ -92,6 +99,7 @@ class _AlunoDetalheScreenState extends ConsumerState<AlunoDetalheScreen> {
             ),
           ),
         ),
+        // Só leitura: o professor não edita a saúde do aluno.
         if (_saudeAberta)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -118,7 +126,6 @@ class _AlunoDetalheScreenState extends ConsumerState<AlunoDetalheScreen> {
           itens: [
             ItemLista(
               titulo: 'Treinos do aluno',
-              subtitulo: '${a.totalTreinos} treinos personalizados',
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TreinosAlunoScreen(idAluno: a.idAluno))),
             ),
             ItemLista(
@@ -128,7 +135,6 @@ class _AlunoDetalheScreenState extends ConsumerState<AlunoDetalheScreen> {
             ),
             ItemLista(
               titulo: 'Histórico de treinos',
-              subtitulo: '${a.execucoes30Dias} execuções em 30 dias',
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HistoricoTreinosScreen(idAluno: a.idAluno))),
             ),
           ],

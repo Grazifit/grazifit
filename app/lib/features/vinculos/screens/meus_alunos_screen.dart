@@ -1,27 +1,26 @@
 // app/lib/features/vinculos/screens/meus_alunos_screen.dart
 //
-// Meus alunos (professor): alunos com vínculo ativo. Dados de
-// `alunosAtivosProvider` (state/), carregados com a sessão do professor.
-// Integração: ver docs/integracao-frontend.md.
+// Meus alunos (professor): alunos com vínculo ativo, busca no servidor e
+// "Vincular aluno". Dados de `meusAlunosProvider` (state/).
 
 import 'package:flutter/material.dart';
-
-import '../../../core/state/busca_com_debounce.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared/dtos/vinculo_dto.dart';
 
 import '../../../core/design_system/components/barra_navegacao.dart';
+import '../../../core/design_system/components/botao_primario.dart';
 import '../../../core/design_system/components/botao_sair.dart';
 import '../../../core/design_system/components/campo_busca.dart';
 import '../../../core/design_system/components/cartao_lista.dart';
 import '../../../core/design_system/components/chip_filtro.dart';
 import '../../../core/design_system/components/texto_apoio.dart';
+import '../../../core/state/busca_com_debounce.dart';
 import '../../../core/state/estado_async.dart';
 import '../../../core/utils/datas.dart';
-import '../data/vinculos_repository.dart';
 import '../state/vinculos_providers.dart';
 import 'aluno_detalhe_screen.dart';
 import 'alunos_inativos_screen.dart';
+import 'novo_vinculo_screen.dart';
 
 class MeusAlunosScreen extends ConsumerStatefulWidget {
   const MeusAlunosScreen({super.key, this.mostrarNavegacaoInferior = true});
@@ -34,23 +33,47 @@ class MeusAlunosScreen extends ConsumerStatefulWidget {
 
 class _MeusAlunosScreenState extends ConsumerState<MeusAlunosScreen> {
   final _buscaController = BuscaComDebounce();
+  String _termo = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _buscaController.termo.addListener(_aoBuscar);
+  }
+
+  void _aoBuscar() => setState(() => _termo = _buscaController.termo.value);
 
   @override
   void dispose() {
+    _buscaController.termo.removeListener(_aoBuscar);
     _buscaController.dispose();
     super.dispose();
   }
 
-  String _subtitulo(AlunoVinculado a) {
-    final dia = Datas.diaMes(a.ultimaAvaliacao);
+  String _subtitulo(VinculoDto v) {
+    final dia = Datas.diaMesAno(v.ultimaAvaliacao);
     return dia == null
         ? 'Sem avaliação registrada'
         : 'Última avaliação em $dia';
   }
 
+  String _contagem(int n) =>
+      n == 1 ? '1 aluno com vínculo ativo' : '$n alunos com vínculo ativo';
+
+  Future<void> _vincularAluno() async {
+    final vinculou = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const NovoVinculoScreen()));
+    if (vinculou != true || !mounted) return;
+    ref.invalidate(meusAlunosProvider);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Aluno vinculado.')));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final alunos = ref.watch(alunosAtivosProvider);
+    final alunos = ref.watch(meusAlunosProvider(_termo));
 
     return Scaffold(
       body: SafeArea(
@@ -73,8 +96,8 @@ class _MeusAlunosScreenState extends ConsumerState<MeusAlunosScreen> {
               ],
             ),
             const SizedBox(height: 8),
-            if (alunos.hasValue)
-              TextoApoio('${alunos.value!.length} alunos com vínculo ativo'),
+            if (alunos.hasValue && _termo.isEmpty)
+              TextoApoio(_contagem(alunos.value!.length)),
             const SizedBox(height: 20),
             CampoBusca(controller: _buscaController, hint: 'Buscar aluno'),
             const SizedBox(height: 12),
@@ -93,48 +116,35 @@ class _MeusAlunosScreenState extends ConsumerState<MeusAlunosScreen> {
               ],
             ),
             const SizedBox(height: 20),
-            // A busca filtra a lista já carregada. Decidir se vai para o
-            // servidor (GET /aluno tem limit/offset): ver o guia, L3.
             SizedBox(
               height: 320,
-              child: ValueListenableBuilder<String>(
-                valueListenable: _buscaController.termo,
-                builder: (context, termo, child) =>
-                    EstadoAsync<List<AlunoVinculado>>(
-                      valor: alunos,
-                      aoTentarNovamente: () =>
-                          ref.invalidate(alunosAtivosProvider),
-                      textoVazio: 'Nenhum aluno encontrado',
-                      dados: (lista) {
-                        final filtrados = lista
-                            .where((a) => a.nome.toLowerCase().contains(termo))
-                            .toList();
-                        if (filtrados.isEmpty) {
-                          return const Center(
-                            child: TextoApoio('Nenhum aluno encontrado'),
-                          );
-                        }
-                        return CartaoListaVirtualizado(
-                          quantidade: filtrados.length,
-                          construirItem: (context, index) {
-                            final aluno = filtrados[index];
-                            return ItemLista(
-                              titulo: aluno.nome,
-                              subtitulo: _subtitulo(aluno),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => AlunoDetalheScreen(
-                                    idAluno: aluno.idAluno,
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
+              child: EstadoAsync<List<VinculoDto>>(
+                valor: alunos,
+                aoTentarNovamente: () =>
+                    ref.invalidate(meusAlunosProvider(_termo)),
+                textoVazio: _termo.isEmpty
+                    ? 'Você ainda não tem alunos vinculados.'
+                    : 'Nenhum aluno encontrado',
+                dados: (lista) => CartaoListaVirtualizado(
+                  quantidade: lista.length,
+                  construirItem: (context, index) {
+                    final v = lista[index];
+                    return ItemLista(
+                      titulo: v.alunoNome,
+                      subtitulo: _subtitulo(v),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              AlunoDetalheScreen(idAluno: v.idAluno),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
+            const SizedBox(height: 20),
+            BotaoPrimario(texto: 'Vincular aluno', onPressed: _vincularAluno),
           ],
         ),
       ),

@@ -3,12 +3,6 @@ import 'package:drift/drift.dart' show QueryRow, Variable;
 import '../../database/database.dart';
 import '../../shared/autorizacao/identidade.dart';
 
-typedef AlunoVinculadoAoProfessor = ({
-  int id,
-  String nome,
-  String? ultimaAvaliacao,
-});
-
 /// Treino livre (do sistema): `treino.id_admin` preenchido, sem aluno nem
 /// professor.
 class TreinoLivre {
@@ -270,32 +264,6 @@ class TreinoRepository {
     if (origem == 'livre') partes.add('t.id_admin IS NOT NULL');
     if (origem == 'personalizado') partes.add('t.id_admin IS NULL');
     return partes.isEmpty ? 'TRUE' : partes.join(' AND ');
-  }
-
-  Future<List<AlunoVinculadoAoProfessor>> listarAlunosVinculados(
-    int idProfessor,
-  ) async {
-    final linhas = await _db
-        .customSelect(
-          '''
-      SELECT a.id_aluno, a.nome,
-             to_char(a.data_avaliacao, 'YYYY-MM-DD') AS ultima_avaliacao
-        FROM vinculo_professor_aluno v
-        JOIN vw_aluno_medida_atual a ON a.id_aluno = v.id_aluno
-       WHERE v.id_professor = \$1 AND v.status = TRUE
-       ORDER BY lower(a.nome), a.id_aluno
-      ''',
-          variables: [Variable<int>(idProfessor)],
-        )
-        .get();
-    return [
-      for (final linha in linhas)
-        (
-          id: linha.read<int>('id_aluno'),
-          nome: linha.read<String>('nome'),
-          ultimaAvaliacao: linha.readNullable<String>('ultima_avaliacao'),
-        ),
-    ];
   }
 
   /// Vinculo `ativo` entre professor e aluno (D16). Nenhuma constraint
